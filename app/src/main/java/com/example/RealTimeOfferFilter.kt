@@ -93,7 +93,10 @@ data class OfferFilterCriteria(
     val maxPickupRadiusKm: Double = 6.0,
     val driverCurrentLat: Double = -23.561684,
     val driverCurrentLng: Double = -46.655981,
-    val selectedHotspotZoneId: String? = null
+    val selectedHotspotZoneId: String? = null,
+    val enabledCategories: Set<RideDeliveryCategory> = RideDeliveryCategory.entries.toSet(),
+    val categoryMergingPolicy: CategoryMergingPolicy = CategoryMergingPolicy.SMART_COMPATIBLE,
+    val vehicleCargoProfile: VehicleCargoProfile = VehicleCargoProfile.MOTO_COM_BAU
 ) {
     val isActive: Boolean
         get() = minValue > 0.0 ||
@@ -108,7 +111,10 @@ data class OfferFilterCriteria(
                 isAutoAcceptEnabled ||
                 isNotificationFilterEnabled ||
                 isGeoRadiusFilterActive ||
-                selectedHotspotZoneId != null
+                selectedHotspotZoneId != null ||
+                enabledCategories.size < RideDeliveryCategory.entries.size ||
+                categoryMergingPolicy != CategoryMergingPolicy.SMART_COMPATIBLE ||
+                vehicleCargoProfile != VehicleCargoProfile.MOTO_COM_BAU
 
     /**
      * Avalia se uma oferta atende ao filtro automático de notificações por piso de preço/km:
@@ -118,6 +124,7 @@ data class OfferFilterCriteria(
      * - Bloqueia automaticamente se o valor por quilômetro (R$/km) for menor que o limite configurado
      */
     fun matchesNotification(offer: RadarOffer): Boolean {
+        if (enabledCategories.isNotEmpty() && !enabledCategories.contains(offer.category)) return false
         if (!isNotificationFilterEnabled) return true
         if (isGeoRadiusFilterActive && offer.distanceFromPilotKm(driverCurrentLat, driverCurrentLng) > maxPickupRadiusKm) return false
         if (notificationAllowMultiStackBypass && offer.isMultiStack) return true
@@ -150,6 +157,7 @@ data class OfferFilterCriteria(
     }
 
     fun matches(offer: RadarOffer): Boolean {
+        if (enabledCategories.isNotEmpty() && !enabledCategories.contains(offer.category)) return false
         if (onlyMultiStack && !offer.isMultiStack) return false
         if (offer.value < minValue) return false
         if (offer.distanceKm > maxDistanceKm) return false
@@ -180,6 +188,8 @@ data class OfferFilterCriteria(
             val matchRest = offer.restaurant.lowercase(Locale.getDefault()).contains(q)
             val matchPickup = offer.pickupAddress.lowercase(Locale.getDefault()).contains(q)
             val matchDest = offer.destinationAddress.lowercase(Locale.getDefault()).contains(q)
+            val matchCategory = offer.category.label.lowercase(Locale.getDefault()).contains(q) ||
+                offer.category.shortLabel.lowercase(Locale.getDefault()).contains(q)
             val matchSub = offer.subOrders.any {
                 it.appName.lowercase(Locale.getDefault()).contains(q) ||
                 it.restaurant.lowercase(Locale.getDefault()).contains(q) ||
@@ -187,7 +197,7 @@ data class OfferFilterCriteria(
             }
             val matchWaypoints = offer.waypointRoute.any { it.lowercase(Locale.getDefault()).contains(q) }
             val matchKeyword = if (q.contains("mescl") || q.contains("multi") || q.contains("stack")) offer.isMultiStack else false
-            if (!matchApp && !matchRest && !matchPickup && !matchDest && !matchSub && !matchWaypoints && !matchKeyword) return false
+            if (!matchApp && !matchRest && !matchPickup && !matchDest && !matchCategory && !matchSub && !matchWaypoints && !matchKeyword) return false
         }
         return true
     }
@@ -222,6 +232,9 @@ object FilterPreferencesManager {
     private const val KEY_GEO_RADIUS_ACTIVE = "key_geo_radius_active"
     private const val KEY_MAX_PICKUP_RADIUS_KM = "key_max_pickup_radius_km"
     private const val KEY_SELECTED_HOTSPOT_ID = "key_selected_hotspot_id"
+    private const val KEY_ENABLED_CATEGORIES = "key_enabled_categories"
+    private const val KEY_CATEGORY_MERGING_POLICY = "key_category_merging_policy"
+    private const val KEY_VEHICLE_CARGO_PROFILE = "key_vehicle_cargo_profile"
 
     fun loadCriteria(context: android.content.Context): OfferFilterCriteria {
         val prefs = context.getSharedPreferences(PREFS_NAME, android.content.Context.MODE_PRIVATE)
@@ -242,7 +255,10 @@ object FilterPreferencesManager {
             notificationOnlyJarvisApproved = prefs.getBoolean(KEY_NOTIFICATION_ONLY_JARVIS, false),
             isGeoRadiusFilterActive = prefs.getBoolean(KEY_GEO_RADIUS_ACTIVE, false),
             maxPickupRadiusKm = prefs.getFloat(KEY_MAX_PICKUP_RADIUS_KM, 6.0f).toDouble(),
-            selectedHotspotZoneId = prefs.getString(KEY_SELECTED_HOTSPOT_ID, null)
+            selectedHotspotZoneId = prefs.getString(KEY_SELECTED_HOTSPOT_ID, null),
+            enabledCategories = RideDeliveryCategory.deserializeSet(prefs.getString(KEY_ENABLED_CATEGORIES, null)),
+            categoryMergingPolicy = CategoryMergingPolicy.fromId(prefs.getString(KEY_CATEGORY_MERGING_POLICY, null)),
+            vehicleCargoProfile = VehicleCargoProfile.fromId(prefs.getString(KEY_VEHICLE_CARGO_PROFILE, null))
         )
     }
 
@@ -268,6 +284,9 @@ object FilterPreferencesManager {
             .putBoolean(KEY_GEO_RADIUS_ACTIVE, criteria.isGeoRadiusFilterActive)
             .putFloat(KEY_MAX_PICKUP_RADIUS_KM, criteria.maxPickupRadiusKm.toFloat())
             .putString(KEY_SELECTED_HOTSPOT_ID, criteria.selectedHotspotZoneId)
+            .putString(KEY_ENABLED_CATEGORIES, RideDeliveryCategory.serializeSet(criteria.enabledCategories))
+            .putString(KEY_CATEGORY_MERGING_POLICY, criteria.categoryMergingPolicy.id)
+            .putString(KEY_VEHICLE_CARGO_PROFILE, criteria.vehicleCargoProfile.id)
             .apply()
     }
 }
@@ -702,6 +721,92 @@ fun TopFilterSlidersPanel(
                                         fontWeight = FontWeight.Black
                                     )
                                 }
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    // FAIXA DE CATEGORIAS E POLÍTICA DE MESCLAGEM (APK DIRETO)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        val policies = CategoryMergingPolicy.entries
+                        val nextPolicy = policies[(policies.indexOf(criteria.categoryMergingPolicy) + 1) % policies.size]
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(Color(0xFF00D2FF).copy(alpha = 0.16f))
+                                .border(1.dp, Color(0xFF00D2FF).copy(alpha = 0.65f), RoundedCornerShape(10.dp))
+                                .clickable {
+                                    onCriteriaChange(criteria.copy(categoryMergingPolicy = nextPolicy))
+                                }
+                                .padding(horizontal = 9.dp, vertical = 6.dp)
+                                .testTag("btn_top_cycle_policy")
+                        ) {
+                            Text(
+                                text = "⚙️ ${criteria.categoryMergingPolicy.shortLabel}",
+                                color = Color(0xFF00D2FF),
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Black
+                            )
+                        }
+
+                        val profiles = VehicleCargoProfile.entries
+                        val nextProfile = profiles[(profiles.indexOf(criteria.vehicleCargoProfile) + 1) % profiles.size]
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(Color(0xFFEC4899).copy(alpha = 0.16f))
+                                .border(1.dp, Color(0xFFEC4899).copy(alpha = 0.65f), RoundedCornerShape(10.dp))
+                                .clickable {
+                                    onCriteriaChange(criteria.copy(vehicleCargoProfile = nextProfile))
+                                }
+                                .padding(horizontal = 9.dp, vertical = 6.dp)
+                                .testTag("btn_top_cycle_vehicle_profile")
+                        ) {
+                            Text(
+                                text = criteria.vehicleCargoProfile.shortLabel,
+                                color = Color(0xFFF472B6),
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Black
+                            )
+                        }
+
+                        RideDeliveryCategory.entries.forEach { cat ->
+                            val isCatEnabled = criteria.enabledCategories.contains(cat)
+                            val catColor = Color(cat.badgeColorHex)
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(if (isCatEnabled) catColor.copy(alpha = 0.18f) else DarkCardElevated)
+                                    .border(
+                                        width = if (isCatEnabled) 1.2.dp else 0.8.dp,
+                                        color = if (isCatEnabled) catColor else DarkBorder,
+                                        shape = RoundedCornerShape(10.dp)
+                                    )
+                                    .clickable {
+                                        val updated = criteria.enabledCategories.toMutableSet()
+                                        if (updated.contains(cat)) {
+                                            if (updated.size > 1) updated.remove(cat)
+                                        } else {
+                                            updated.add(cat)
+                                        }
+                                        onCriteriaChange(criteria.copy(enabledCategories = updated))
+                                    }
+                                    .padding(horizontal = 8.dp, vertical = 6.dp)
+                                    .testTag("chip_top_cat_${cat.id}")
+                            ) {
+                                Text(
+                                    text = "${cat.emoji} ${cat.shortLabel}",
+                                    color = if (isCatEnabled) catColor else TextMuted,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
                             }
                         }
                     }

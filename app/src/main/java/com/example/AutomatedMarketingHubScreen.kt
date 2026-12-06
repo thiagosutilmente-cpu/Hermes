@@ -316,6 +316,10 @@ private fun TrafficEngineTabContent() {
         if (selectedTrafficMode == 0) {
             // SEÇÃO TRÁFEGO PAGO
             item {
+                MetaAdsControlCard()
+            }
+
+            item {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(16.dp),
@@ -439,6 +443,10 @@ private fun TrafficEngineTabContent() {
             }
         } else {
             // SEÇÃO TRÁFEGO ORGÂNICO
+            item {
+                MetaOrganicControlCard()
+            }
+
             item {
                 Card(
                     modifier = Modifier.fillMaxWidth(),

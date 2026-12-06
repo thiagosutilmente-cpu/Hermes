@@ -85,7 +85,9 @@ data class OptimizationCompositeScore(
     val crossPlatformBonus: Float,
     val transitEfficiencyFactor: Float,
     val isApproved: Boolean,
-    val recommendationSummary: String
+    val recommendationSummary: String,
+    val categoryCompatibility: CategoryMergeCompatibility? = null,
+    val hybridChain: HybridChainEvaluation? = null
 )
 
 /**
@@ -205,48 +207,70 @@ object AngularProximityKitchenMergingOptimizer {
         val isPeak = isLunchPeak || isDinnerPeak
         val peakMultiplier = if (isPeak) 1.35f else 1.0f
 
-        // 2. Estimativa individual de balcão
-        val baseWait1 = estimateSingleRestaurantWait(o1.restaurantName, o1.pickupAddress)
-        val baseWait2 = estimateSingleRestaurantWait(o2.restaurantName, o2.pickupAddress)
+        // 2. Estimativa individual de balcão ponderada pela categoria
+        val baseWait1 = max(estimateSingleRestaurantWait(o1.restaurantName, o1.pickupAddress, o1.category), 1)
+        val baseWait2 = max(estimateSingleRestaurantWait(o2.restaurantName, o2.pickupAddress, o2.category), 1)
 
-        val wait1 = (baseWait1 * peakMultiplier).roundToInt().coerceAtLeast(2)
-        val wait2 = (baseWait2 * peakMultiplier).roundToInt().coerceAtLeast(2)
+        val peakFactor = if (!o1.category.isThermalSensitive && !o2.category.isThermalSensitive &&
+            o1.category != RideDeliveryCategory.MERCADO && o2.category != RideDeliveryCategory.MERCADO) {
+            1.0f
+        } else {
+            peakMultiplier
+        }
+
+        val wait1 = (baseWait1 * peakFactor).roundToInt().coerceAtLeast(1)
+        val wait2 = (baseWait2 * peakFactor).roundToInt().coerceAtLeast(1)
         val totalWait = wait1 + wait2
 
         // 3. Risco de Confinamento Térmico do Pedido 1 na Mochila:
-        // O Pedido 1 fica na bag durante: Deslocamento P1->P2 + Tempo de Espera em P2
+        // Se nenhuma das pontas for comida quente sensível à temperatura (ex: Encomenda + Farmácia), não há risco de esfriamento!
+        val hasThermalFood = o1.category.isThermalSensitive || o2.category.isThermalSensitive
         val thermalBagTrap = (transitP1toP2Minutes + wait2).roundToInt()
 
-        // Score de segurança térmica (100 = comida impecável e quente; < 50 = perigo de esfriar)
-        val thermalBagScore = (100 - (thermalBagTrap * 4)).coerceIn(5, 100)
+        // Score de segurança térmica (100 = carga seca ou comida quente; < 50 = perigo de esfriar)
+        val thermalBagScore = if (hasThermalFood) {
+            (100 - (thermalBagTrap * 4)).coerceIn(5, 100)
+        } else {
+            (100 - wait2).coerceIn(85, 100)
+        }
 
         // 4. Fator de Peso Matemático da Cozinha (Kitchen Wait Weight Factor: W_wait)
-        // Função sigmoide invertida: para esperas curtas (< 5 min), W_wait ~ 0.95 - 1.0;
-        // para esperas longas (> 12 min), cai drasticamente para < 0.40.
         val waitPenaltyBase = (wait2.toDouble() / 6.0).pow(KITCHEN_DECAY_EXPONENT)
         val rawWeightFactor = (1.0 / (1.0 + (waitPenaltyBase * 0.45))).toFloat()
         val thermalModifier = (thermalBagScore / 100f).coerceIn(0.2f, 1f)
         val kitchenWaitWeight = (rawWeightFactor * thermalModifier).coerceIn(0.08f, 1.0f)
 
         // 5. Nível de risco
-        val riskLevel = when {
-            wait2 <= 4 && thermalBagTrap <= 7 -> KitchenRiskLevel.MINIMAL_QUICK_GRAB
-            wait2 <= 8 && thermalBagTrap <= 13 -> KitchenRiskLevel.ACCEPTABLE_NORMAL
-            wait2 <= 13 || thermalBagTrap <= 18 -> KitchenRiskLevel.HIGH_DELAY_RISK
-            else -> KitchenRiskLevel.CRITICAL_COLD_FOOD
+        val riskLevel = if (!hasThermalFood) {
+            when {
+                wait2 <= 4 -> KitchenRiskLevel.MINIMAL_QUICK_GRAB
+                wait2 <= 10 -> KitchenRiskLevel.ACCEPTABLE_NORMAL
+                else -> KitchenRiskLevel.HIGH_DELAY_RISK
+            }
+        } else {
+            when {
+                wait2 <= 4 && thermalBagTrap <= 7 -> KitchenRiskLevel.MINIMAL_QUICK_GRAB
+                wait2 <= 8 && thermalBagTrap <= 13 -> KitchenRiskLevel.ACCEPTABLE_NORMAL
+                wait2 <= 13 || thermalBagTrap <= 18 -> KitchenRiskLevel.HIGH_DELAY_RISK
+                else -> KitchenRiskLevel.CRITICAL_COLD_FOOD
+            }
         }
 
         val isAcceptable = riskLevel != KitchenRiskLevel.CRITICAL_COLD_FOOD && wait2 <= 15
 
-        val explanation = when (riskLevel) {
-            KitchenRiskLevel.MINIMAL_QUICK_GRAB ->
-                "Espera rápida (~${wait2}m no 2º ponto). Comida #1 fica apenas ~${thermalBagTrap}m na bag. Fator peso: ${String.format(Locale.US, "%.2f", kitchenWaitWeight)}."
-            KitchenRiskLevel.ACCEPTABLE_NORMAL ->
-                "Espera padrão (~${wait2}m). Retenção térmica de ~${thermalBagTrap}m compatível com embalagem padrão. Fator peso: ${String.format(Locale.US, "%.2f", kitchenWaitWeight)}."
-            KitchenRiskLevel.HIGH_DELAY_RISK ->
-                "Atenção: ~${wait2}m de espera em ${o2.restaurantName}. Risco de esfriar pedido #1 (${thermalBagTrap}m na bag). Fator peso reduzido para ${String.format(Locale.US, "%.2f", kitchenWaitWeight)}."
-            KitchenRiskLevel.CRITICAL_COLD_FOOD ->
-                "Veto por espera excessiva: ~${wait2}m no balcão e ~${thermalBagTrap}m de comida presa na mochila. Risco extremo de reclamação."
+        val explanation = if (!hasThermalFood) {
+            "Carga não térmica (${o1.category.shortLabel} + ${o2.category.shortLabel}): zero risco de perda térmica, espera estimada ~${wait2}m. Fator peso: ${String.format(Locale.US, "%.2f", kitchenWaitWeight)}."
+        } else {
+            when (riskLevel) {
+                KitchenRiskLevel.MINIMAL_QUICK_GRAB ->
+                    "Espera rápida (~${wait2}m no 2º ponto). Comida #1 fica apenas ~${thermalBagTrap}m na bag. Fator peso: ${String.format(Locale.US, "%.2f", kitchenWaitWeight)}."
+                KitchenRiskLevel.ACCEPTABLE_NORMAL ->
+                    "Espera padrão (~${wait2}m). Retenção térmica de ~${thermalBagTrap}m compatível com embalagem padrão. Fator peso: ${String.format(Locale.US, "%.2f", kitchenWaitWeight)}."
+                KitchenRiskLevel.HIGH_DELAY_RISK ->
+                    "Atenção: ~${wait2}m de espera em ${o2.restaurantName}. Risco de esfriar pedido #1 (${thermalBagTrap}m na bag). Fator peso reduzido para ${String.format(Locale.US, "%.2f", kitchenWaitWeight)}."
+                KitchenRiskLevel.CRITICAL_COLD_FOOD ->
+                    "Veto por espera excessiva: ~${wait2}m no balcão e ~${thermalBagTrap}m de comida presa na mochila. Risco extremo de reclamação."
+            }
         }
 
         return KitchenWaitAnalysisResult(
@@ -254,7 +278,7 @@ object AngularProximityKitchenMergingOptimizer {
             waitMinutesPickup2 = wait2,
             totalWaitMinutes = totalWait,
             peakHourSurgeApplied = isPeak,
-            peakMultiplier = peakMultiplier,
+            peakMultiplier = peakFactor,
             thermalBagTrapMinutes = thermalBagTrap,
             thermalBagSafetyScore = thermalBagScore,
             kitchenWaitWeightFactor = kitchenWaitWeight,
@@ -271,8 +295,21 @@ object AngularProximityKitchenMergingOptimizer {
     fun optimizeDeliveryMerge(
         o1: ScreenPoolOffer,
         o2: ScreenPoolOffer,
-        costPerKm: Double
+        costPerKm: Double,
+        mergingPolicy: CategoryMergingPolicy = CategoryMergingPolicy.SMART_COMPATIBLE,
+        allowedCategories: Set<RideDeliveryCategory> = RideDeliveryCategory.entries.toSet(),
+        vehicleProfile: VehicleCargoProfile = VehicleCargoProfile.MOTO_COM_BAU,
+        driverLat: Double = -23.561684,
+        driverLng: Double = -46.655981
     ): OptimizationCompositeScore {
+        // 0. Compatibilidade estratégica por Categoria
+        val catCompat = CategoryMergingRules.evaluateCompatibility(
+            primary = o1.category,
+            secondary = o2.category,
+            policy = mergingPolicy,
+            allowedCategories = allowedCategories
+        )
+
         // Distância entre coletas para estimar trânsito P1 -> P2
         val distBetweenPickupsKm = calculateGeodeticKm(o1.pickupLat, o1.pickupLng, o2.pickupLat, o2.pickupLng)
         val transitP1toP2Min = (distBetweenPickupsKm / 28.0) * 60.0
@@ -280,12 +317,71 @@ object AngularProximityKitchenMergingOptimizer {
         // 1. Proximidade Angular entre destinos de diferentes plataformas
         val angularResult = evaluateAngularProximity(o1, o2)
 
-        // 2. Fator de peso da espera de cozinha
+        // 2. Fator de peso da espera de cozinha / retirada por categoria
         val kitchenResult = evaluateKitchenWaitWeight(o1, o2, transitP1toP2Min)
 
         // 3. Diferenciação de plataformas (Cross-Platform Multiplier)
         val isCrossPlatform = !o1.appName.equals(o2.appName, ignoreCase = true)
         val crossPlatformBonus = if (isCrossPlatform) 1.15f else 1.0f
+
+        // 3.5 Avaliação Híbrida Especializada (Pacote/Farmácia + Passageiro)
+        val isHybridPair = HybridParcelPassengerEngine.isHybridPair(o1, o2)
+        val hybridEval = if (isHybridPair && catCompat.isCompatible) {
+            HybridParcelPassengerEngine.evaluateHybridMerge(
+                o1 = o1,
+                o2 = o2,
+                vehicleProfile = vehicleProfile,
+                policy = mergingPolicy,
+                costPerKm = costPerKm,
+                driverLat = driverLat,
+                driverLng = driverLng
+            )
+        } else {
+            null
+        }
+
+        if (hybridEval != null) {
+            val totalKm = max(1.0, hybridEval.routeFromFirstPickupKm)
+            val maxDirectKm = max(o1.distanceKm, o2.distanceKm)
+            val transitEfficiency = (maxDirectKm / totalKm).toFloat().coerceIn(0.45f, 1.0f)
+            val grossRev = o1.value + o2.value
+            val fuelCost = hybridEval.totalTourKm * costPerKm
+            val netProfit = max(0.0, grossRev - fuelCost)
+            val totalMinutes = ((hybridEval.totalTourKm / 28.0) * 60.0) + 3.0
+            val netPerHour = if (totalMinutes > 0) (netProfit / totalMinutes) * 60.0 else 0.0
+
+            val financialBaseScore = (netPerHour / 40.0).toFloat().coerceIn(0.25f, 2.5f)
+            val uxFactor = (hybridEval.passengerRatingSafetyScore / 100f).coerceIn(0.6f, 1f)
+            val hybridScore = if (hybridEval.isApproved) {
+                (financialBaseScore * 42f * uxFactor * crossPlatformBonus * hybridEval.scoreMultiplier).coerceIn(0f, 100f)
+            } else {
+                0f
+            }
+
+            val approved = catCompat.isCompatible && hybridEval.isApproved && hybridScore >= 40f
+            val platformTag = if (isCrossPlatform) "${o1.appName} ⨁ ${o2.appName} (Multi-App)" else "${o1.appName} (Mesmo App)"
+            val summary = if (approved) {
+                "✅ Híbrido Estudado [$platformTag • ${hybridEval.strategyLabel}]: ${hybridEval.marketJustification} Retorno R$ ${String.format(Locale.US, "%.2f", netPerHour)}/h."
+            } else {
+                "❌ Híbrido Rejeitado: ${hybridEval.marketJustification}"
+            }
+
+            return OptimizationCompositeScore(
+                overallScore = hybridScore,
+                angularResult = angularResult,
+                kitchenResult = kitchenResult,
+                isCrossPlatform = isCrossPlatform,
+                crossPlatformBonus = crossPlatformBonus,
+                transitEfficiencyFactor = transitEfficiency,
+                isApproved = approved,
+                recommendationSummary = summary,
+                categoryCompatibility = catCompat.copy(
+                    badgeLabel = if (approved) hybridEval.strategyLabel else catCompat.badgeLabel,
+                    reason = hybridEval.marketJustification
+                ),
+                hybridChain = hybridEval
+            )
+        }
 
         // 4. Eficiência de deslocamento viário (desvio vs rota solo)
         val maxDirectKm = max(o1.distanceKm, o2.distanceKm)
@@ -301,28 +397,32 @@ object AngularProximityKitchenMergingOptimizer {
         val totalMinutes = ((totalKm / 28.0) * 60.0) + kitchenResult.totalWaitMinutes
         val netPerHour = if (totalMinutes > 0) (netProfit / totalMinutes) * 60.0 else 0.0
 
-        // 6. Cálculo da Função Objetivo de Otimização:
-        // Score = (Rentabilidade Normalizada) * (Proximidade Angular)^1.45 * (Peso de Cozinha)^1.80 * BônusMultiplataforma * Eficiência
+        // 6. Cálculo da Função Objetivo de Otimização ponderado pela compatibilidade de categoria:
         val financialBaseScore = (netPerHour / 40.0).toFloat().coerceIn(0.2f, 2.5f)
         val combinedScore = (
             financialBaseScore * 40f *
             angularResult.angularProximityScore *
             kitchenResult.kitchenWaitWeightFactor *
             crossPlatformBonus *
-            transitEfficiency
+            transitEfficiency *
+            catCompat.scoreMultiplier
         ).coerceIn(0f, 100f)
 
         // Critérios de aprovação estrita
-        val isApproved = angularResult.isCompatibleAngularly &&
+        val isApproved = catCompat.isCompatible &&
+                angularResult.isCompatibleAngularly &&
                 kitchenResult.isKitchenAcceptable &&
                 combinedScore >= 45f &&
                 compositeExtraKm <= 2.8
 
         val platformTag = if (isCrossPlatform) "${o1.appName} ⨁ ${o2.appName} (Multi-App)" else "${o1.appName} (Mesmo App)"
-        val summary = if (isApproved) {
-            "✅ Otimização Aprovada [$platformTag]: ${angularResult.corridorClassification.label} com peso de balcão de ${String.format(Locale.US, "%.2f", kitchenResult.kitchenWaitWeightFactor)} e retorno de R$ ${String.format(Locale.US, "%.2f", netPerHour)}/h."
-        } else {
-            "❌ Rejeitada: Desalinhamento angular (${angularResult.corridorAngleDiffDeg.roundToInt()}°) ou retenção na cozinha (${kitchenResult.waitMinutesPickup2}m)."
+        val summary = when {
+            !catCompat.isCompatible ->
+                "❌ Rejeitada por categoria: ${catCompat.reason}"
+            isApproved ->
+                "✅ Otimização Aprovada [$platformTag • ${catCompat.badgeLabel}]: ${angularResult.corridorClassification.label} e retorno de R$ ${String.format(Locale.US, "%.2f", netPerHour)}/h."
+            else ->
+                "❌ Rejeitada: Desalinhamento angular (${angularResult.corridorAngleDiffDeg.roundToInt()}°) ou retenção na cozinha (${kitchenResult.waitMinutesPickup2}m)."
         }
 
         return OptimizationCompositeScore(
@@ -333,20 +433,29 @@ object AngularProximityKitchenMergingOptimizer {
             crossPlatformBonus = crossPlatformBonus,
             transitEfficiencyFactor = transitEfficiency,
             isApproved = isApproved,
-            recommendationSummary = summary
+            recommendationSummary = summary,
+            categoryCompatibility = catCompat,
+            hybridChain = null
         )
     }
 
     /**
-     * Estima o tempo base de espera por tipo de estabelecimento e localização.
+     * Estima o tempo base de espera por tipo de estabelecimento, endereço e categoria.
      */
-    fun estimateSingleRestaurantWait(restaurantName: String, address: String): Int {
+    fun estimateSingleRestaurantWait(
+        restaurantName: String,
+        address: String,
+        category: RideDeliveryCategory? = null
+    ): Int {
         val text = (restaurantName + " " + address).lowercase(Locale.ROOT)
         return when {
             // Shoppings e centros comerciais (maior gargalo logístico urbano)
             text.contains("shopping") || text.contains("center") || text.contains("bourbon") ||
             text.contains("iguatemi") || text.contains("mall") || text.contains("eldorado") ||
             text.contains("morumbi") || text.contains("piazza") || text.contains("plaza") -> 12
+
+            // Supermercados e atacadistas (volume e fila de conferência)
+            category == RideDeliveryCategory.MERCADO -> 11
 
             // Restaurantes lentos ou à la carte
             text.contains("pizzaria") || text.contains("churrascaria") || text.contains("barbecue") ||
@@ -367,6 +476,9 @@ object AngularProximityKitchenMergingOptimizer {
             text.contains("drogasil") || text.contains("droga raia") || text.contains("farmacia") ||
             text.contains("drogaria") || text.contains("oxxo") || text.contains("conveniencia") ||
             text.contains("pague menos") || text.contains("sao paulo") -> 2
+
+            // Fallback orientado pela categoria classificada
+            category != null -> category.defaultPrepMinutes
 
             // Estabelecimento de rua médio
             else -> 5
@@ -400,8 +512,19 @@ object AngularProximityKitchenMergingOptimizer {
      * Distância geodésica em quilômetros.
      */
     fun calculateGeodeticKm(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
-        val results = FloatArray(1)
-        Location.distanceBetween(lat1, lon1, lat2, lon2, results)
-        return results[0] / 1000.0
+        return try {
+            val results = FloatArray(1)
+            Location.distanceBetween(lat1, lon1, lat2, lon2, results)
+            results[0] / 1000.0
+        } catch (_: Throwable) {
+            val r = 6371.0
+            val dLat = Math.toRadians(lat2 - lat1)
+            val dLon = Math.toRadians(lon2 - lon1)
+            val a = sin(dLat / 2) * sin(dLat / 2) +
+                cos(Math.toRadians(lat1)) * cos(Math.toRadians(lat2)) *
+                sin(dLon / 2) * sin(dLon / 2)
+            val c = 2 * atan2(sqrt(a), sqrt(1 - a))
+            r * c
+        }
     }
 }

@@ -10,6 +10,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -87,6 +89,9 @@ fun DeepOrderPoolCockpitCard(
     val activeIncidentNotice by poolEngine.activeIncidentNotice.collectAsState()
     val lastScan by poolEngine.lastScanTimestamp.collectAsState()
     val appsCount by poolEngine.scannedAppsCount.collectAsState()
+    val selectedCategories by poolEngine.selectedCategories.collectAsState()
+    val mergingPolicy by poolEngine.mergingPolicy.collectAsState()
+    val vehicleProfile by poolEngine.vehicleCargoProfile.collectAsState()
 
     var expandedComboId by remember { mutableStateOf<String?>(null) }
     var showHistorySection by remember { mutableStateOf(false) }
@@ -250,6 +255,120 @@ fun DeepOrderPoolCockpitCard(
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.clickable { showHistorySection = !showHistorySection }
                     )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // SEÇÃO DE POLÍTICA E FILTRO POR CATEGORIAS DE MESCLAGEM (APK DIRETO)
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = Color(0xFF1E293B).copy(alpha = 0.5f),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF334155)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "MESCLAGEM POR CATEGORIA:",
+                            color = Color(0xFF94A3B8),
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Black,
+                            letterSpacing = 0.5.sp
+                        )
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = Color(0xFF0EA5E9).copy(alpha = 0.22f),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF38BDF8)),
+                            modifier = Modifier
+                                .clickable { poolEngine.cycleMergingPolicy() }
+                                .testTag("btn_cycle_merging_policy")
+                        ) {
+                            Text(
+                                text = "⚙️ ${mergingPolicy.label}",
+                                color = Color(0xFF7DD3FC),
+                                fontSize = 9.5.sp,
+                                fontWeight = FontWeight.Black,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(6.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = mergingPolicy.subtitle,
+                            color = Color(0xFFCBD5E1),
+                            fontSize = 9.5.sp,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = Color(0xFFEC4899).copy(alpha = 0.18f),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFEC4899).copy(alpha = 0.7f)),
+                            modifier = Modifier
+                                .clickable { poolEngine.cycleVehicleCargoProfile() }
+                                .testTag("btn_cycle_vehicle_profile")
+                        ) {
+                            Text(
+                                text = vehicleProfile.shortLabel,
+                                color = Color(0xFFF9A8D4),
+                                fontSize = 9.5.sp,
+                                fontWeight = FontWeight.Black,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+
+                    Text(
+                        text = "Veículo Híbrido: ${vehicleProfile.description}",
+                        color = Color(0xFF94A3B8),
+                        fontSize = 9.sp,
+                        modifier = Modifier.padding(top = 3.dp)
+                    )
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        RideDeliveryCategory.entries.forEach { category ->
+                            val isActive = selectedCategories.contains(category)
+                            val catColor = Color(category.badgeColorHex)
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = if (isActive) catColor.copy(alpha = 0.2f) else Color(0xFF0F172A),
+                                border = androidx.compose.foundation.BorderStroke(
+                                    1.dp,
+                                    if (isActive) catColor else Color(0xFF334155)
+                                ),
+                                modifier = Modifier
+                                    .clickable { poolEngine.toggleCategoryFilter(category) }
+                                    .testTag("chip_pool_cat_${category.id}")
+                            ) {
+                                Text(
+                                    text = "${category.emoji} ${category.shortLabel}",
+                                    color = if (isActive) catColor else Color(0xFF64748B),
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
+                                )
+                            }
+                        }
+                    }
                 }
             }
 
@@ -550,6 +669,72 @@ private fun ComboItemView(
 
             Spacer(modifier = Modifier.height(6.dp))
 
+            // BADGES DE CATEGORIAS DA MESCLAGEM (EX: 🍔 Fast-Food + 💊 Farmácia)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(6.dp),
+                    color = Color(combo.primaryCategory.badgeColorHex).copy(alpha = 0.18f),
+                    border = androidx.compose.foundation.BorderStroke(
+                        0.8.dp,
+                        Color(combo.primaryCategory.badgeColorHex).copy(alpha = 0.65f)
+                    )
+                ) {
+                    Text(
+                        text = "${combo.primaryCategory.emoji} ${combo.primaryCategory.shortLabel}",
+                        color = Color(combo.primaryCategory.badgeColorHex),
+                        fontSize = 9.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                    )
+                }
+                Text(text = "+", color = Color(0xFF94A3B8), fontSize = 10.sp, fontWeight = FontWeight.Black)
+                Surface(
+                    shape = RoundedCornerShape(6.dp),
+                    color = Color(combo.secondaryCategory.badgeColorHex).copy(alpha = 0.18f),
+                    border = androidx.compose.foundation.BorderStroke(
+                        0.8.dp,
+                        Color(combo.secondaryCategory.badgeColorHex).copy(alpha = 0.65f)
+                    )
+                ) {
+                    Text(
+                        text = "${combo.secondaryCategory.emoji} ${combo.secondaryCategory.shortLabel}",
+                        color = Color(combo.secondaryCategory.badgeColorHex),
+                        fontSize = 9.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                    )
+                }
+                Surface(
+                    shape = RoundedCornerShape(6.dp),
+                    color = if (combo.isCrossCategoryMerge) Color(0xFF312E81).copy(alpha = 0.7f) else Color(0xFF064E3B).copy(alpha = 0.6f)
+                ) {
+                    Text(
+                        text = combo.categoryBadge,
+                        color = Color(0xFFE0E7FF),
+                        fontSize = 9.5.sp,
+                        fontWeight = FontWeight.Black,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                    )
+                }
+            }
+
+            if (combo.categoryCompatibilityReason.isNotBlank()) {
+                Spacer(modifier = Modifier.height(3.dp))
+                Text(
+                    text = combo.categoryCompatibilityReason,
+                    color = Color(0xFFA5B4FC),
+                    fontSize = 9.5.sp
+                )
+            }
+
+            Spacer(modifier = Modifier.height(6.dp))
+
             // IDENTIFICAÇÃO DO CORREDOR GEOGRÁFICO (VETOR DE DIREÇÃO & DESVIO)
             Surface(
                 shape = RoundedCornerShape(6.dp),
@@ -630,6 +815,11 @@ private fun ComboItemView(
                 Column(modifier = Modifier.padding(top = 10.dp)) {
                     HorizontalDivider(color = Color(0xFF334155))
                     Spacer(modifier = Modifier.height(8.dp))
+
+                    combo.hybridChain?.let { hybrid ->
+                        HybridMarketStrategyBadge(hybrid = hybrid)
+                        Spacer(modifier = Modifier.height(8.dp))
+                    }
 
                     combo.haversineResult?.let { hResult ->
                         HaversineDeviationBadge(result = hResult)
@@ -1075,7 +1265,132 @@ private fun simulateDemoPoolOffers(engine: DeepOrderPoolMergingEngine) {
         )
     )
 
+    val lalamoveOffers = listOf(
+        ScreenPoolOffer(
+            appName = "Lalamove",
+            packageName = "com.lalamove.driver",
+            restaurantName = "Encomenda Express Documento",
+            pickupAddress = "Av. Paulista, 900",
+            dropoffAddress = "Alameda Lorena, 1380 - Jardins",
+            value = 22.00,
+            distanceKm = 2.6,
+            pickupLat = -23.5635,
+            pickupLng = -46.6535,
+            dropoffLat = -23.5598,
+            dropoffLng = -46.6645,
+            category = RideDeliveryCategory.ENCOMENDA_FRETE
+        ),
+        ScreenPoolOffer(
+            appName = "99 Entrega",
+            packageName = "com.didiglobal.driver",
+            restaurantName = "Pacote 99 Entrega Lacrado",
+            pickupAddress = "Av. Paulista, 920",
+            dropoffAddress = "Alameda Lorena, 1410 - Jardins",
+            value = 21.50,
+            distanceKm = 2.7,
+            pickupLat = -23.5633,
+            pickupLng = -46.6537,
+            dropoffLat = -23.5596,
+            dropoffLng = -46.6648,
+            category = RideDeliveryCategory.ENCOMENDA_FRETE
+        )
+    )
+
+    val passengerOffers = listOf(
+        ScreenPoolOffer(
+            appName = "Uber Driver",
+            packageName = "com.ubercab.driver",
+            restaurantName = "Passageiro Consolação 5⭐",
+            pickupAddress = "Av. Paulista, 1080",
+            dropoffAddress = "Rua Bela Cintra, 1120 - Consolação",
+            value = 19.80,
+            distanceKm = 2.6,
+            pickupLat = -23.5625,
+            pickupLng = -46.6548,
+            dropoffLat = -23.5588,
+            dropoffLng = -46.6632,
+            category = RideDeliveryCategory.PASSAGEIRO
+        )
+    )
+
     engine.ingestPoolOffers("iFood", ifoodOffers)
     engine.ingestPoolOffers("99Food", noventaOffers)
-    engine.ingestPoolOffers("Uber Driver", uberOffers)
+    engine.ingestPoolOffers("Uber Driver", uberOffers + passengerOffers)
+    engine.ingestPoolOffers("Lalamove", lalamoveOffers)
+}
+
+@Composable
+private fun HybridMarketStrategyBadge(hybrid: HybridChainEvaluation) {
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = Color(0xFF0C1F38),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF38BDF8).copy(alpha = 0.65f)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(10.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "ESTRATÉGIA HÍBRIDA DE MERCADO",
+                    color = Color(0xFF38BDF8),
+                    fontSize = 9.5.sp,
+                    fontWeight = FontWeight.Black,
+                    letterSpacing = 0.5.sp
+                )
+                Surface(
+                    shape = RoundedCornerShape(4.dp),
+                    color = Color(0xFF10B981).copy(alpha = 0.22f)
+                ) {
+                    Text(
+                        text = "NOTA PASS. ${hybrid.passengerRatingSafetyScore}%",
+                        color = Color(0xFF34D399),
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Black,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(6.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = "Pré-embarque: +${String.format(Locale.US, "%.1f", hybrid.passengerPrePickupDelayMin)}m",
+                    color = Color.White,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = FontFamily.Monospace
+                )
+                Text(
+                    text = "Paradas c/ pass: 0",
+                    color = Color(0xFFA7F3D0),
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = FontFamily.Monospace
+                )
+                Text(
+                    text = "Km vazio -${hybrid.deadheadSavedKm}km",
+                    color = Color(0xFFFBBF24),
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = FontFamily.Monospace
+                )
+            }
+
+            Spacer(modifier = Modifier.height(4.dp))
+
+            Text(
+                text = hybrid.marketJustification,
+                color = Color(0xFFCBD5E1),
+                fontSize = 9.5.sp,
+                lineHeight = 13.sp
+            )
+        }
+    }
 }

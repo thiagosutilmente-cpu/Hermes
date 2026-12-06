@@ -414,9 +414,13 @@ fun RadarDeliveryDashboard(
         }
     }
 
-    // 1. Estado do Radar e Despacho Ativo
+    // 1. Estado do Radar e Modo Operacional (Modo Real como padrão para produção)
+    val operationalPrefs = remember { context.getSharedPreferences("radar_operational_prefs", Context.MODE_PRIVATE) }
+    var isDemoModeEnabled by remember {
+        mutableStateOf(operationalPrefs.getBoolean("pref_demo_mode_enabled", false))
+    }
     var isTrackingActive by remember { mutableStateOf(true) }
-    var isAutoDispatchActive by remember { mutableStateOf(true) }
+    var isAutoDispatchActive by remember { mutableStateOf(isDemoModeEnabled) }
     var isVoiceEnabled by remember { mutableStateOf(voiceManager?.isMuted != true) }
 
     // Estado da Tela de Perfil do Entregador
@@ -428,7 +432,7 @@ fun RadarDeliveryDashboard(
         mutableStateOf(!OnboardingPreferencesManager.hasCompletedOnboarding(context))
     }
 
-    // Inicialização do Gerenciador de Assinaturas Pro e Google Play Billing
+    // Inicialização do Gerenciador de Assinaturas Pro, revalidação no servidor e Google Play Billing
     LaunchedEffect(Unit) {
         SubscriptionManager.initialize(context)
         EmergencySosManager.initialize(context)
@@ -437,6 +441,7 @@ fun RadarDeliveryDashboard(
         FirebaseAnalyticsManager.initialize(context)
         GhostApiVirtualBus.initialize(context)
         FirebaseAnalyticsManager.logScreenView("RadarDeliveryDashboard", "MainActivity")
+        SubscriptionManager.verifySubscriptionWithServer(context)
     }
     val subscriptionState by SubscriptionManager.subscriptionState.collectAsState()
     var showSubscriptionPaywall by remember { mutableStateOf(false) }
@@ -454,7 +459,7 @@ fun RadarDeliveryDashboard(
     val activeDualOpp by JarvisAccessibilityService.activeDualOpportunity.collectAsState()
     var simulatedDualOpp by remember {
         mutableStateOf<AssistedQuickSwitchManager.DualRouteOpportunity?>(
-            if (!subscriptionState.isActive) {
+            if (isDemoModeEnabled && !subscriptionState.isActive) {
                 AssistedQuickSwitchManager.DualRouteOpportunity(
                     id = "demo_dual_stack",
                     primaryApp = "iFood",
@@ -489,11 +494,11 @@ fun RadarDeliveryDashboard(
         OfferDecisionLogManager.initialize(context)
     }
 
-    // 2. Métricas Financeiras e de Quilometragem
-    var todayEarnings by remember { mutableDoubleStateOf(284.50) }
-    var completedDeliveries by remember { mutableIntStateOf(18) }
-    var scannedOffersCount by remember { mutableIntStateOf(52) }
-    var totalKmDriven by remember { mutableDoubleStateOf(48.6) }
+    // 2. Métricas Financeiras e de Quilometragem (zeradas no Modo Real até aceitar entregas)
+    var todayEarnings by remember { mutableDoubleStateOf(0.0) }
+    var completedDeliveries by remember { mutableIntStateOf(0) }
+    var scannedOffersCount by remember { mutableIntStateOf(0) }
+    var totalKmDriven by remember { mutableDoubleStateOf(0.0) }
 
     // 3. Configuração de Combustível da Motocicleta
     var fuelConfig by remember { mutableStateOf(FuelConfig(kmPerLiter = 35.0, fuelPricePerLiter = 5.89)) }
@@ -506,18 +511,7 @@ fun RadarDeliveryDashboard(
 
     // 6. Histórico de Entregas Concluídas Aceitas pelo Radar AI
     val completedDeliveriesList = remember {
-        mutableStateListOf(
-            CompletedDeliveryItem("c1", "BK Paulista", "iFood", 33.0, 4.2, 14, 28.5, "12:15"),
-            CompletedDeliveryItem("c2", "Pizza Hut Jardins", "Rappi", 18.0, 2.4, 11, 15.6, "11:40"),
-            CompletedDeliveryItem("c3", "Starbucks Frei Caneca", "iFood + Rappi", 26.5, 3.1, 12, 22.8, "11:05"),
-            CompletedDeliveryItem("c4", "McDonald's Rebouças", "99 Food", 19.0, 2.8, 10, 16.2, "10:20"),
-            CompletedDeliveryItem("c5", "Outback Morumbi", "iFood", 42.0, 6.2, 19, 36.5, "09:45"),
-            CompletedDeliveryItem("c6", "Madero Prime Faria Lima", "Uber Direct", 38.0, 5.5, 17, 33.1, "09:10"),
-            CompletedDeliveryItem("c7", "Habib's Teodoro", "iFood", 16.5, 2.1, 9, 14.2, "08:40"),
-            CompletedDeliveryItem("c8", "Coco Bambu Anália Franco", "iFood", 45.0, 7.0, 22, 39.0, "08:05"),
-            CompletedDeliveryItem("c9", "Bullguer Pinheiros", "Rappi", 23.5, 3.5, 13, 20.4, "07:30"),
-            CompletedDeliveryItem("c10", "Dona Deôla Pompéia", "Uber Flash", 23.0, 3.2, 12, 19.9, "07:00")
-        )
+        mutableStateListOf<CompletedDeliveryItem>()
     }
 
     // 6.1. Cache Local Room para Histórico e Rotas Offline
@@ -526,9 +520,11 @@ fun RadarDeliveryDashboard(
     val cachedRoutesList by cacheRepository.recentRoutes.collectAsState(initial = emptyList())
     var isOfflineModeSimulated by remember { mutableStateOf(false) }
 
-    // Inicialização do Cache Local Room
-    LaunchedEffect(Unit) {
-        cacheRepository.seedInitialDataIfEmpty()
+    // Inicialização do Cache Local Room (seed apenas se o Modo Demo estiver ativo)
+    LaunchedEffect(isDemoModeEnabled) {
+        if (isDemoModeEnabled) {
+            cacheRepository.seedInitialDataIfEmpty()
+        }
     }
 
     // Atualização periódica da telemetria de saúde com o backend
@@ -681,10 +677,12 @@ fun RadarDeliveryDashboard(
         DynamicGeofencingEngine.recalculate(speedKmh = speedState.currentSpeedKmh)
     }
 
-    // 5. Lista de Ofertas Interceptadas
+    // 5. Lista de Ofertas Interceptadas (vazia no Modo Real até capturar ofertas reais)
     val offersList = remember {
         mutableStateListOf<RadarOffer>().apply {
-            addAll(LiveDispatchSimulator.getInitialOffers())
+            if (isDemoModeEnabled) {
+                addAll(LiveDispatchSimulator.getInitialOffers())
+            }
         }
     }
 
@@ -1147,7 +1145,12 @@ fun RadarDeliveryDashboard(
                 }
                 VoiceActionCommand.SEARCH_MERGED -> {
                     HapticFeedbackHelper.vibrateSuccess(context)
-                    val newMerged = MergedDeliverySearchEngine.findPairableSynergy(offersList).firstOrNull()
+                    val newMerged = MergedDeliverySearchEngine.findPairableSynergy(
+                        offers = offersList,
+                        allowedCategories = filterCriteria.enabledCategories,
+                        policy = filterCriteria.categoryMergingPolicy,
+                        vehicleProfile = filterCriteria.vehicleCargoProfile
+                    ).firstOrNull()
                         ?: MergedDeliverySearchEngine.generateRealtimeMergedStack()
                     if (!offersList.any { it.id == newMerged.id }) {
                         offersList.add(0, newMerged)
@@ -1325,13 +1328,13 @@ fun RadarDeliveryDashboard(
         offersList.filter { criteriaWithGps.matches(it) }
     }
 
-    // 6. Dynamic Dispatch Loop (Simulador Ativo de Despacho em Tempo Real)
-    LaunchedEffect(isTrackingActive, isAutoDispatchActive, filterCriteria) {
-        if (!isTrackingActive || !isAutoDispatchActive) return@LaunchedEffect
+    // 6. Dynamic Dispatch Loop (Simulador Ativo apenas quando Modo Demo estiver habilitado)
+    LaunchedEffect(isDemoModeEnabled, isTrackingActive, isAutoDispatchActive, filterCriteria) {
+        if (!isDemoModeEnabled || !isTrackingActive || !isAutoDispatchActive) return@LaunchedEffect
 
         while (isActive) {
-            delay(14000L) // Aguarda 14s entre despachos automáticos
-            if (isTrackingActive && isAutoDispatchActive && offersList.size < 6) {
+            delay(14000L) // Aguarda 14s entre despachos simulados no Modo Demo
+            if (isDemoModeEnabled && isTrackingActive && isAutoDispatchActive && offersList.size < 6) {
                 val newOffer = LiveDispatchSimulator.generateNextOffer()
                 offersList.add(0, newOffer)
                 scannedOffersCount++
@@ -1455,6 +1458,20 @@ fun RadarDeliveryDashboard(
     LaunchedEffect(interceptedNotifOffer) {
         val offer = interceptedNotifOffer ?: return@LaunchedEffect
         if (offersList.none { it.id == offer.id }) {
+            val currentSub = SubscriptionManager.subscriptionState.value
+            if (!currentSub.canScanNewOffers) {
+                Toast.makeText(
+                    context,
+                    "Limite gratuito de ${currentSub.dailyScansLimit} leituras hoje atingido. Ative 7 dias grátis ou Plano PRO!",
+                    Toast.LENGTH_LONG
+                ).show()
+                showSubscriptionPaywall = true
+                return@LaunchedEffect
+            }
+            if (!currentSub.isActive) {
+                SubscriptionManager.recordOfferScan()
+            }
+
             offersList.add(0, offer)
             scannedOffersCount++
             coroutineScope.launch {
@@ -1494,33 +1511,70 @@ fun RadarDeliveryDashboard(
         }
     }
 
-    // 4.3. Observador de Ofertas Detectadas em Tempo Real
+    // 4.3. Observador de Ofertas Detectadas em Tempo Real via Acessibilidade (Somente Leitura)
     val detectedScreenOffer by JarvisAccessibilityService.latestDetectedOffer.collectAsState()
     LaunchedEffect(detectedScreenOffer) {
         val detected = detectedScreenOffer ?: return@LaunchedEffect
         val offerId = "scr_${detected.timestamp % 100000}"
         if (offersList.none { it.id == offerId || (it.restaurant == detected.pickupLocation && it.value == detected.value) }) {
-            val pricePerKm = if (detected.distanceKm > 0) detected.value / detected.distanceKm else detected.value
+            val currentSub = SubscriptionManager.subscriptionState.value
+            if (!currentSub.canScanNewOffers) {
+                Toast.makeText(
+                    context,
+                    "Limite gratuito de ${currentSub.dailyScansLimit} leituras hoje atingido. Ative 7 dias grátis ou Plano PRO!",
+                    Toast.LENGTH_LONG
+                ).show()
+                showSubscriptionPaywall = true
+                return@LaunchedEffect
+            }
+            if (!currentSub.isActive) {
+                SubscriptionManager.recordOfferScan()
+            }
+
+            val safeDistKm = if (detected.distanceKm > 0.0) detected.distanceKm else 1.0
+            val evaluatedDecision = RadarDecisionEngine.evaluate(
+                value = detected.value,
+                distanceKm = safeDistKm,
+                appName = detected.appName
+            )
             val screenOffer = RadarOffer(
                 id = offerId,
                 appName = detected.appName,
-                restaurant = detected.pickupLocation,
+                restaurant = detected.pickupLocation.ifBlank { detected.appName },
                 value = detected.value,
-                distanceKm = detected.distanceKm,
-                timeMinutes = (detected.distanceKm * 3.5).toInt().coerceAtLeast(10),
+                distanceKm = safeDistKm,
+                timeMinutes = (safeDistKm * 3.5).toInt().coerceAtLeast(10),
                 pickupAddress = detected.pickupLocation,
                 destinationAddress = detected.destinationAddress,
-                neuralDecision = NeuralDecision(
-                    decision = if (pricePerKm >= 3.8) "accept" else "decline",
-                    confidence = 0.92,
-                    reason = "Analisado via Leitura Assistida de Notificações"
-                )
+                neuralDecision = evaluatedDecision
             )
-            offersList.add(0, screenOffer)
+            val matchesUserFilter = filterCriteria.matches(screenOffer)
+            val finalOffer = if (!matchesUserFilter && evaluatedDecision.decision == "accept") {
+                screenOffer.copy(
+                    neuralDecision = NeuralDecision(
+                        decision = "decline",
+                        reason = "Fora da sua meta configurada (R$/km ou distância)",
+                        confidence = 0.90
+                    )
+                )
+            } else {
+                screenOffer
+            }
+
+            offersList.add(0, finalOffer)
             scannedOffersCount++
             val isMoving = (speedState.currentSpeedKmh > 10.0)
-            if (autoAcceptCriteria.isEnabled && autoAcceptManager.evaluateOffer(screenOffer).isApproved) {
-                autoAcceptManager.processIncomingOffer(screenOffer, isMoving, onAcceptOffer)
+            if (autoAcceptCriteria.isEnabled && autoAcceptManager.evaluateOffer(finalOffer).isApproved) {
+                autoAcceptManager.processIncomingOffer(finalOffer, isMoving, onAcceptOffer)
+            } else if (isVoiceEnabled && voiceManager != null) {
+                voiceManager.announceNewOffer(
+                    appName = finalOffer.appName,
+                    restaurant = finalOffer.restaurant,
+                    value = finalOffer.value,
+                    distanceKm = finalOffer.distanceKm,
+                    gainPerKm = finalOffer.gainPerKm,
+                    neuralDecision = finalOffer.neuralDecision.decision
+                )
             }
         }
     }
@@ -1847,19 +1901,27 @@ fun RadarDeliveryDashboard(
                                     }
                                 }
 
-                                // 2. Fallback: gera nova oferta com cálculo de distância ajustado à malha viária
-                                val newOffer = LiveDispatchSimulator.generateNextOffer()
-                                offersList.add(0, newOffer)
-                                scannedOffersCount++
-                                if (isVoiceEnabled && voiceManager != null) {
-                                    voiceManager.announceNewOffer(
-                                        appName = newOffer.appName,
-                                        restaurant = newOffer.restaurant,
-                                        value = newOffer.value,
-                                        distanceKm = newOffer.distanceKm,
-                                        gainPerKm = newOffer.gainPerKm,
-                                        neuralDecision = newOffer.neuralDecision.decision
-                                    )
+                                // 2. Sem entregas pendentes no backend: só gera oferta simulada se Modo Demo estiver ligado
+                                if (isDemoModeEnabled) {
+                                    val newOffer = LiveDispatchSimulator.generateNextOffer()
+                                    offersList.add(0, newOffer)
+                                    scannedOffersCount++
+                                    if (isVoiceEnabled && voiceManager != null) {
+                                        voiceManager.announceNewOffer(
+                                            appName = newOffer.appName,
+                                            restaurant = newOffer.restaurant,
+                                            value = newOffer.value,
+                                            distanceKm = newOffer.distanceKm,
+                                            gainPerKm = newOffer.gainPerKm,
+                                            neuralDecision = newOffer.neuralDecision.decision
+                                        )
+                                    }
+                                } else {
+                                    Toast.makeText(
+                                        context,
+                                        "Radar Real ativo: aguardando novas ofertas dos apps parceiros.",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
                                 }
                             }
                         },
@@ -1949,15 +2011,25 @@ fun RadarDeliveryDashboard(
                 totalOffersCount = offersList.size,
                 filteredOffersCount = displayedOffers.size,
                 mergedOffersCount = mergedOffersCount,
-                onCriteriaChange = { 
-                    filterCriteria = it 
+                onCriteriaChange = {
+                    filterCriteria = it
                     FilterPreferencesManager.saveCriteria(context, it)
+                    DeepOrderPoolMergingEngine.getInstance(context).setCategoryPreferences(
+                        categories = it.enabledCategories,
+                        policy = it.categoryMergingPolicy,
+                        vehicleProfile = it.vehicleCargoProfile
+                    )
                     speedMonitor?.updateSpeedThreshold(it.safetySpeedThresholdKm)
                     LocationService.updateSafetySpeedThreshold(it.safetySpeedThresholdKm)
                 },
                 onTriggerMergedSearch = {
                     HapticFeedbackHelper.vibrateSuccess(context)
-                    val newMerged = MergedDeliverySearchEngine.findPairableSynergy(offersList).firstOrNull()
+                    val newMerged = MergedDeliverySearchEngine.findPairableSynergy(
+                        offers = offersList,
+                        allowedCategories = filterCriteria.enabledCategories,
+                        policy = filterCriteria.categoryMergingPolicy,
+                        vehicleProfile = filterCriteria.vehicleCargoProfile
+                    ).firstOrNull()
                         ?: MergedDeliverySearchEngine.generateRealtimeMergedStack()
                     if (!offersList.any { it.id == newMerged.id }) {
                         offersList.add(0, newMerged)
@@ -2109,14 +2181,13 @@ fun RadarDeliveryDashboard(
 
                 // Relatório Financeiro e Comprovante de Rendimentos para MEI (Receita Federal DASN)
                 item {
-                    val gross = if (todayEarnings > 0) todayEarnings else 3850.00
-                    val fuel = if (totalKmDriven > 0) totalKmDriven * (fuelPricePerLiter / kmPerLiter) else 355.00
-                    val km = if (totalKmDriven > 0) totalKmDriven else 1420.0
+                    val safeKmPerL = kmPerLiter.coerceAtLeast(1.0)
+                    val fuel = totalKmDriven * (fuelPricePerLiter / safeKmPerL)
                     MeiTaxReportCard(
-                        grossRevenue = gross,
+                        grossRevenue = todayEarnings,
                         fuelExpense = fuel,
-                        maintenanceExpense = 120.00,
-                        totalKm = km
+                        maintenanceExpense = 0.0,
+                        totalKm = totalKmDriven
                     )
                 }
 
@@ -2647,7 +2718,56 @@ fun RadarDeliveryDashboard(
                             }
                         }
 
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.horizontalScroll(rememberScrollState())
+                        ) {
+                            // Alternador explícito: Modo Real (Padrão) vs Modo Demo (Simulador de Treino)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(if (isDemoModeEnabled) Color(0xFFFFB300).copy(alpha = 0.18f) else DarkCardElevated)
+                                    .border(
+                                        1.dp,
+                                        if (isDemoModeEnabled) Color(0xFFFFB300) else NeonGreen.copy(alpha = 0.55f),
+                                        RoundedCornerShape(8.dp)
+                                    )
+                                    .clickable {
+                                        val nextDemo = !isDemoModeEnabled
+                                        isDemoModeEnabled = nextDemo
+                                        operationalPrefs.edit().putBoolean("pref_demo_mode_enabled", nextDemo).apply()
+                                        isAutoDispatchActive = nextDemo
+                                        if (nextDemo) {
+                                            if (offersList.isEmpty()) {
+                                                offersList.addAll(LiveDispatchSimulator.getInitialOffers())
+                                            }
+                                            Toast.makeText(context, "Modo Demo ativado para treino e testes.", Toast.LENGTH_SHORT).show()
+                                        } else {
+                                            offersList.clear()
+                                            simulatedDualOpp = null
+                                            Toast.makeText(context, "Modo Real ativo: exibindo somente ofertas capturadas.", Toast.LENGTH_SHORT).show()
+                                        }
+                                    }
+                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                                    .testTag("toggle_real_demo_mode")
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(7.dp)
+                                        .clip(CircleShape)
+                                        .background(if (isDemoModeEnabled) Color(0xFFFFB300) else NeonGreen)
+                                )
+                                Spacer(modifier = Modifier.width(5.dp))
+                                Text(
+                                    text = if (isDemoModeEnabled) "DEMO" else "REAL",
+                                    color = if (isDemoModeEnabled) Color(0xFFFFB300) else NeonGreen,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Black
+                                )
+                            }
+
                             // Badge de Velocidade e Trava de Segurança (> 10 km/h)
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -2700,7 +2820,7 @@ fun RadarDeliveryDashboard(
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(
-                                        text = if (isAutoDispatchActive) "RADAR AO VIVO" else "PAUSADO",
+                                        text = if (isAutoDispatchActive) "SIMULANDO" else "ESPERA",
                                         color = if (isAutoDispatchActive) NeonGreen else TextMuted,
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.Bold
@@ -2988,8 +3108,12 @@ fun RadarDeliveryDashboard(
                 item {
                     RadarEmptyState(
                         icon = "🛰️",
-                        title = "Varrendo Área em Tempo Real...",
-                        subtitle = "Aguardando pedidos de alta rentabilidade nas proximidades."
+                        title = if (isDemoModeEnabled) "Varrendo Área em Tempo Real..." else "Modo Real Ativo — Aguardando Ofertas",
+                        subtitle = if (isDemoModeEnabled) {
+                            "Aguardando pedidos de alta rentabilidade nas proximidades."
+                        } else {
+                            "Mantenha Leitura de Notificações e Acessibilidade ativadas para capturar chamadas do iFood, 99 e Uber — ou toque em REAL acima para testar no Modo Demo."
+                        }
                     )
                 }
             } else if (displayedOffers.isEmpty()) {
@@ -3024,7 +3148,12 @@ fun RadarDeliveryDashboard(
                         Button(
                             onClick = {
                                 HapticFeedbackHelper.vibrateSuccess(context)
-                                val newMerged = MergedDeliverySearchEngine.findPairableSynergy(offersList).firstOrNull()
+                                val newMerged = MergedDeliverySearchEngine.findPairableSynergy(
+                                    offers = offersList,
+                                    allowedCategories = filterCriteria.enabledCategories,
+                                    policy = filterCriteria.categoryMergingPolicy,
+                                    vehicleProfile = filterCriteria.vehicleCargoProfile
+                                ).firstOrNull()
                                     ?: MergedDeliverySearchEngine.generateRealtimeMergedStack()
                                 if (!offersList.any { it.id == newMerged.id }) {
                                     offersList.add(0, newMerged)
@@ -3049,7 +3178,12 @@ fun RadarDeliveryDashboard(
                         GhostSequencePredictorBanner(
                             onTriggerSearch = {
                                 HapticFeedbackHelper.vibrateSuccess(context)
-                                val newMerged = MergedDeliverySearchEngine.findPairableSynergy(offersList).firstOrNull()
+                                val newMerged = MergedDeliverySearchEngine.findPairableSynergy(
+                                    offers = offersList,
+                                    allowedCategories = filterCriteria.enabledCategories,
+                                    policy = filterCriteria.categoryMergingPolicy,
+                                    vehicleProfile = filterCriteria.vehicleCargoProfile
+                                ).firstOrNull()
                                     ?: MergedDeliverySearchEngine.generateRealtimeMergedStack()
                                 if (!offersList.any { it.id == newMerged.id }) {
                                     offersList.add(0, newMerged)

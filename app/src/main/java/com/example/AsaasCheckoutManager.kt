@@ -18,10 +18,10 @@ object AsaasCheckoutManager {
     private const val KEY_CHECKOUT_ANNUAL = "key_checkout_annual"
     private const val KEY_CHECKOUT_GENERAL = "key_checkout_general"
 
-    const val DEFAULT_URL_WEEKLY = "https://www.asaas.com/c/jarvis-pro-semanal"
-    const val DEFAULT_URL_MONTHLY = "https://www.asaas.com/c/jarvis-pro-mensal"
-    const val DEFAULT_URL_ANNUAL = "https://www.asaas.com/c/jarvis-pro-anual"
-    const val DEFAULT_URL_GENERAL = "https://www.asaas.com/c/jarvis-pro-oficial"
+    const val DEFAULT_URL_WEEKLY = "http://187.77.248.73/#planos"
+    const val DEFAULT_URL_MONTHLY = "http://187.77.248.73/#planos"
+    const val DEFAULT_URL_ANNUAL = "http://187.77.248.73/#planos"
+    const val DEFAULT_URL_GENERAL = "http://187.77.248.73/"
 
     var urlWeekly: String = DEFAULT_URL_WEEKLY
         private set
@@ -41,12 +41,19 @@ object AsaasCheckoutManager {
     }
 
     fun getCheckoutUrl(planId: String): String {
-        return when (planId.lowercase()) {
+        val configured = when (planId.lowercase()) {
             "weekly", "semanal", "pro_weekly" -> urlWeekly
             "monthly", "mensal", "pro_monthly" -> urlMonthly
             "annual", "anual", "pro_annual" -> urlAnnual
             else -> urlGeneral
         }
+        if (configured.startsWith("http://187.77.248.73")) {
+            val dynamicBase = RadarBackendSyncManager.syncState.value.serverUrl.trim().trimEnd('/')
+            if (dynamicBase.isNotBlank()) {
+                return if (planId == "general") "$dynamicBase/" else "$dynamicBase/#planos"
+            }
+        }
+        return configured
     }
 
     fun updateCheckoutUrl(context: Context, planId: String, newUrl: String) {

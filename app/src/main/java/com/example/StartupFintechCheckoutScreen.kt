@@ -6,52 +6,64 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
+import android.graphics.BitmapFactory
 import android.net.Uri
+import android.util.Base64
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 
 // -----------------------------------------------------------------------------
-// CHECKOUT FINTECH PROFISSIONAL (ASAAS / PIX / CARTÃO)
+// CHECKOUT FINTECH PROFISSIONAL (MODO APK DIRETO FORA DA PLAY STORE / ASAAS PIX)
 // -----------------------------------------------------------------------------
 // Defina true para builds enviados à Google Play Store (sem links externos de cobrança digital);
 // defina false para builds APK distribuídos diretamente fora da loja.
-const val IS_PLAY_STORE_COMPLIANT_MODE = true
+const val IS_PLAY_STORE_COMPLIANT_MODE = false
 
 enum class ProPlanTier(
     val id: String,
+    val backendPlanKey: String,
     val title: String,
     val priceDisplay: String,
+    val priceValue: Double,
     val period: String,
     val savingsBadge: String?,
     val isPopular: Boolean
 ) {
-    SEMANAL("weekly", "Semanal", "R$ 25,00", "/ semana", "MAIS ESCOLHIDO", true),
-    MENSAL("monthly", "Mensal", "R$ 89,90", "/ mês", "ECONOMIZE 10%", false),
-    TRIMESTRAL("annual", "Trimestral VIP", "R$ 229,00", "/ 3 meses", "ECONOMIZE 25%", false)
+    SEMANAL("weekly", "PRO_WEEKLY", "Semanal", "R$ 25,00", 25.00, "/ semana", "MAIS ESCOLHIDO", true),
+    MENSAL("monthly", "PRO_MONTHLY", "Mensal", "R$ 99,90", 99.90, "/ mês", "FLEXÍVEL", false),
+    ANUAL("annual", "PRO_ANNUAL", "Anual VIP", "R$ 650,00", 650.00, "/ ano", "MELHOR VALOR", false)
 }
 
 private tailrec fun Context.findCheckoutActivity(): Activity? = when (this) {
@@ -66,13 +78,60 @@ fun StartupFintechCheckoutScreen(
 ) {
     val context = LocalContext.current
     val palette = LocalCockpitPalette.current
+    val coroutineScope = rememberCoroutineScope()
+
+    val payerPrefs = remember { context.getSharedPreferences("radar_payer_profile_prefs", Context.MODE_PRIVATE) }
     var selectedPlan by remember { mutableStateOf(ProPlanTier.SEMANAL) }
+    var payerName by remember { mutableStateOf(payerPrefs.getString("payer_name", "") ?: "") }
+    var payerPhone by remember { mutableStateOf(payerPrefs.getString("payer_phone", "") ?: "") }
+    var payerCpfCnpj by remember { mutableStateOf(payerPrefs.getString("payer_cpf", "") ?: "") }
+
+    var isGeneratingPix by remember { mutableStateOf(false) }
+    var isCheckingStatus by remember { mutableStateOf(false) }
+    var checkoutError by remember { mutableStateOf<String?>(null) }
     var isCopied by remember { mutableStateOf(false) }
 
-    val pixKey = when (selectedPlan) {
-        ProPlanTier.SEMANAL -> "00020126580014br.gov.bcb.pix0136d8924b17-742a-43d9-9521-radarpro2026520400005303986540525.005802BR5916RADAR DELIVERY6009SAO PAULO62070503***6304E8A2"
-        ProPlanTier.MENSAL -> "00020126580014br.gov.bcb.pix0136d8924b17-742a-43d9-9521-radarpro2026520400005303986540589.905802BR5916RADAR DELIVERY6009SAO PAULO62070503***6304C4B1"
-        ProPlanTier.TRIMESTRAL -> "00020126580014br.gov.bcb.pix0136d8924b17-742a-43d9-9521-radarpro20265204000053039865406229.005802BR5916RADAR DELIVERY6009SAO PAULO62070503***6304F91A"
+    var activeTransactionId by remember { mutableStateOf("") }
+    var activePixCode by remember { mutableStateOf("") }
+    var activeEncodedQr by remember { mutableStateOf("") }
+    var activeInvoiceUrl by remember { mutableStateOf("") }
+    var statusBannerText by remember { mutableStateOf("Preencha seus dados e gere o PIX real no gateway Asaas.") }
+
+    val qrBitmap = remember(activeEncodedQr) {
+        try {
+            val cleaned = activeEncodedQr.substringAfter("base64,", activeEncodedQr).trim()
+            if (cleaned.isNotBlank()) {
+                val bytes = Base64.decode(cleaned, Base64.DEFAULT)
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+            } else {
+                null
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    // Polling automático após gerar uma cobrança PIX real
+    LaunchedEffect(activeTransactionId) {
+        if (activeTransactionId.isBlank()) return@LaunchedEffect
+        while (isActive) {
+            delay(4000)
+            val statusRes = JarvisVpsApiClient.checkPixStatus(activeTransactionId)
+            if (statusRes.isConfirmed) {
+                if (statusRes.activationKey.isNotBlank()) {
+                    SubscriptionManager.setAuthToken(statusRes.activationKey)
+                }
+                when (selectedPlan) {
+                    ProPlanTier.SEMANAL -> SubscriptionManager.activateWeeklySubscription()
+                    ProPlanTier.MENSAL -> SubscriptionManager.activateMonthlySubscription()
+                    ProPlanTier.ANUAL -> SubscriptionManager.activateAnnualSubscription()
+                }
+                HapticFeedbackHelper.vibrateSuccess(context)
+                Toast.makeText(context, "🎉 PIX confirmado! Plano PRO ativado.", Toast.LENGTH_LONG).show()
+                onPaymentSuccess()
+                break
+            }
+        }
     }
 
     LazyColumn(
@@ -107,7 +166,7 @@ fun StartupFintechCheckoutScreen(
                             text = if (IS_PLAY_STORE_COMPLIANT_MODE) {
                                 "ASSINATURA PRO • GOOGLE PLAY & LICENÇA"
                             } else {
-                                "CHECKOUT FINTECH CRIPTOGRAFADO 256-BIT"
+                                "APK DIRETO • PIX ASAAS TEMPO REAL"
                             },
                             color = palette.pixTeal,
                             fontSize = 10.sp,
@@ -127,7 +186,7 @@ fun StartupFintechCheckoutScreen(
                 )
 
                 Text(
-                    text = "Acesso completo a rotas duplas, cálculo automático no fone e filtros avançados nos 4 apps.",
+                    text = "Mesclagem profunda por categorias, leitura na tela, voz no capacete e filtro anti-prejuízo.",
                     color = palette.textSecondary,
                     fontSize = 12.sp,
                     textAlign = TextAlign.Center,
@@ -142,7 +201,16 @@ fun StartupFintechCheckoutScreen(
                 ProPlanTier.values().forEach { plan ->
                     val isSelected = selectedPlan == plan
                     Surface(
-                        onClick = { selectedPlan = plan },
+                        onClick = {
+                            selectedPlan = plan
+                            // Ao trocar o plano, limpa QR anterior para evitar pagar código de valor diferente
+                            activePixCode = ""
+                            activeEncodedQr = ""
+                            activeTransactionId = ""
+                            activeInvoiceUrl = ""
+                            isCopied = false
+                            checkoutError = null
+                        },
                         color = if (isSelected) palette.cardSurface else palette.surface,
                         shape = RoundedCornerShape(16.dp),
                         border = BorderStroke(
@@ -201,7 +269,7 @@ fun StartupFintechCheckoutScreen(
                                         text = if (IS_PLAY_STORE_COMPLIANT_MODE) {
                                             "Ativação segura via conta ou Google Play"
                                         } else {
-                                            "Liberação imediata via PIX"
+                                            "Liberação automática via PIX Asaas"
                                         },
                                         color = palette.textSecondary,
                                         fontSize = 11.sp
@@ -228,7 +296,7 @@ fun StartupFintechCheckoutScreen(
             }
         }
 
-        // 3. Bloco de Ativação (Google Play Billing / Sincronização vs PIX Direto)
+        // 3. Bloco de Ativação (Google Play Billing vs PIX Real Asaas)
         if (IS_PLAY_STORE_COMPLIANT_MODE) {
             item {
                 Card(
@@ -243,26 +311,10 @@ fun StartupFintechCheckoutScreen(
                             .padding(18.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Text(
-                            text = "Licença PRO Vinculada à Conta",
-                            color = palette.textPrimary,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            text = "Plano selecionado: ${selectedPlan.title} (${selectedPlan.priceDisplay}${selectedPlan.period}). Assinaturas digitais no aplicativo da Play Store são processadas exclusivamente via Google Play Billing ou sincronizadas automaticamente com sua conta já ativa.",
-                            color = palette.textSecondary,
-                            fontSize = 12.sp,
-                            textAlign = TextAlign.Center
-                        )
-
-                        Spacer(modifier = Modifier.height(16.dp))
-
                         Button(
                             onClick = {
                                 val activity = context.findCheckoutActivity()
-                                val productId = if (selectedPlan == ProPlanTier.TRIMESTRAL) {
+                                val productId = if (selectedPlan == ProPlanTier.ANUAL) {
                                     PlayBillingManager.SUBSCRIPTION_ID_ANNUAL
                                 } else {
                                     PlayBillingManager.SUBSCRIPTION_ID_MONTHLY
@@ -271,26 +323,11 @@ fun StartupFintechCheckoutScreen(
                                     PlayBillingManager.launchSubscriptionPurchase(activity, productId) { success, msg ->
                                         if (success) {
                                             HapticFeedbackHelper.vibrateSuccess(context)
-                                            Toast.makeText(
-                                                context,
-                                                "Assinatura Google Play ativada com sucesso!",
-                                                Toast.LENGTH_SHORT
-                                            ).show()
                                             onPaymentSuccess()
                                         } else {
-                                            Toast.makeText(
-                                                context,
-                                                msg ?: "Compra não concluída no Google Play.",
-                                                Toast.LENGTH_SHORT
-                                            ).show()
+                                            Toast.makeText(context, msg ?: "Compra não concluída.", Toast.LENGTH_SHORT).show()
                                         }
                                     }
-                                } else {
-                                    Toast.makeText(
-                                        context,
-                                        "Não foi possível abrir o Google Play Billing neste contexto.",
-                                        Toast.LENGTH_SHORT
-                                    ).show()
                                 }
                             },
                             shape = RoundedCornerShape(12.dp),
@@ -300,52 +337,7 @@ fun StartupFintechCheckoutScreen(
                                 .height(52.dp)
                                 .testTag("play_billing_subscribe_button")
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.Lock,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = "ASSINAR VIA GOOGLE PLAY",
-                                color = Color.White,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Black
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.height(10.dp))
-
-                        OutlinedButton(
-                            onClick = {
-                                PlayBillingManager.restorePurchases { count, msg ->
-                                    Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
-                                    if (count > 0) {
-                                        HapticFeedbackHelper.vibrateSuccess(context)
-                                        onPaymentSuccess()
-                                    }
-                                }
-                            },
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(48.dp)
-                                .testTag("sync_pro_license_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Check,
-                                contentDescription = null,
-                                tint = palette.emerald,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = "RESTAURAR ASSINATURA GOOGLE PLAY",
-                                color = palette.textPrimary,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold
-                            )
+                            Text("ASSINAR VIA GOOGLE PLAY", color = Color.White, fontWeight = FontWeight.Black)
                         }
                     }
                 }
@@ -361,100 +353,275 @@ fun StartupFintechCheckoutScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(18.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
+                            .padding(16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Text(
-                            text = "Pague com PIX Instantâneo",
+                            text = "Pagamento Instantâneo via PIX (Asaas)",
                             color = palette.textPrimary,
-                            fontSize = 16.sp,
+                            fontSize = 15.sp,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "Reconhecimento automático pelo gateway Asaas em menos de 10 segundos.",
+                            text = statusBannerText,
                             color = palette.textSecondary,
                             fontSize = 11.sp,
                             textAlign = TextAlign.Center
                         )
 
-                        Spacer(modifier = Modifier.height(14.dp))
-
-                        Box(
+                        // Formulário real de emissão BACEN/Asaas
+                        OutlinedTextField(
+                            value = payerName,
+                            onValueChange = { payerName = it; checkoutError = null },
+                            label = { Text("Nome completo", fontSize = 11.sp) },
+                            singleLine = true,
                             modifier = Modifier
-                                .size(170.dp)
-                                .background(Color.White, RoundedCornerShape(14.dp))
-                                .padding(12.dp),
-                            contentAlignment = Alignment.Center
+                                .fillMaxWidth()
+                                .testTag("input_startup_payer_name")
+                        )
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            NativePixQrCanvas(
-                                pixTeal = palette.pixTeal,
-                                modifier = Modifier.fillMaxSize()
+                            OutlinedTextField(
+                                value = payerPhone,
+                                onValueChange = { payerPhone = it; checkoutError = null },
+                                label = { Text("WhatsApp (DDD)", fontSize = 11.sp) },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("input_startup_payer_phone")
+                            )
+                            OutlinedTextField(
+                                value = payerCpfCnpj,
+                                onValueChange = { payerCpfCnpj = it; checkoutError = null },
+                                label = { Text("CPF / CNPJ", fontSize = 11.sp) },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("input_startup_payer_cpf")
                             )
                         }
 
-                        Spacer(modifier = Modifier.height(14.dp))
+                        checkoutError?.let { err ->
+                            Text(
+                                text = err,
+                                color = Color(0xFFFF4D4D),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                textAlign = TextAlign.Center
+                            )
+                        }
 
-                    Button(
-                        onClick = {
-                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                            val clip = ClipData.newPlainText("Chave PIX Radar PRO", pixKey)
-                            clipboard.setPrimaryClip(clip)
-                            isCopied = true
-                            HapticFeedbackHelper.vibrateSuccess(context)
-                            Toast.makeText(context, "Código PIX Copiado com Sucesso!", Toast.LENGTH_SHORT).show()
-                        },
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = if (isCopied) palette.emerald else palette.pixTeal
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(52.dp)
-                            .testTag("copy_pix_button")
-                    ) {
-                        Icon(
-                            imageVector = if (isCopied) Icons.Default.Check else Icons.Default.ContentCopy,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = if (isCopied) "CÓDIGO PIX COPIADO!" else "COPIAR CÓDIGO PIX (1 TOQUE)",
-                            color = Color.White,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Black
-                        )
-                    }
+                        if (activePixCode.isBlank()) {
+                            Button(
+                                onClick = {
+                                    val cleanName = payerName.trim()
+                                    val cleanPhone = payerPhone.filter { it.isDigit() }
+                                    val cleanCpf = payerCpfCnpj.filter { it.isDigit() }
 
-                    Spacer(modifier = Modifier.height(10.dp))
+                                    if (cleanName.length < 3) {
+                                        checkoutError = "Informe seu nome completo."
+                                        return@Button
+                                    }
+                                    if (cleanPhone.length < 10) {
+                                        checkoutError = "Informe um WhatsApp válido com DDD."
+                                        return@Button
+                                    }
+                                    if (cleanCpf.length != 11 && cleanCpf.length != 14) {
+                                        checkoutError = "CPF (11 dígitos) ou CNPJ (14 dígitos) obrigatório para emissão PIX."
+                                        return@Button
+                                    }
 
-                    OutlinedButton(
-                        onClick = {
-                            val opened = AsaasCheckoutManager.openCheckout(context, selectedPlan.id, selectedPlan.title)
-                            if (!opened) {
-                                val browserIntent = Intent(
-                                    Intent.ACTION_VIEW,
-                                    Uri.parse(AsaasCheckoutManager.getCheckoutUrl(selectedPlan.id))
-                                )
-                                context.startActivity(browserIntent)
+                                    payerPrefs.edit()
+                                        .putString("payer_name", cleanName)
+                                        .putString("payer_phone", payerPhone.trim())
+                                        .putString("payer_cpf", payerCpfCnpj.trim())
+                                        .apply()
+
+                                    coroutineScope.launch {
+                                        isGeneratingPix = true
+                                        checkoutError = null
+                                        val res = JarvisVpsApiClient.requestRecurrentPix(
+                                            plan = selectedPlan.backendPlanKey,
+                                            value = selectedPlan.priceValue,
+                                            phone = cleanPhone,
+                                            cpfCnpj = cleanCpf,
+                                            name = cleanName
+                                        )
+                                        isGeneratingPix = false
+                                        if (res.success && res.pixCopiaECola.isNotBlank()) {
+                                            activeTransactionId = res.paymentId.ifBlank { res.subscriptionId }
+                                            activePixCode = res.pixCopiaECola
+                                            activeEncodedQr = res.encodedImage
+                                            activeInvoiceUrl = res.invoiceUrl
+                                            statusBannerText = "PIX oficial gerado para ${selectedPlan.title} (${selectedPlan.priceDisplay}). Pague no app do seu banco."
+                                        } else {
+                                            checkoutError = res.errorMessage ?: "Falha ao conectar com o gateway Asaas."
+                                        }
+                                    }
+                                },
+                                enabled = !isGeneratingPix,
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = palette.pixTeal),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(52.dp)
+                                    .testTag("btn_generate_startup_pix")
+                            ) {
+                                if (isGeneratingPix) {
+                                    CircularProgressIndicator(color = Color.White, modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text("GERANDO PIX OFICIAL...", color = Color.White, fontWeight = FontWeight.Black, fontSize = 12.sp)
+                                } else {
+                                    Icon(imageVector = Icons.Default.Bolt, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("GERAR PIX ASAAS (${selectedPlan.priceDisplay})", color = Color.White, fontWeight = FontWeight.Black, fontSize = 13.sp)
+                                }
                             }
-                            onPaymentSuccess()
-                        },
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(palette.borderWidth, palette.border),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp)
-                            .testTag("asaas_card_checkout_button")
-                    ) {
-                        Text(
-                            text = "Pagar com Cartão de Crédito ou Boleto",
-                            color = palette.textSecondary,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
+                        } else {
+                            // Exibe QR Code real retornado em Base64 pelo gateway Asaas
+                            qrBitmap?.let { bmp ->
+                                Box(
+                                    modifier = Modifier
+                                        .size(170.dp)
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(Color.White)
+                                        .padding(10.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Image(
+                                        bitmap = bmp,
+                                        contentDescription = "QR Code PIX Oficial Asaas",
+                                        contentScale = ContentScale.Fit,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                }
+                            }
+
+                            Surface(
+                                color = Color(0xFF0A0F1A),
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    text = activePixCode,
+                                    color = Color(0xFF94A3B8),
+                                    fontSize = 10.sp,
+                                    fontFamily = FontFamily.Monospace,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(10.dp)
+                                )
+                            }
+
+                            Button(
+                                onClick = {
+                                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                    val clip = ClipData.newPlainText("PIX Radar Coordinator", activePixCode)
+                                    clipboard.setPrimaryClip(clip)
+                                    isCopied = true
+                                    HapticFeedbackHelper.vibrateSuccess(context)
+                                    Toast.makeText(context, "Código PIX Copia-e-Cola copiado!", Toast.LENGTH_SHORT).show()
+                                },
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = if (isCopied) palette.emerald else palette.pixTeal
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(50.dp)
+                                    .testTag("copy_pix_button")
+                            ) {
+                                Icon(
+                                    imageVector = if (isCopied) Icons.Default.Check else Icons.Default.ContentCopy,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = if (isCopied) "CÓDIGO PIX COPIADO!" else "COPIAR PIX COPIA E COLA",
+                                    color = Color.White,
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.Black
+                                )
+                            }
+
+                            Button(
+                                onClick = {
+                                    coroutineScope.launch {
+                                        isCheckingStatus = true
+                                        val statusRes = JarvisVpsApiClient.checkPixStatus(activeTransactionId)
+                                        isCheckingStatus = false
+                                        if (statusRes.isConfirmed) {
+                                            if (statusRes.activationKey.isNotBlank()) {
+                                                SubscriptionManager.setAuthToken(statusRes.activationKey)
+                                            }
+                                            when (selectedPlan) {
+                                                ProPlanTier.SEMANAL -> SubscriptionManager.activateWeeklySubscription()
+                                                ProPlanTier.MENSAL -> SubscriptionManager.activateMonthlySubscription()
+                                                ProPlanTier.ANUAL -> SubscriptionManager.activateAnnualSubscription()
+                                            }
+                                            HapticFeedbackHelper.vibrateSuccess(context)
+                                            Toast.makeText(context, "🎉 Pagamento confirmado!", Toast.LENGTH_LONG).show()
+                                            onPaymentSuccess()
+                                        } else {
+                                            Toast.makeText(context, statusRes.message, Toast.LENGTH_SHORT).show()
+                                        }
+                                    }
+                                },
+                                enabled = !isCheckingStatus,
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = palette.emerald),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp)
+                                    .testTag("btn_confirm_startup_pix")
+                            ) {
+                                Text(
+                                    text = if (isCheckingStatus) "VERIFICANDO NO BANCO..." else "JÁ PAGUEI / CONFIRMAR AGORA ✅",
+                                    color = Color.White,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Black
+                                )
+                            }
+                        }
+
+                        OutlinedButton(
+                            onClick = {
+                                val targetUrl = activeInvoiceUrl.ifBlank {
+                                    AsaasCheckoutManager.getCheckoutUrl(selectedPlan.id)
+                                }
+                                try {
+                                    val browserIntent = Intent(Intent.ACTION_VIEW, Uri.parse(targetUrl)).apply {
+                                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    }
+                                    context.startActivity(browserIntent)
+                                } catch (_: Exception) {
+                                    AsaasCheckoutManager.openCheckout(context, selectedPlan.id, selectedPlan.title)
+                                }
+                            },
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(palette.borderWidth, palette.border),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(46.dp)
+                                .testTag("asaas_card_checkout_button")
+                        ) {
+                            Icon(imageVector = Icons.Default.OpenInNew, contentDescription = null, modifier = Modifier.size(15.dp), tint = palette.textSecondary)
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "Abrir Fatura Oficial (PIX / Cartão / Boleto)",
+                                color = palette.textSecondary,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
                     }
                 }
             }
@@ -466,7 +633,7 @@ fun StartupFintechCheckoutScreen(
                 text = if (IS_PLAY_STORE_COMPLIANT_MODE) {
                     "🛡️ Cancelamento fácil a qualquer momento • Assinatura Google Play"
                 } else {
-                    "🛡️ Cancelamento fácil sem carência • Processado por Asaas Fintech"
+                    "🛡️ APK Direto Oficial • Processado em tempo real via Asaas / BACEN"
                 },
                 color = palette.textMuted,
                 fontSize = 11.sp,
@@ -476,74 +643,5 @@ fun StartupFintechCheckoutScreen(
                     .padding(vertical = 4.dp)
             )
         }
-    }
-}
-
-@Composable
-private fun NativePixQrCanvas(
-    pixTeal: Color,
-    modifier: Modifier = Modifier
-) {
-    Canvas(modifier = modifier) {
-        val w = size.width
-        val h = size.height
-        val cellCount = 21
-        val cellSize = w / cellCount
-
-        fun drawFinderPattern(startX: Float, startY: Float) {
-            drawRoundRect(
-                color = Color.Black,
-                topLeft = Offset(startX, startY),
-                size = Size(cellSize * 7, cellSize * 7),
-                cornerRadius = CornerRadius(6f, 6f)
-            )
-            drawRoundRect(
-                color = Color.White,
-                topLeft = Offset(startX + cellSize, startY + cellSize),
-                size = Size(cellSize * 5, cellSize * 5),
-                cornerRadius = CornerRadius(4f, 4f)
-            )
-            drawRoundRect(
-                color = Color.Black,
-                topLeft = Offset(startX + cellSize * 2, startY + cellSize * 2),
-                size = Size(cellSize * 3, cellSize * 3),
-                cornerRadius = CornerRadius(2f, 2f)
-            )
-        }
-
-        drawFinderPattern(0f, 0f)
-        drawFinderPattern(w - cellSize * 7, 0f)
-        drawFinderPattern(0f, h - cellSize * 7)
-
-        for (i in 0 until cellCount) {
-            for (j in 0 until cellCount) {
-                val inTopLeft = (i < 8 && j < 8)
-                val inTopRight = (i > 13 && j < 8)
-                val inBottomLeft = (i < 8 && j > 13)
-                val inCenter = (i in 9..11 && j in 9..11)
-
-                if (!inTopLeft && !inTopRight && !inBottomLeft && !inCenter) {
-                    val pseudoRandomBit = ((i * 37 + j * 17 + (i xor j)) % 3) == 0
-                    if (pseudoRandomBit) {
-                        drawRect(
-                            color = Color.Black,
-                            topLeft = Offset(i * cellSize, j * cellSize),
-                            size = Size(cellSize - 1f, cellSize - 1f)
-                        )
-                    }
-                }
-            }
-        }
-
-        val center = Offset(w / 2, h / 2)
-        val diamondSize = cellSize * 2.8f
-        val pixPath = Path().apply {
-            moveTo(center.x, center.y - diamondSize)
-            lineTo(center.x + diamondSize, center.y)
-            lineTo(center.x, center.y + diamondSize)
-            lineTo(center.x - diamondSize, center.y)
-            close()
-        }
-        drawPath(path = pixPath, color = pixTeal)
     }
 }

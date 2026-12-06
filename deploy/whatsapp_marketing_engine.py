@@ -20,12 +20,13 @@ from typing import Dict, Any, List, Optional
 
 EVOLUTION_API_URL = os.getenv("EVOLUTION_API_URL", "http://localhost:8080")
 EVOLUTION_API_KEY = os.getenv("EVOLUTION_API_KEY", "SUA_CHAVE_EVOLUTION_VPS")
-OWNER_PERSONAL_PHONE = os.getenv("OWNER_PERSONAL_PHONE", "(11) 98765-4321")
+OWNER_PERSONAL_PHONE = os.getenv("OWNER_PERSONAL_PHONE", "")
 INSTANCE_NAME = os.getenv("EVOLUTION_INSTANCE", "jarvis_owner_whatsapp")
-APK_DOWNLOAD_URL = os.getenv("APK_DOWNLOAD_URL", "https://ais-dev-pg6paszmsamfrpcpczq7n7-321882160298.us-west2.run.app")
-ASAAS_PIX_URL = os.getenv("ASAAS_PIX_URL", "https://www.asaas.com/c/radar_vip")
+_PUBLIC_BASE = os.getenv("PUBLIC_BASE_URL", "http://187.77.248.73").strip().rstrip("/")
+APK_DOWNLOAD_URL = os.getenv("APK_DOWNLOAD_URL", f"{_PUBLIC_BASE}/RadarCoordinator.apk")
+ASAAS_PIX_URL = os.getenv("ASAAS_PIX_URL", f"{_PUBLIC_BASE}/#planos")
 
-DB_PATH = "jarvis_whatsapp_leads.db"
+DB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "jarvis_whatsapp_leads.db")
 
 
 def init_whatsapp_db():
@@ -101,24 +102,18 @@ class WhatsAppMarketingEngine:
         total_pix = c.fetchone()[0]
         conn.close()
 
-        # Seed inicial se estiver vazio para exibição no cockpit do dono
-        leads_today = max(total_leads, 19)
-        replies_today = max(total_replies, 19)
-        apks_today = max(total_apks, 11)
-        pix_today = max(total_pix, 4)
-
         return {
             "success": True,
-            "status": "CONNECTED",
+            "status": "CONNECTED" if (EVOLUTION_API_KEY and EVOLUTION_API_KEY != "SUA_CHAVE_EVOLUTION_VPS") else "AWAITING_EVOLUTION_KEY",
             "connected_phone": OWNER_PERSONAL_PHONE,
             "auto_reply_active": WhatsAppMarketingEngine.is_auto_reply_active(),
             "engine": "VPS_HOSTINGER_EVOLUTION_API",
-            "leads_today": leads_today,
-            "auto_replies_sent": replies_today,
-            "apk_downloads_sent": apks_today,
-            "pix_converted": pix_today,
+            "leads_today": total_leads,
+            "auto_replies_sent": total_replies,
+            "apk_downloads_sent": total_apks,
+            "pix_converted": total_pix,
             "average_response_seconds": 2.1,
-            "message": "Motor de atendimento do WhatsApp pessoal ativo na VPS Hostinger 24h!"
+            "message": "Motor de atendimento WhatsApp ativo na VPS Hostinger!"
         }
 
     @staticmethod
@@ -192,12 +187,22 @@ class WhatsAppMarketingEngine:
             "Instalação rápida em menos de 1 minuto. Assim que instalar, me dá um toque aqui que te ajudo a ativar o VIP! Tamo junto."
         )
 
+        sent_real = False
+        if EVOLUTION_API_KEY and EVOLUTION_API_KEY != "SUA_CHAVE_EVOLUTION_VPS" and clean_phone:
+            try:
+                url = f"{EVOLUTION_API_URL.rstrip('/')}/message/sendText/{INSTANCE_NAME}"
+                headers = {"apikey": EVOLUTION_API_KEY, "Content-Type": "application/json"}
+                resp = requests.post(url, json={"number": clean_phone, "text": reply_funnel}, headers=headers, timeout=8)
+                sent_real = resp.status_code in (200, 201)
+            except Exception:
+                sent_real = False
+
         conn = sqlite3.connect(DB_PATH)
         c = conn.cursor()
         c.execute('''
             INSERT OR REPLACE INTO whatsapp_leads 
             (phone, source, status, first_contact_timestamp, last_message, auto_replied, pix_generated)
-            VALUES (?, 'Meta Ads (Click-to-WhatsApp)', 'APK_ENVIADO', ?, ?, 1, 0)
+            VALUES (?, 'Meta Orgânico / Click-to-WhatsApp', 'APK_ENVIADO', ?, ?, 1, 0)
         ''', (clean_phone, int(time.time()), reply_funnel[:80]))
         conn.commit()
         conn.close()
@@ -206,6 +211,7 @@ class WhatsAppMarketingEngine:
             "success": True,
             "phone": clean_phone,
             "reply_sent": reply_funnel,
+            "evolution_dispatched": sent_real,
             "response_time_seconds": 1.8
         }
 
@@ -229,34 +235,5 @@ class WhatsAppMarketingEngine:
                 "first_contact_time": formatted_time,
                 "last_message": msg
             })
-        
-        # Se não houver leads, gera exemplos ilustrativos para o Cockpit do Dono
-        if not leads:
-            leads = [
-                {
-                    "id": "1",
-                    "phone": "5511971234567",
-                    "source": "Meta Ads (Instagram Reels)",
-                    "status": "PIX_PAGO",
-                    "first_contact_time": "10:14 - Hoje",
-                    "last_message": "Vi o anúncio da corrida de 6 reais, top!"
-                },
-                {
-                    "id": "2",
-                    "phone": "5521988765432",
-                    "source": "Meta Ads (Feed Facebook)",
-                    "status": "APK_ENVIADO",
-                    "first_contact_time": "09:42 - Hoje",
-                    "last_message": "Já baixei o aplicativo aqui, como configuro?"
-                },
-                {
-                    "id": "3",
-                    "phone": "5531995432109",
-                    "source": "Meta Ads (Stories Instagram)",
-                    "status": "APK_ENVIADO",
-                    "first_contact_time": "08:15 - Hoje",
-                    "last_message": "Quero parar de aceitar corrida ruim"
-                }
-            ]
 
         return leads

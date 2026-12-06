@@ -7,7 +7,9 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
+import android.graphics.BitmapFactory
 import android.net.Uri
+import android.util.Base64
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -21,6 +23,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -41,6 +44,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -66,6 +70,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -88,9 +94,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -193,10 +202,23 @@ fun FintechPlansSelectionScreen(
     var isCheckoutModalVisible by remember { mutableStateOf(false) }
     var isGeneratingPix by remember { mutableStateOf(false) }
 
-    // Dados do Pix gerado dinamicamente
+    val payerPrefs = remember { context.getSharedPreferences("radar_payer_profile_prefs", Context.MODE_PRIVATE) }
+    var payerName by remember { mutableStateOf(payerPrefs.getString("payer_name", "") ?: "") }
+    var payerWhatsapp by remember { mutableStateOf(payerPrefs.getString("payer_phone", "") ?: "") }
+    var payerCpfCnpj by remember { mutableStateOf(payerPrefs.getString("payer_cpf", "") ?: "") }
+    var payerFormError by remember { mutableStateOf<String?>(null) }
+
+    // Dados do Pix gerado dinamicamente via VPS/Asaas
     var pixTransactionId by remember { mutableStateOf("") }
     var pixCopiaEColaCode by remember { mutableStateOf("") }
+    var pixEncodedImage by remember { mutableStateOf("") }
+    var pixInvoiceUrl by remember { mutableStateOf("") }
     var pixFormattedAmount by remember { mutableStateOf("") }
+
+    // Ativação manual de chave recebida no site / WhatsApp
+    var activationKeyInput by remember { mutableStateOf("") }
+    var isActivatingKey by remember { mutableStateOf(false) }
+    var activationKeyError by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
         AsaasCheckoutManager.initialize(context)
@@ -259,7 +281,11 @@ fun FintechPlansSelectionScreen(
                             .padding(horizontal = 10.dp, vertical = 5.dp)
                     ) {
                         Text(
-                            text = if (subState.isActive) "PRO ATIVO 👑" else "CONTA GRÁTIS",
+                            text = when {
+                                subState.isTrialActive -> "TRIAL ${subState.trialDaysRemaining}D 🎁"
+                                subState.isActive -> "PRO ATIVO 👑"
+                                else -> "CONTA GRÁTIS"
+                            },
                             color = if (subState.isActive) FintechEmerald else FintechTextMuted,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Black
@@ -290,6 +316,35 @@ fun FintechPlansSelectionScreen(
             } else {
                 // Selo do Banco Central / Pix Automático Recorrente
                 FintechBacenBadge()
+            }
+
+            if (!subState.isActive && !SubscriptionManager.hasUsedTrial(context)) {
+                Spacer(modifier = Modifier.height(12.dp))
+                OutlinedButton(
+                    onClick = {
+                        SubscriptionManager.startSevenDayTrial(context)
+                        HapticFeedbackHelper.vibrateSuccess(context)
+                        Toast.makeText(
+                            context,
+                            "🎁 Teste Grátis de 7 dias ativado! Recursos PRO liberados.",
+                            Toast.LENGTH_LONG
+                        ).show()
+                        onDismiss()
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp)
+                        .testTag("btn_activate_7_day_trial"),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = FintechEmerald),
+                    border = androidx.compose.foundation.BorderStroke(1.5.dp, FintechEmerald)
+                ) {
+                    Text(
+                        text = "🎁 ATIVAR 7 DIAS GRÁTIS (SEM CARTÃO)",
+                        fontWeight = FontWeight.Black,
+                        fontSize = 12.sp
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(18.dp))
@@ -381,9 +436,127 @@ fun FintechPlansSelectionScreen(
                     Text("JÁ SOU ASSINANTE • RESTAURAR COMPRA", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Color.White)
                 }
             } else {
+                // Dados obrigatórios do pagador (exigidos pela API Asaas/BACEN)
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = FintechCardSurface,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, FintechCardBorder),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = "DADOS PARA EMISSÃO DO PIX OFICIAL (ASAAS)",
+                            color = FintechCyan,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Black,
+                            letterSpacing = 0.5.sp
+                        )
+                        OutlinedTextField(
+                            value = payerName,
+                            onValueChange = {
+                                payerName = it
+                                payerFormError = null
+                            },
+                            label = { Text("Nome completo", fontSize = 11.sp) },
+                            singleLine = true,
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = FintechCyan,
+                                unfocusedBorderColor = FintechCardBorder,
+                                focusedTextColor = FintechTextLight,
+                                unfocusedTextColor = FintechTextLight,
+                                focusedLabelColor = FintechCyan,
+                                unfocusedLabelColor = FintechTextMuted
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("input_fintech_payer_name")
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(
+                                value = payerWhatsapp,
+                                onValueChange = {
+                                    payerWhatsapp = it
+                                    payerFormError = null
+                                },
+                                label = { Text("WhatsApp (DDD)", fontSize = 11.sp) },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedBorderColor = FintechCyan,
+                                    unfocusedBorderColor = FintechCardBorder,
+                                    focusedTextColor = FintechTextLight,
+                                    unfocusedTextColor = FintechTextLight,
+                                    focusedLabelColor = FintechCyan,
+                                    unfocusedLabelColor = FintechTextMuted
+                                ),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("input_fintech_payer_phone")
+                            )
+                            OutlinedTextField(
+                                value = payerCpfCnpj,
+                                onValueChange = {
+                                    payerCpfCnpj = it
+                                    payerFormError = null
+                                },
+                                label = { Text("CPF / CNPJ", fontSize = 11.sp) },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedBorderColor = FintechCyan,
+                                    unfocusedBorderColor = FintechCardBorder,
+                                    focusedTextColor = FintechTextLight,
+                                    unfocusedTextColor = FintechTextLight,
+                                    focusedLabelColor = FintechCyan,
+                                    unfocusedLabelColor = FintechTextMuted
+                                ),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("input_fintech_payer_cpf")
+                            )
+                        }
+                        payerFormError?.let { err ->
+                            Text(
+                                text = err,
+                                color = FintechDanger,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
                 // Botão Principal: Ativar via Pix Copia-e-Cola (exclusivo para builds diretos fora da Play Store)
                 Button(
                     onClick = {
+                        val cleanName = payerName.trim()
+                        val cleanPhone = payerWhatsapp.filter { it.isDigit() }
+                        val cleanCpf = payerCpfCnpj.filter { it.isDigit() }
+
+                        if (cleanName.length < 3) {
+                            payerFormError = "Informe seu nome completo."
+                            return@Button
+                        }
+                        if (cleanPhone.length < 10) {
+                            payerFormError = "Informe WhatsApp com DDD (mín. 10 dígitos)."
+                            return@Button
+                        }
+                        if (cleanCpf.length != 11 && cleanCpf.length != 14) {
+                            payerFormError = "CPF (11 dígitos) ou CNPJ (14 dígitos) obrigatório para o PIX Asaas."
+                            return@Button
+                        }
+
+                        payerPrefs.edit()
+                            .putString("payer_name", cleanName)
+                            .putString("payer_phone", payerWhatsapp.trim())
+                            .putString("payer_cpf", payerCpfCnpj.trim())
+                            .apply()
+
                         coroutineScope.launch {
                             isGeneratingPix = true
                             val planKey = when (selectedPlan) {
@@ -394,7 +567,9 @@ fun FintechPlansSelectionScreen(
                             val res = JarvisVpsApiClient.requestRecurrentPix(
                                 plan = planKey,
                                 value = selectedPlan.priceValue,
-                                phone = ""
+                                phone = cleanPhone,
+                                cpfCnpj = cleanCpf,
+                                name = cleanName
                             )
                             isGeneratingPix = false
                             pixTransactionId = res.paymentId.ifBlank { res.subscriptionId }
@@ -404,12 +579,15 @@ fun FintechPlansSelectionScreen(
                                 FintechPlanOption.WEEKLY -> "R$ 25,00 (Semanal)"
                             }
                             pixCopiaEColaCode = res.pixCopiaECola
+                            pixEncodedImage = res.encodedImage
+                            pixInvoiceUrl = res.invoiceUrl
                             if (res.success && pixCopiaEColaCode.isNotBlank()) {
                                 isCheckoutModalVisible = true
                             } else {
+                                payerFormError = res.errorMessage ?: "Servidor de cobrança indisponível no momento."
                                 Toast.makeText(
                                     context,
-                                    res.errorMessage ?: "Servidor de cobrança indisponível no momento.",
+                                    payerFormError,
                                     Toast.LENGTH_LONG
                                 ).show()
                             }
@@ -453,14 +631,25 @@ fun FintechPlansSelectionScreen(
 
                 Spacer(modifier = Modifier.height(10.dp))
 
-                // Botão Checkout Oficial Asaas (Abre no Navegador para Cartão, Boleto ou Pix)
+                // Botão Checkout Oficial Asaas (Abre Fatura Gerada ou Link do Plano no Navegador)
                 OutlinedButton(
                     onClick = {
-                        AsaasCheckoutManager.openCheckout(
-                            context = context,
-                            planId = selectedPlan.id,
-                            planTitle = selectedPlan.title
-                        )
+                        if (pixInvoiceUrl.isNotBlank()) {
+                            try {
+                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(pixInvoiceUrl)).apply {
+                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                }
+                                context.startActivity(intent)
+                            } catch (_: Exception) {
+                                AsaasCheckoutManager.openCheckout(context, selectedPlan.id, selectedPlan.title)
+                            }
+                        } else {
+                            AsaasCheckoutManager.openCheckout(
+                                context = context,
+                                planId = selectedPlan.id,
+                                planTitle = selectedPlan.title
+                            )
+                        }
                     },
                     modifier = Modifier
                         .fillMaxWidth()
@@ -489,35 +678,105 @@ fun FintechPlansSelectionScreen(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(14.dp))
 
-                // Pagamento alternativo via Google Play
-                OutlinedButton(
-                    onClick = {
-                        val activity = context.findActivity()
-                        val isAnnual = selectedPlan == FintechPlanOption.ANNUAL
-                        val productId = if (isAnnual) PlayBillingManager.SUBSCRIPTION_ID_ANNUAL else PlayBillingManager.SUBSCRIPTION_ID_MONTHLY
-                        if (activity != null) {
-                            PlayBillingManager.launchSubscriptionPurchase(activity, productId) { success, msg ->
-                                if (success) {
-                                    Toast.makeText(context, "🎉 Assinatura confirmada com sucesso!", Toast.LENGTH_LONG).show()
-                                    onDismiss()
+                // Ativação de Chave (Para quem pagou no site ou recebeu chave via WhatsApp)
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = FintechCardSurface,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, FintechEmerald.copy(alpha = 0.35f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = "🔑 JÁ PAGUEI NO SITE • TENHO CHAVE DE ATIVAÇÃO",
+                            color = FintechEmerald,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Black,
+                            letterSpacing = 0.4.sp
+                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            OutlinedTextField(
+                                value = activationKeyInput,
+                                onValueChange = {
+                                    activationKeyInput = it.uppercase()
+                                    activationKeyError = null
+                                },
+                                label = { Text("Ex: JARVIS-PRO-XXXX", fontSize = 11.sp) },
+                                singleLine = true,
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedBorderColor = FintechEmerald,
+                                    unfocusedBorderColor = FintechCardBorder,
+                                    focusedTextColor = FintechTextLight,
+                                    unfocusedTextColor = FintechTextLight,
+                                    focusedLabelColor = FintechEmerald,
+                                    unfocusedLabelColor = FintechTextMuted
+                                ),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("input_activation_key")
+                            )
+                            Button(
+                                onClick = {
+                                    val cleanKey = activationKeyInput.trim().uppercase()
+                                    if (cleanKey.length < 6) {
+                                        activationKeyError = "Informe a chave recebida após o pagamento."
+                                        return@Button
+                                    }
+                                    coroutineScope.launch {
+                                        isActivatingKey = true
+                                        activationKeyError = null
+                                        val res = SubscriptionManager.activateKeyWithServer(context, cleanKey)
+                                        isActivatingKey = false
+                                        res.onSuccess {
+                                            HapticFeedbackHelper.vibrateSuccess(context)
+                                            Toast.makeText(
+                                                context,
+                                                "🎉 Licença PRO ativada com sucesso!",
+                                                Toast.LENGTH_LONG
+                                            ).show()
+                                            onDismiss()
+                                        }.onFailure { err ->
+                                            activationKeyError = err.message ?: "Chave inválida ou expirada."
+                                        }
+                                    }
+                                },
+                                enabled = !isActivatingKey,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = FintechEmerald,
+                                    contentColor = Color.Black
+                                ),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .height(54.dp)
+                                    .testTag("btn_activate_license_key")
+                            ) {
+                                if (isActivatingKey) {
+                                    CircularProgressIndicator(
+                                        color = Color.Black,
+                                        modifier = Modifier.size(18.dp),
+                                        strokeWidth = 2.dp
+                                    )
                                 } else {
-                                    Toast.makeText(context, msg ?: "Cancelado", Toast.LENGTH_SHORT).show()
+                                    Text("ATIVAR", fontWeight = FontWeight.Black, fontSize = 12.sp)
                                 }
                             }
-                        } else {
-                            Toast.makeText(context, "Não foi possível iniciar o Google Play neste contexto.", Toast.LENGTH_SHORT).show()
                         }
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(42.dp)
-                        .testTag("btn_play_billing_alternative"),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = FintechTextMuted)
-                ) {
-                    Text("Ou pagar via Cartão de Crédito / Google Play 💳", fontSize = 11.sp)
+                        activationKeyError?.let { errMsg ->
+                            Text(
+                                text = errMsg,
+                                color = FintechDanger,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
                 }
             }
 
@@ -537,9 +796,13 @@ fun FintechPlansSelectionScreen(
             amountFormatted = pixFormattedAmount,
             pixCopiaECola = pixCopiaEColaCode,
             transactionId = pixTransactionId,
+            encodedImage = pixEncodedImage,
+            invoiceUrl = pixInvoiceUrl,
             onDismiss = { isCheckoutModalVisible = false },
-            onPaymentApproved = {
-                // Ativa a assinatura no estado local de acordo com o plano
+            onPaymentApproved = { activationKey ->
+                if (activationKey.isNotBlank()) {
+                    SubscriptionManager.setAuthToken(activationKey)
+                }
                 when (selectedPlan) {
                     FintechPlanOption.WEEKLY -> SubscriptionManager.activateWeeklySubscription()
                     FintechPlanOption.MONTHLY -> SubscriptionManager.activateMonthlySubscription()
@@ -1019,8 +1282,10 @@ fun RealtimePixCheckoutModal(
     amountFormatted: String,
     pixCopiaECola: String,
     transactionId: String,
+    encodedImage: String = "",
+    invoiceUrl: String = "",
     onDismiss: () -> Unit,
-    onPaymentApproved: () -> Unit
+    onPaymentApproved: (String) -> Unit
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
@@ -1030,6 +1295,20 @@ fun RealtimePixCheckoutModal(
     var paymentStatus by remember { mutableStateOf("PENDING") } // "PENDING", "PROCESSING", "APPROVED"
     var statusMessage by remember { mutableStateOf("Aguardando confirmação bancária...") }
     var isCheckingManual by remember { mutableStateOf(false) }
+
+    val qrBitmap = remember(encodedImage) {
+        try {
+            val cleaned = encodedImage.substringAfter("base64,", encodedImage).trim()
+            if (cleaned.isNotBlank()) {
+                val bytes = Base64.decode(cleaned, Base64.DEFAULT)
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+            } else {
+                null
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
 
     // Efeito de pulsação suave para o radar em tempo real
     val infiniteTransition = rememberInfiniteTransition(label = "pulse")
@@ -1060,7 +1339,7 @@ fun RealtimePixCheckoutModal(
                 paymentStatus = "APPROVED"
                 statusMessage = "🎉 Pagamento Pix Aprovado pelo Banco Central!"
                 delay(1200)
-                onPaymentApproved()
+                onPaymentApproved(statusRes.activationKey)
                 break
             }
         }
@@ -1180,8 +1459,26 @@ fun RealtimePixCheckoutModal(
 
                 Spacer(modifier = Modifier.height(14.dp))
 
-                // QR Code Vetorial com Visual Fintech Profissional
-                FintechPixQrCanvas(modifier = Modifier.padding(vertical = 4.dp))
+                // QR Code Oficial Asaas (Base64 real da cobrança) ou fallback visual se ausente
+                if (qrBitmap != null) {
+                    Box(
+                        modifier = Modifier
+                            .size(160.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(Color.White)
+                            .padding(8.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Image(
+                            bitmap = qrBitmap,
+                            contentDescription = "QR Code PIX Oficial Asaas",
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+                } else {
+                    FintechPixQrCanvas(modifier = Modifier.padding(vertical = 4.dp))
+                }
 
                 Spacer(modifier = Modifier.height(8.dp))
 
@@ -1298,11 +1595,22 @@ fun RealtimePixCheckoutModal(
                 // BOTÃO ALTERNATIVO: CHECKOUT WEB OFICIAL ASAAS
                 OutlinedButton(
                     onClick = {
-                        AsaasCheckoutManager.openCheckout(
-                            context = context,
-                            planId = plan.id,
-                            planTitle = plan.title
-                        )
+                        if (invoiceUrl.isNotBlank()) {
+                            try {
+                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(invoiceUrl)).apply {
+                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                }
+                                context.startActivity(intent)
+                            } catch (_: Exception) {
+                                AsaasCheckoutManager.openCheckout(context, plan.id, plan.title)
+                            }
+                        } else {
+                            AsaasCheckoutManager.openCheckout(
+                                context = context,
+                                planId = plan.id,
+                                planTitle = plan.title
+                            )
+                        }
                     },
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1332,7 +1640,7 @@ fun RealtimePixCheckoutModal(
                                 paymentStatus = "APPROVED"
                                 statusMessage = "🎉 Pagamento Confirmado com Sucesso!"
                                 delay(800)
-                                onPaymentApproved()
+                                onPaymentApproved(statusRes.activationKey)
                             } else {
                                 paymentStatus = "PENDING"
                                 statusMessage = statusRes.message.ifBlank { "Aguardando compensação do Pix..." }

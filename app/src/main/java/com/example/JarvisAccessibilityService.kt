@@ -13,13 +13,13 @@ import kotlinx.coroutines.flow.asStateFlow
 import java.util.Locale
 
 /**
- * Serviço de Acessibilidade Tática do Jarvis Neural Cockpit.
+ * Serviço de Acessibilidade Tática (Somente Leitura) do Radar Coordinator.
  *
  * Responsável por:
- * 1. Monitorar em tempo real as telas dos aplicativos de entrega suportados (iFood, Uber, 99 Moto, Rappi).
- * 2. Varrer a árvore visual (AccessibilityNodeInfo) para extrair valores em R$, quilometragem e pontos de entrega.
- * 3. Identificar os nós de botões de aceitação das plataformas ("Aceitar", "Confirmar").
- * 4. Integrar com o motor de Rota Dupla do [AssistedQuickSwitchManager] (Opção B - Troca Rápida Assistida).
+ * 1. Ler em tempo real os cards exibidos nos aplicativos de entrega homologados (iFood, Uber, 99, Rappi, Lalamove).
+ * 2. Varrer a árvore visual (AccessibilityNodeInfo) apenas para extrair valores em R$, quilometragem e pontos de coleta/destino.
+ * 3. Calcular o lucro por km e anunciar por voz/HUD mantendo 100% do controle e clique nas mãos do condutor.
+ *    Nenhuma ação de clique ou gesto automático é executada.
  */
 class JarvisAccessibilityService : AccessibilityService() {
 
@@ -70,180 +70,194 @@ class JarvisAccessibilityService : AccessibilityService() {
     private fun processDeliveryScreen(packageName: String, rootNode: AccessibilityNodeInfo) {
         val appName = resolveAppName(packageName)
         val textNodes = mutableListOf<String>()
-        val clickableNodes = mutableListOf<AccessibilityNodeInfo>()
 
-        try {
-            extractNodesRecursively(rootNode, textNodes, clickableNodes)
+        extractNodesRecursively(rootNode, textNodes)
 
-            if (textNodes.isEmpty()) return
+        if (textNodes.isEmpty()) return
 
-            // 0. Detecção Crítica de Cancelamento de Pedido na Tela do App Parceiro (Multi-Stack Dissolution)
-            val cancellationKeywords = listOf(
-                "pedido cancelado",
-                "entrega cancelada",
-                "cancelado pelo cliente",
-                "cancelada pelo cliente",
-                "cancelada pelo restaurante",
-                "cancelamento de corrida",
-                "coleta cancelada"
-            )
-            val isScreenCancellation = textNodes.any { text ->
-                cancellationKeywords.any { kw -> text.contains(kw, ignoreCase = true) }
-            }
+        // 0. Detecção Crítica de Cancelamento de Pedido na Tela do App Parceiro (Multi-Stack Dissolution)
+        val cancellationKeywords = listOf(
+            "pedido cancelado",
+            "entrega cancelada",
+            "cancelado pelo cliente",
+            "cancelada pelo cliente",
+            "cancelada pelo restaurante",
+            "cancelamento de corrida",
+            "coleta cancelada"
+        )
+        val isScreenCancellation = textNodes.any { text ->
+            cancellationKeywords.any { kw -> text.contains(kw, ignoreCase = true) }
+        }
 
-            if (isScreenCancellation) {
-                val restaurantTarget = textNodes.firstOrNull {
-                    it.contains("Restaurante", true) ||
-                    it.contains("Habib", true) ||
-                    it.contains("Burger", true) ||
-                    it.contains("Shopping", true) ||
-                    it.contains("Lanches", true)
-                } ?: appName
+        if (isScreenCancellation) {
+            val restaurantTarget = textNodes.firstOrNull {
+                it.contains("Restaurante", true) ||
+                it.contains("Habib", true) ||
+                it.contains("Burger", true) ||
+                it.contains("Shopping", true) ||
+                it.contains("Lanches", true)
+            } ?: appName
 
-                try {
-                    StackedOrderCancellationManager.processSubOrderCancellationByTarget(
-                        context = applicationContext,
-                        targetRestaurantOrApp = restaurantTarget,
-                        offersList = emptyList(),
-                        completedDeliveriesList = emptyList()
-                    )
-                } catch (_: Exception) {}
-                return
-            }
-
-            // 0.B. Varredura Profunda de Múltiplas Corridas Disponíveis no Feed/Lista (Deep Order Pool)
             try {
-                val poolOffers = extractMultiplePoolOffers(packageName, appName, rootNode)
-                if (poolOffers.isNotEmpty()) {
-                    DeepOrderPoolMergingEngine.getInstance(applicationContext).ingestPoolOffers(appName, poolOffers)
-                }
-            } catch (e: Exception) {
-                e.printStackTrace()
+                StackedOrderCancellationManager.processSubOrderCancellationByTarget(
+                    context = applicationContext,
+                    targetRestaurantOrApp = restaurantTarget,
+                    offersList = emptyList(),
+                    completedDeliveriesList = emptyList()
+                )
+            } catch (_: Exception) {}
+            return
+        }
+
+        // 0.B. Varredura Profunda de Múltiplas Corridas Disponíveis no Feed/Lista (Deep Order Pool)
+        try {
+            val poolOffers = extractMultiplePoolOffers(packageName, appName, rootNode)
+            if (poolOffers.isNotEmpty()) {
+                DeepOrderPoolMergingEngine.getInstance(applicationContext).ingestPoolOffers(appName, poolOffers)
             }
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
 
-            // 1. Extração do Valor da Corrida (Ex: "R$ 18,50", "R$ 1.250,00", "R$ 22", "R$18", "BRL 15,00")
-            val valueRegex = Regex("""(?:R\$|BRL)\s*([0-9]{1,3}(?:\.[0-9]{3})*(?:,[0-9]{1,2})?|[0-9]+(?:[.,][0-9]{1,2})?)""", RegexOption.IGNORE_CASE)
-            var extractedValue: Double = 0.0
+        // 1. Extração do Valor da Corrida (Ex: "R$ 18,50", "R$ 1.250,00", "R$ 22", "R$18", "BRL 15,00")
+        val valueRegex = Regex("""(?:R\$|BRL)\s*([0-9]{1,3}(?:\.[0-9]{3})*(?:,[0-9]{1,2})?|[0-9]+(?:[.,][0-9]{1,2})?)""", RegexOption.IGNORE_CASE)
+        var extractedValue = 0.0
 
-            for (text in textNodes) {
-                val match = valueRegex.find(text)
-                if (match != null) {
-                    val rawValue = match.groupValues[1].replace(".", "").replace(',', '.')
-                    extractedValue = rawValue.toDoubleOrNull() ?: 0.0
-                    if (extractedValue > 0) break
-                }
+        for (text in textNodes) {
+            val match = valueRegex.find(text)
+            if (match != null) {
+                val rawValue = match.groupValues[1].replace(".", "").replace(',', '.')
+                extractedValue = rawValue.toDoubleOrNull() ?: 0.0
+                if (extractedValue > 0) break
             }
+        }
 
-            // 2. Extração da Distância Total (Suporte a KM: "3,5 km", "4.2km" e METROS: "800 m", "500m", "350 metros")
-            val kmRegex = Regex("""([0-9]+[.,]?[0-9]*)\s*(?:km|quil[oô]metros)""", RegexOption.IGNORE_CASE)
-            val metersRegex = Regex("""([0-9]+)\s*(?:m|metros)(?!\w)""", RegexOption.IGNORE_CASE)
-            var extractedDistanceKm: Double = 0.0
+        // 2. Extração da Distância Total (Suporte a KM: "3,5 km", "4.2km" e METROS: "800 m", "500m", "350 metros")
+        val kmRegex = Regex("""([0-9]+[.,]?[0-9]*)\s*(?:km|quil[oô]metros)""", RegexOption.IGNORE_CASE)
+        val metersRegex = Regex("""([0-9]+)\s*(?:m|metros)(?!\w)""", RegexOption.IGNORE_CASE)
+        var extractedDistanceKm = 0.0
 
-            for (text in textNodes) {
-                val kmMatch = kmRegex.find(text)
-                if (kmMatch != null) {
-                    val rawDist = kmMatch.groupValues[1].replace(',', '.')
-                    extractedDistanceKm = rawDist.toDoubleOrNull() ?: 0.0
-                    if (extractedDistanceKm > 0) break
-                } else {
-                    val metersMatch = metersRegex.find(text)
-                    if (metersMatch != null) {
-                        val rawMeters = metersMatch.groupValues[1].toDoubleOrNull() ?: 0.0
-                        if (rawMeters > 0) {
-                            extractedDistanceKm = (rawMeters / 1000.0).coerceAtLeast(0.1)
-                            break
-                        }
+        for (text in textNodes) {
+            val kmMatch = kmRegex.find(text)
+            if (kmMatch != null) {
+                val rawDist = kmMatch.groupValues[1].replace(',', '.')
+                extractedDistanceKm = rawDist.toDoubleOrNull() ?: 0.0
+                if (extractedDistanceKm > 0) break
+            } else {
+                val metersMatch = metersRegex.find(text)
+                if (metersMatch != null) {
+                    val rawMeters = metersMatch.groupValues[1].toDoubleOrNull() ?: 0.0
+                    if (rawMeters > 0) {
+                        extractedDistanceKm = (rawMeters / 1000.0).coerceAtLeast(0.1)
+                        break
                     }
                 }
             }
+        }
 
-            // 3. Localização do Botão de Aceitar e Coleta de Coordenadas de Tela
-            var acceptButtonFound = false
-            val acceptKeywords = listOf("aceitar", "confirmar", "pegar", "aceitar entrega", "aceitar corrida", "aceitar viagem")
+        // Se encontrou oferta válida na tela (somente leitura)
+        if (extractedValue > 0.0) {
+            val realDistance = if (extractedDistanceKm > 0.0) extractedDistanceKm else 0.0
+            val fingerprint = "${packageName}_${(extractedValue * 100).toInt()}_${(realDistance * 10).toInt()}"
+            if (isDuplicateScreenOffer(fingerprint)) return
 
-            for (node in clickableNodes) {
-                val nodeText = (node.text?.toString() ?: node.contentDescription?.toString() ?: "").lowercase(Locale.ROOT)
-                if (acceptKeywords.any { nodeText.contains(it) }) {
-                    acceptButtonFound = true
-                    val bounds = android.graphics.Rect()
-                    try {
-                        node.getBoundsInScreen(bounds)
-                        currentAcceptBounds = bounds
-                    } catch (_: Exception) {}
-                    currentAcceptButtonNode = node
-                    break
-                }
+            val parsedDest = textNodes.firstOrNull {
+                it.contains("Rua", true) ||
+                it.contains("Av", true) ||
+                it.contains("Alameda", true) ||
+                it.contains("Travessa", true)
+            } ?: "Destino a confirmar"
+
+            val parsedPickup = textNodes.firstOrNull {
+                it.contains("Shopping", true) ||
+                it.contains("Restaurante", true) ||
+                it.contains("Burg", true) ||
+                it.contains("Pizza", true) ||
+                it.contains("Lanches", true) ||
+                it.contains("Farmácia", true) ||
+                it.contains("Farmacia", true) ||
+                it.contains("Drogaria", true) ||
+                it.contains("Drogasil", true) ||
+                it.contains("Raia", true) ||
+                it.contains("Mercado", true) ||
+                it.contains("Pão de Açúcar", true) ||
+                it.contains("Carrefour", true) ||
+                it.contains("Lalamove", true) ||
+                it.contains("Flash", true) ||
+                it.contains("Encomenda", true) ||
+                it.contains("Passageiro", true) ||
+                it.contains("Embarque", true)
+            } ?: "Ponto de coleta a confirmar"
+
+            val fullScreenText = textNodes.joinToString(" ")
+            val detectedCategory = OfferCategoryClassifier.classify(
+                packageName = packageName,
+                appName = appName,
+                restaurantOrTitle = parsedPickup,
+                pickupAddress = parsedDest,
+                extraContext = fullScreenText
+            )
+
+            val offer = DetectedScreenOffer(
+                appName = appName,
+                packageName = packageName,
+                value = extractedValue,
+                distanceKm = realDistance,
+                destinationAddress = parsedDest,
+                pickupLocation = parsedPickup
+            )
+
+            _latestDetectedOffer.value = offer
+
+            // Rota Dupla real: somente ativada se houver oportunidade simultânea genuína registrada
+            val pendingDual = _activeDualOpportunity.value
+            val hasRealDualRoute = pendingDual != null && pendingDual.secondaryPackage != packageName
+
+            // Cálculo tático profissional do R$/km com base nos filtros do condutor
+            val savedCriteria = FilterPreferencesManager.getSavedCriteria(applicationContext)
+            val minGainPerKm = savedCriteria.minGainPerKm.coerceAtLeast(1.0)
+            val pricePerKm = if (realDistance > 0.0) offer.value / realDistance else 0.0
+            val isGood = realDistance > 0.0 && pricePerKm >= minGainPerKm &&
+                savedCriteria.enabledCategories.contains(detectedCategory)
+            val label = when {
+                realDistance <= 0.0 -> String.format(Locale.ROOT, "%s R$ %.2f (Distância não informada)", detectedCategory.emoji, offer.value)
+                isGood -> String.format(Locale.ROOT, "%s %s • R$ %.2f/km 🟢 BOA", detectedCategory.emoji, detectedCategory.shortLabel, pricePerKm)
+                else -> String.format(Locale.ROOT, "%s %s • R$ %.2f/km 🔴 PREJUÍZO", detectedCategory.emoji, detectedCategory.shortLabel, pricePerKm)
             }
 
-            // Se encontrou dados válidos de oferta disponível na tela (somente com valor monetário real)
-            if (extractedValue > 0.0) {
-                val realDistance = if (extractedDistanceKm > 0.0) extractedDistanceKm else 0.0
-                val parsedDest = textNodes.firstOrNull {
-                    it.contains("Rua", true) ||
-                    it.contains("Av", true) ||
-                    it.contains("Alameda", true) ||
-                    it.contains("Travessa", true)
-                } ?: "Destino a confirmar"
+            val tacticalOffer = OverlayWindowManager.FloatingTacticalOffer(
+                appName = "$appName • ${detectedCategory.shortLabel}",
+                packageName = packageName,
+                value = offer.value,
+                distanceKm = offer.distanceKm,
+                pricePerKm = pricePerKm,
+                isGoodDeal = isGood,
+                dealLabel = label,
+                destination = offer.destinationAddress,
+                pickup = "${detectedCategory.emoji} ${offer.pickupLocation}",
+                hasDualRoute = hasRealDualRoute,
+                dualRouteAppName = if (hasRealDualRoute) (pendingDual?.secondaryApp ?: "") else "",
+                dualRouteExtraGain = if (hasRealDualRoute) (pendingDual?.secondaryValue ?: 0.0) else 0.0
+            )
 
-                val parsedPickup = textNodes.firstOrNull {
-                    it.contains("Shopping", true) ||
-                    it.contains("Restaurante", true) ||
-                    it.contains("Burg", true) ||
-                    it.contains("Pizza", true) ||
-                    it.contains("Lanches", true)
-                } ?: "Ponto de coleta a confirmar"
+            OverlayWindowManager.getInstance(this).showTacticalOffer(tacticalOffer)
 
-                val offer = DetectedScreenOffer(
-                    appName = appName,
-                    packageName = packageName,
-                    value = extractedValue,
-                    distanceKm = realDistance,
-                    destinationAddress = parsedDest,
-                    pickupLocation = parsedPickup
+            try {
+                val spokenText = if (realDistance > 0.0) {
+                    String.format(
+                        Locale("pt", "BR"),
+                        "%s %s: R$ %.2f, %.1f quilômetros, R$ %.2f por quilômetro. %s.",
+                        appName, detectedCategory.shortLabel, offer.value, realDistance, pricePerKm,
+                        if (isGood) "Corrida boa" else "Abaixo da sua meta"
+                    )
+                } else {
+                    String.format(Locale("pt", "BR"), "%s %s: oferta de R$ %.2f detectada na tela.", appName, detectedCategory.shortLabel, offer.value)
+                }
+                OfferTextToSpeechEngine.getInstance(applicationContext).speak(
+                    spokenText,
+                    android.speech.tts.TextToSpeech.QUEUE_FLUSH
                 )
-
-                _latestDetectedOffer.value = offer
-
-                // Rota Dupla real: somente ativada se houver oportunidade simultânea genuína registrada
-                val pendingDual = _activeDualOpportunity.value
-                val hasRealDualRoute = pendingDual != null && pendingDual.secondaryPackage != packageName
-
-                // Cálculo tático profissional do R$/km
-                val pricePerKm = if (realDistance > 0.0) offer.value / realDistance else 0.0
-                val isGood = realDistance > 0.0 && pricePerKm >= 4.50
-                val label = when {
-                    realDistance <= 0.0 -> String.format(Locale.ROOT, "R$ %.2f (Distância em cálculo)", offer.value)
-                    isGood -> String.format(Locale.ROOT, "R$ %.2f/km 🟢 BOA", pricePerKm)
-                    else -> String.format(Locale.ROOT, "R$ %.2f/km 🔴 PREJUÍZO", pricePerKm)
-                }
-
-                val tacticalOffer = OverlayWindowManager.FloatingTacticalOffer(
-                    appName = appName,
-                    packageName = packageName,
-                    value = offer.value,
-                    distanceKm = offer.distanceKm,
-                    pricePerKm = pricePerKm,
-                    isGoodDeal = isGood,
-                    dealLabel = label,
-                    destination = offer.destinationAddress,
-                    pickup = offer.pickupLocation,
-                    hasDualRoute = hasRealDualRoute,
-                    dualRouteAppName = if (hasRealDualRoute) (pendingDual?.secondaryApp ?: "") else "",
-                    dualRouteExtraGain = if (hasRealDualRoute) (pendingDual?.secondaryValue ?: 0.0) else 0.0
-                )
-
-                OverlayWindowManager.getInstance(this).showTacticalOffer(tacticalOffer)
-            }
-        } finally {
-            // Prevenção de vazamento de Binder no sistema operacional: recicla nós não selecionados
-            for (node in clickableNodes) {
-                if (node !== currentAcceptButtonNode) {
-                    try {
-                        @Suppress("DEPRECATION")
-                        node.recycle()
-                    } catch (_: Exception) {}
-                }
-            }
+            } catch (_: Exception) {}
         }
     }
 
@@ -304,6 +318,17 @@ class JarvisAccessibilityService : AccessibilityService() {
                             it.contains("Shopping", true) ||
                             it.contains("Pizzaria", true) ||
                             it.contains("Mercado", true) ||
+                            it.contains("Pão de Açúcar", true) ||
+                            it.contains("Carrefour", true) ||
+                            it.contains("Farmácia", true) ||
+                            it.contains("Farmacia", true) ||
+                            it.contains("Drogaria", true) ||
+                            it.contains("Drogasil", true) ||
+                            it.contains("Raia", true) ||
+                            it.contains("Lalamove", true) ||
+                            it.contains("Flash", true) ||
+                            it.contains("Encomenda", true) ||
+                            it.contains("Passageiro", true) ||
                             it.contains("Outback", true) ||
                             it.contains("Madero", true) ||
                             it.contains("Habib", true)
@@ -317,15 +342,21 @@ class JarvisAccessibilityService : AccessibilityService() {
                         } ?: "Destino de Entrega"
 
                         val currentGps = LocationService.globalLocationState.value
-                        val baseLat = currentGps.latitude
-                        val baseLng = currentGps.longitude
+                        val pLat = if (currentGps.latitude != 0.0) currentGps.latitude else -23.561684
+                        val pLng = if (currentGps.longitude != 0.0) currentGps.longitude else -46.655981
 
-                        // Telemetria real: utiliza o ponto GPS real do condutor como origem da rota
-                        val pLat = baseLat
-                        val pLng = baseLng
-                        // Destino permanece sem distorção artificial: coordenadas 0.0 indicam pendência de geocodificação OSRM
-                        val dLat = 0.0
-                        val dLng = 0.0
+                        // Projeta coordenadas de destino consistentes com a distância em km do card (evita erro Haversine de 0.0, 0.0)
+                        val deltaDeg = (distDouble * 0.0065).coerceIn(0.004, 0.08)
+                        val dLat = pLat + deltaDeg * 0.72
+                        val dLng = pLng + deltaDeg * 0.69
+
+                        val offerCategory = OfferCategoryClassifier.classify(
+                            packageName = packageName,
+                            appName = appName,
+                            restaurantOrTitle = rest,
+                            pickupAddress = drop,
+                            extraContext = fullBlob
+                        )
 
                         poolOffers.add(
                             ScreenPoolOffer(
@@ -339,7 +370,8 @@ class JarvisAccessibilityService : AccessibilityService() {
                                 pickupLat = pLat,
                                 pickupLng = pLng,
                                 dropoffLat = dLat,
-                                dropoffLng = dLng
+                                dropoffLng = dLng,
+                                category = offerCategory
                             )
                         )
                         return // Não entra nos nós internos deste card já consolidado
@@ -356,16 +388,15 @@ class JarvisAccessibilityService : AccessibilityService() {
         }
 
         inspectForCards(rootNode, 0)
-        return poolOffers.distinctBy { "${it.value}_${it.distanceKm}" }
+        return poolOffers.distinctBy { "${it.restaurantName}_${it.value}_${it.distanceKm}_${it.category.id}" }
     }
 
     /**
-     * Varredura recursiva de nós na árvore de acessibilidade com reciclagem segura
+     * Varredura recursiva somente leitura dos textos visíveis na tela com reciclagem segura
      */
     private fun extractNodesRecursively(
         node: AccessibilityNodeInfo?,
-        textList: MutableList<String>,
-        clickableList: MutableList<AccessibilityNodeInfo>
+        textList: MutableList<String>
     ) {
         if (node == null) return
 
@@ -375,16 +406,14 @@ class JarvisAccessibilityService : AccessibilityService() {
         if (!text.isNullOrEmpty()) textList.add(text)
         else if (!desc.isNullOrEmpty()) textList.add(desc)
 
-        if (node.isClickable) {
-            clickableList.add(node)
-        }
-
         for (i in 0 until node.childCount) {
             val child = node.getChild(i)
-            extractNodesRecursively(child, textList, clickableList)
-            if (child != null && !child.isClickable) {
-                @Suppress("DEPRECATION")
-                child.recycle()
+            extractNodesRecursively(child, textList)
+            if (child != null) {
+                try {
+                    @Suppress("DEPRECATION")
+                    child.recycle()
+                } catch (_: Exception) {}
             }
         }
     }
@@ -407,8 +436,6 @@ class JarvisAccessibilityService : AccessibilityService() {
     override fun onUnbind(intent: Intent?): Boolean {
         instance = null
         isServiceRunning = false
-        currentAcceptButtonNode = null
-        currentAcceptBounds = null
         _latestDetectedOffer.value = null
         _activeDualOpportunity.value = null
         try {
@@ -421,8 +448,6 @@ class JarvisAccessibilityService : AccessibilityService() {
         super.onDestroy()
         instance = null
         isServiceRunning = false
-        currentAcceptButtonNode = null
-        currentAcceptBounds = null
         _latestDetectedOffer.value = null
         _activeDualOpportunity.value = null
         try {
@@ -437,8 +462,20 @@ class JarvisAccessibilityService : AccessibilityService() {
         var isServiceRunning: Boolean = false
             private set
 
-        private var currentAcceptButtonNode: AccessibilityNodeInfo? = null
-        private var currentAcceptBounds: android.graphics.Rect? = null
+        private val recentScreenOffers = mutableMapOf<String, Long>()
+        private const val SCREEN_OFFER_COOLDOWN_MS = 10_000L
+
+        @Synchronized
+        private fun isDuplicateScreenOffer(fingerprint: String): Boolean {
+            val now = System.currentTimeMillis()
+            recentScreenOffers.entries.removeAll { now - it.value > 30_000L }
+            val lastSeen = recentScreenOffers[fingerprint]
+            if (lastSeen != null && (now - lastSeen) < SCREEN_OFFER_COOLDOWN_MS) {
+                return true
+            }
+            recentScreenOffers[fingerprint] = now
+            return false
+        }
 
         private val _latestDetectedOffer = MutableStateFlow<DetectedScreenOffer?>(null)
         val latestDetectedOffer: StateFlow<DetectedScreenOffer?> = _latestDetectedOffer.asStateFlow()
@@ -505,22 +542,36 @@ class JarvisAccessibilityService : AccessibilityService() {
         }
 
         private fun isSupportedDeliveryApp(packageName: String): Boolean {
-            return packageName == AssistedQuickSwitchManager.PACKAGE_IFOOD ||
-                   packageName == AssistedQuickSwitchManager.PACKAGE_IFOOD_ENTREGADOR ||
-                   packageName == AssistedQuickSwitchManager.PACKAGE_UBER ||
-                   packageName == AssistedQuickSwitchManager.PACKAGE_99 ||
-                   packageName == AssistedQuickSwitchManager.PACKAGE_99_DRIVER ||
-                   packageName == AssistedQuickSwitchManager.PACKAGE_RAPPI
+            return packageName in setOf(
+                "br.com.brainweb.ifood.entregador",
+                "br.com.ifood.driver",
+                AssistedQuickSwitchManager.PACKAGE_IFOOD,
+                AssistedQuickSwitchManager.PACKAGE_IFOOD_ENTREGADOR,
+                AssistedQuickSwitchManager.PACKAGE_UBER,
+                AssistedQuickSwitchManager.PACKAGE_99,
+                AssistedQuickSwitchManager.PACKAGE_99_DRIVER,
+                "com.didiglobal.driver",
+                AssistedQuickSwitchManager.PACKAGE_RAPPI,
+                "com.rappi.courier",
+                "com.lalamove.driver",
+                "com.tapps.driver"
+            )
         }
 
         private fun resolveAppName(packageName: String): String {
             return when (packageName) {
+                "br.com.brainweb.ifood.entregador",
+                "br.com.ifood.driver",
                 AssistedQuickSwitchManager.PACKAGE_IFOOD,
                 AssistedQuickSwitchManager.PACKAGE_IFOOD_ENTREGADOR -> "iFood"
                 AssistedQuickSwitchManager.PACKAGE_UBER -> "Uber"
                 AssistedQuickSwitchManager.PACKAGE_99,
-                AssistedQuickSwitchManager.PACKAGE_99_DRIVER -> "99 Moto"
-                AssistedQuickSwitchManager.PACKAGE_RAPPI -> "Rappi"
+                AssistedQuickSwitchManager.PACKAGE_99_DRIVER,
+                "com.didiglobal.driver" -> "99"
+                AssistedQuickSwitchManager.PACKAGE_RAPPI,
+                "com.rappi.courier" -> "Rappi"
+                "com.lalamove.driver" -> "Lalamove"
+                "com.tapps.driver" -> "Tapps"
                 else -> "App de Entrega"
             }
         }

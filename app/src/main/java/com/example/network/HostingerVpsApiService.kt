@@ -255,6 +255,50 @@ interface HostingerVpsApiService {
      */
     @POST("/api/singularidade/cycle/run")
     suspend fun triggerSingularidadeCycle(): Response<SingularidadeCycleResponse>
+
+    /**
+     * Retorna status da automação orgânica Meta (Facebook Page, Instagram Business, Webhook Comment-to-DM)
+     */
+    @GET("/api/meta-organic/status")
+    suspend fun getMetaOrganicStatus(): Response<MetaOrganicStatusResponse>
+
+    /**
+     * Lista posts orgânicos gerados e publicados
+     */
+    @GET("/api/meta-organic/posts")
+    suspend fun getMetaOrganicPosts(): Response<MetaOrganicPostsResponse>
+
+    /**
+     * Gera post orgânico com roteiro Reels, legenda, CTA Comment-to-DM e prompt Muse
+     */
+    @Headers("Content-Type: application/json")
+    @POST("/api/meta-organic/generate")
+    suspend fun generateMetaOrganicPost(
+        @Body request: MetaOrganicGenerateRequest
+    ): Response<MetaOrganicGenerateResponse>
+
+    /**
+     * Publica um post orgânico na Página do Facebook e/ou Instagram Business via Meta Graph API
+     */
+    @POST("/api/meta-organic/publish/{postId}")
+    suspend fun publishMetaOrganicPost(
+        @Path("postId") postId: Int
+    ): Response<MetaOrganicPublishResponse>
+
+    /**
+     * Descobre automaticamente o Instagram Business vinculado à Página do Facebook
+     */
+    @POST("/api/meta-organic/discover-ig")
+    suspend fun discoverMetaIgAccount(): Response<MetaOrganicDiscoverIgResponse>
+
+    /**
+     * Simula disparo do funil Comment-to-DM no Instagram/Facebook
+     */
+    @Headers("Content-Type: application/json")
+    @POST("/api/meta-organic/simulate-comment")
+    suspend fun simulateMetaOrganicComment(
+        @Body request: MetaOrganicSimulateRequest
+    ): Response<MetaOrganicSimulateResponse>
 }
 
 

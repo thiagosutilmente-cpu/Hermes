@@ -348,6 +348,68 @@ object MergedDeliverySearchEngine {
                     inFlightIntercept = false,
                     aiInsight = "Corredor Rebouças ➔ Teodoro Sampaio percorrido em fluxo contínuo."
                 )
+            ),
+
+            // 5. HÍBRIDO ESTUDADO DE MERCADO: 99 ENTREGA (PACOTE) + UBER/99 PASSAGEIRO NO BAÚ
+            RadarOffer(
+                id = "merged_stk_hybrid_parcel_pass_104",
+                appName = "99 Entrega + Uber Passageiro (Híbrido Baú 5⭐)",
+                appColor = Color(0xFF38BDF8),
+                restaurant = "Pacote Express Paulista & Passageiro Consolação",
+                value = 41.00,
+                distanceKm = 4.6,
+                timeMinutes = 20,
+                pickupAddress = "Av. Paulista, 900 ➔ Av. Paulista, 1120",
+                destinationAddress = "R. Bela Cintra, 1100 ➔ Al. Lorena, 1380",
+                isMultiStack = true,
+                category = RideDeliveryCategory.ENCOMENDA_FRETE,
+                subOrders = listOf(
+                    SubDeliveryOrder(
+                        appName = "99 Entrega",
+                        appColor = Yellow99,
+                        restaurant = "Pacote Express (Documento Lacrado)",
+                        value = 21.50,
+                        distanceKm = 2.9,
+                        pickupAddress = "Av. Paulista, 900",
+                        destinationAddress = "Al. Lorena, 1380",
+                        kitchenPrepMinutes = 2,
+                        dishCategory = "📦 Encomenda Seca",
+                        readyStatus = "Balcão Imediato (no Baú)"
+                    ),
+                    SubDeliveryOrder(
+                        appName = "Uber Driver",
+                        appColor = TextLight,
+                        restaurant = "Passageiro Consolação 5⭐",
+                        value = 19.50,
+                        distanceKm = 3.1,
+                        pickupAddress = "Av. Paulista, 1120 (+220m)",
+                        destinationAddress = "R. Bela Cintra, 1100",
+                        kitchenPrepMinutes = 1,
+                        dishCategory = "🏍️ Passageiro",
+                        readyStatus = "Viagem Direta (0 paradas)"
+                    )
+                ),
+                synergySavingsKm = 2.1,
+                synergyBonusPercent = 78,
+                waypointRoute = listOf(
+                    "1. 📦 Coletar Pacote (99 Entrega) em Av. Paulista, 900 • Guardar no Baú (~2m)",
+                    "2. 🏍️ Buscar Passageiro (Uber) a +220m em Av. Paulista, 1120 • Atraso pré-embarque: +2,4m",
+                    "3. 🏁 Viagem DIRETA 5⭐ até R. Bela Cintra, 1100 (0 paradas com passageiro)",
+                    "4. 📬 Entregar Pacote em Al. Lorena, 1380 (+320m após desembarque)"
+                ),
+                quantumTelemetry = HyperQuantumTelemetry(
+                    quantumScore = 97,
+                    vectorDeviationDegrees = 4.9,
+                    kitchenSyncPoints = listOf(
+                        KitchenSyncPoint("99 Entrega Pacote", 2, "Guardado no Baú", "Encomenda"),
+                        KitchenSyncPoint("Passageiro Uber", 0, "Viagem Direta 5⭐", "Passageiro")
+                    ),
+                    fuelSavedMilliliters = 340,
+                    penaltyRiskPercent = 0.0,
+                    isTriStack = false,
+                    inFlightIntercept = true,
+                    aiInsight = "Híbrido de Mercado: pacote seco vai isolado no baú antes do embarque (+2,4m anti-cancelamento), passageiro viaja sem paradas e elimina 2,1 km vazios."
+                )
             )
         )
     }
@@ -568,107 +630,176 @@ object MergedDeliverySearchEngine {
      * 2. Caso contrário, pareia as melhores duplas O(N²).
      * 3. Aplica telemetria quântica completa (Sincronia de Cozinha, Desvio Vetorial e Anti-Ban).
      */
-    fun findPairableSynergy(offers: List<RadarOffer>): List<RadarOffer> {
-        val singles = offers.filter { !it.isMultiStack }
+    fun findPairableSynergy(
+        offers: List<RadarOffer>,
+        allowedCategories: Set<RideDeliveryCategory> = RideDeliveryCategory.entries.toSet(),
+        policy: CategoryMergingPolicy = CategoryMergingPolicy.SMART_COMPATIBLE,
+        vehicleProfile: VehicleCargoProfile = VehicleCargoProfile.MOTO_COM_BAU
+    ): List<RadarOffer> {
+        val singles = offers.filter { !it.isMultiStack && allowedCategories.contains(it.category) }
         if (singles.size < 2) return emptyList()
 
-        val candidateStacks = mutableListOf<RadarOffer>()
+        val candidateStacks = mutableListOf<Pair<Double, RadarOffer>>()
 
-        // 1. Busca por Tri-Stack se houver pelo menos 3 ofertas de plataformas distintas
+        // 1. Busca por Tri-Stack se houver pelo menos 3 ofertas de plataformas distintas compatíveis entre si
         if (singles.size >= 3) {
-            val triStack = findHyperQuantumTriStack(singles)
+            val triStack = findHyperQuantumTriStack(singles, allowedCategories, policy, vehicleProfile)
             if (triStack != null) {
-                candidateStacks.add(triStack)
+                candidateStacks.add(triStack.gainPerKm * 1.15 to triStack)
             }
         }
 
-        // 2. Busca por Pares Sinergéticos
+        // 2. Busca por Pares Sinergéticos respeitando compatibilidade de categorias e regras híbridas de mercado
         for (i in 0 until singles.size) {
             for (j in (i + 1) until singles.size) {
                 val a = singles[i]
                 val b = singles[j]
 
-                // Prioriza mesclagem entre aplicativos diferentes (iFood + Rappi, Uber + 99, etc.)
+                // Prioriza mesclagem entre aplicativos diferentes (iFood + Rappi, 99 Entrega + Uber, Lalamove, etc.)
                 if (a.appName != b.appName) {
-                    val combinedValue = a.value + b.value
+                    val catCompat = CategoryMergingRules.evaluateCompatibility(
+                        primary = a.category,
+                        secondary = b.category,
+                        policy = policy,
+                        allowedCategories = allowedCategories
+                    )
+                    if (!catCompat.isCompatible) {
+                        continue
+                    }
+
+                    val isHybridPair = a.category.isPassengerTransport != b.category.isPassengerTransport
+                    val passengerOffer = if (isHybridPair) {
+                        if (a.category.isPassengerTransport) a else b
+                    } else null
+                    val cargoOffer = if (isHybridPair) {
+                        if (a.category.isPassengerTransport) b else a
+                    } else null
+
+                    if (isHybridPair && cargoOffer != null && !HybridParcelPassengerEngine.isEligibleHybridCargo(cargoOffer.category, policy)) {
+                        continue
+                    }
+
+                    val firstLeg = if (isHybridPair && cargoOffer != null) cargoOffer else a
+                    val secondLeg = if (isHybridPair && passengerOffer != null) passengerOffer else b
+
+                    val combinedValue = firstLeg.value + secondLeg.value
 
                     // Fator de sobreposição geográfica estimado com base na proximidade de hubs e destinos
                     val overlapFactor = when {
+                        isHybridPair -> if (vehicleProfile.supportsCoCarry) 0.65 else 0.78
                         a.pickupAddress.contains("Paulista", ignoreCase = true) && b.pickupAddress.contains("Paulista", ignoreCase = true) -> 0.60
                         a.destinationAddress.contains("Jardins", ignoreCase = true) && b.destinationAddress.contains("Jardins", ignoreCase = true) -> 0.63
                         a.destinationAddress.contains("Pinheiros", ignoreCase = true) && b.destinationAddress.contains("Pinheiros", ignoreCase = true) -> 0.66
                         else -> 0.72 // Rota compartilhada padrão no raio urbano
                     }
 
-                    val rawDistance = (a.distanceKm + b.distanceKm) * overlapFactor
+                    val rawDistance = (firstLeg.distanceKm + secondLeg.distanceKm) * overlapFactor
                     val combinedDistance = (Math.round(rawDistance * 10.0) / 10.0).coerceAtLeast(1.8)
-                    val savedKm = Math.max(0.5, Math.round(((a.distanceKm + b.distanceKm) - combinedDistance) * 10.0) / 10.0)
+                    val savedKm = Math.max(0.5, Math.round(((firstLeg.distanceKm + secondLeg.distanceKm) - combinedDistance) * 10.0) / 10.0)
 
-                    val maxSingleGain = Math.max(a.gainPerKm, b.gainPerKm)
+                    val maxSingleGain = Math.max(firstLeg.gainPerKm, secondLeg.gainPerKm)
                     val combinedGainPerKm = combinedValue / combinedDistance
                     val bonusPercent = (((combinedGainPerKm / maxSingleGain) - 1.0) * 100).toInt().coerceIn(20, 95)
 
-                    val estimatedTimeMinutes = ((a.timeMinutes + b.timeMinutes) * 0.70).toInt().coerceAtLeast(14)
+                    val estimatedTimeMinutes = ((firstLeg.timeMinutes + secondLeg.timeMinutes) * 0.70).toInt().coerceAtLeast(14)
                     val fuelSavedMl = (savedKm * 65.0).toInt().coerceIn(200, 450)
+                    val weightedScore = combinedGainPerKm * catCompat.scoreMultiplier
+
+                    val waypoints = if (isHybridPair && cargoOffer != null && passengerOffer != null) {
+                        if (vehicleProfile.supportsCoCarry && !cargoOffer.category.isThermalSensitive && cargoOffer.category != RideDeliveryCategory.MERCADO) {
+                            listOf(
+                                "1. 📦 Coletar [${cargoOffer.category.shortLabel}] (${cargoOffer.appName}): ${cargoOffer.restaurant} • Guardar no ${vehicleProfile.shortLabel}",
+                                "2. 🏍️ Buscar Passageiro (${passengerOffer.appName}) em ${passengerOffer.pickupAddress} (pré-embarque rápido)",
+                                "3. 🏁 Viagem DIRETA 5⭐ até ${passengerOffer.destinationAddress} (0 paradas no caminho)",
+                                "4. 📬 Entregar [${cargoOffer.category.shortLabel}] em ${cargoOffer.destinationAddress} sem km vazio"
+                            )
+                        } else {
+                            listOf(
+                                "1. 📦 Coletar [${cargoOffer.category.shortLabel}] (${cargoOffer.appName}): ${cargoOffer.restaurant}",
+                                "2. 📬 Entregar em ${cargoOffer.destinationAddress} antes do embarque",
+                                "3. 🏍️ Buscar Passageiro (${passengerOffer.appName}) em ${passengerOffer.pickupAddress} (veículo livre)",
+                                "4. 🏁 Completar corrida até ${passengerOffer.destinationAddress}"
+                            )
+                        }
+                    } else {
+                        listOf(
+                            "● Coleta 1 [${firstLeg.category.shortLabel}] (${firstLeg.appName}): ${firstLeg.restaurant}",
+                            "● Coleta 2 [${secondLeg.category.shortLabel}] (${secondLeg.appName}): ${secondLeg.restaurant}",
+                            "🏠 Entrega 1: ${firstLeg.destinationAddress}",
+                            "🏢 Entrega 2: ${secondLeg.destinationAddress}"
+                        )
+                    }
+
+                    val hybridTitle = if (isHybridPair) {
+                        if (vehicleProfile.supportsCoCarry) "Híbrido Baú 5⭐" else "Híbrido Encadeado"
+                    } else {
+                        catCompat.badgeLabel
+                    }
+
+                    val insight = if (isHybridPair && cargoOffer != null && passengerOffer != null) {
+                        if (vehicleProfile.supportsCoCarry) {
+                            "Híbrido Estudado (${vehicleProfile.shortLabel}): coleta ${cargoOffer.category.shortLabel.lowercase(Locale.ROOT)} antes do passageiro, viaja direto sem paradas e economiza ${savedKm}km."
+                        } else {
+                            "Encadeado Sem Baú: finaliza ${cargoOffer.category.shortLabel.lowercase(Locale.ROOT)} antes de embarcar passageiro e economiza ${savedKm}km."
+                        }
+                    } else {
+                        "${catCompat.badgeLabel}: ${catCompat.reason} Economia de ${savedKm}km e R$ ${String.format(Locale("pt", "BR"), "%.2f", combinedGainPerKm)}/km."
+                    }
 
                     candidateStacks.add(
-                        RadarOffer(
-                            id = "paired_${a.id}_${b.id}",
-                            appName = "${a.appName} + ${b.appName} (Multi-Stack 4D)",
+                        weightedScore to RadarOffer(
+                            id = "paired_${firstLeg.id}_${secondLeg.id}",
+                            appName = "${firstLeg.appName} + ${secondLeg.appName} ($hybridTitle)",
                             appColor = NeonGreen,
-                            restaurant = "${a.restaurant} & ${b.restaurant}",
+                            restaurant = "${firstLeg.restaurant} & ${secondLeg.restaurant}",
                             value = combinedValue,
                             distanceKm = combinedDistance,
                             timeMinutes = estimatedTimeMinutes,
-                            pickupAddress = "${a.pickupAddress} ➔ ${b.pickupAddress}",
-                            destinationAddress = "${a.destinationAddress} ➔ ${b.destinationAddress}",
+                            pickupAddress = "${firstLeg.pickupAddress} ➔ ${secondLeg.pickupAddress}",
+                            destinationAddress = "${secondLeg.destinationAddress} ➔ ${secondLeg.destinationAddress}",
                             isMultiStack = true,
+                            category = firstLeg.category,
                             subOrders = listOf(
                                 SubDeliveryOrder(
-                                    appName = a.appName,
-                                    appColor = a.appColor,
-                                    restaurant = a.restaurant,
-                                    value = a.value,
-                                    distanceKm = a.distanceKm,
-                                    pickupAddress = a.pickupAddress,
-                                    destinationAddress = a.destinationAddress,
-                                    kitchenPrepMinutes = 3,
-                                    dishCategory = "Restaurante A",
-                                    readyStatus = "Pronto ao chegar"
+                                    appName = firstLeg.appName,
+                                    appColor = firstLeg.appColor,
+                                    restaurant = firstLeg.restaurant,
+                                    value = firstLeg.value,
+                                    distanceKm = firstLeg.distanceKm,
+                                    pickupAddress = firstLeg.pickupAddress,
+                                    destinationAddress = firstLeg.destinationAddress,
+                                    kitchenPrepMinutes = firstLeg.category.defaultPrepMinutes,
+                                    dishCategory = "${firstLeg.category.emoji} ${firstLeg.category.shortLabel}",
+                                    readyStatus = if (firstLeg.category.isThermalSensitive) "Pronto ao chegar" else "Retirada rápida"
                                 ),
                                 SubDeliveryOrder(
-                                    appName = b.appName,
-                                    appColor = b.appColor,
-                                    restaurant = b.restaurant,
-                                    value = b.value,
-                                    distanceKm = b.distanceKm,
-                                    pickupAddress = b.pickupAddress,
-                                    destinationAddress = b.destinationAddress,
-                                    kitchenPrepMinutes = 6,
-                                    dishCategory = "Restaurante B",
-                                    readyStatus = "No forno"
+                                    appName = secondLeg.appName,
+                                    appColor = secondLeg.appColor,
+                                    restaurant = secondLeg.restaurant,
+                                    value = secondLeg.value,
+                                    distanceKm = secondLeg.distanceKm,
+                                    pickupAddress = secondLeg.pickupAddress,
+                                    destinationAddress = secondLeg.destinationAddress,
+                                    kitchenPrepMinutes = secondLeg.category.defaultPrepMinutes,
+                                    dishCategory = "${secondLeg.category.emoji} ${secondLeg.category.shortLabel}",
+                                    readyStatus = if (secondLeg.category.isPassengerTransport) "Viagem Direta 5⭐" else if (secondLeg.category.isThermalSensitive) "Preparo sincronizado" else "Balcão liberado"
                                 )
                             ),
                             synergySavingsKm = savedKm,
                             synergyBonusPercent = bonusPercent,
-                            waypointRoute = listOf(
-                                "● Coleta 1 (${a.appName}): ${a.restaurant}",
-                                "● Coleta 2 (${b.appName}): ${b.restaurant}",
-                                "🏠 Entrega 1: ${a.destinationAddress}",
-                                "🏢 Entrega 2: ${b.destinationAddress}"
-                            ),
+                            waypointRoute = waypoints,
                             quantumTelemetry = HyperQuantumTelemetry(
-                                quantumScore = 96,
+                                quantumScore = (92 * catCompat.scoreMultiplier).toInt().coerceIn(70, 99),
                                 vectorDeviationDegrees = 5.2,
                                 kitchenSyncPoints = listOf(
-                                    KitchenSyncPoint(a.restaurant, 3, "Pronto ao chegar", "Cozinha A"),
-                                    KitchenSyncPoint(b.restaurant, 6, "No forno", "Cozinha B")
+                                    KitchenSyncPoint(firstLeg.restaurant, firstLeg.category.defaultPrepMinutes, "Pronto ao chegar", firstLeg.category.shortLabel),
+                                    KitchenSyncPoint(secondLeg.restaurant, secondLeg.category.defaultPrepMinutes, if (secondLeg.category.isPassengerTransport) "Embarque Direto" else "Sincronizado", secondLeg.category.shortLabel)
                                 ),
                                 fuelSavedMilliliters = fuelSavedMl,
                                 penaltyRiskPercent = 0.0,
                                 isTriStack = false,
                                 inFlightIntercept = true,
-                                aiInsight = "Sincronia 4D: economia de ${savedKm}km com ganho de R$ ${String.format(Locale("pt", "BR"), "%.2f", combinedGainPerKm)}/km."
+                                aiInsight = insight
                             )
                         )
                     )
@@ -676,20 +807,45 @@ object MergedDeliverySearchEngine {
             }
         }
 
-        // Ordena pela maior rentabilidade por km gerada
-        return candidateStacks.sortedByDescending { it.gainPerKm }
+        // Ordena pela maior rentabilidade ponderada pela compatibilidade de categoria
+        return candidateStacks.sortedByDescending { it.first }.map { it.second }
     }
 
     /**
-     * Algoritmo de busca quântica de Tri-Stack O(N³) entre 3 aplicativos diferentes
+     * Algoritmo de busca quântica de Tri-Stack O(N³) entre 3 aplicativos diferentes compatíveis por categoria
      */
-    private fun findHyperQuantumTriStack(singles: List<RadarOffer>): RadarOffer? {
+    private fun findHyperQuantumTriStack(
+        singles: List<RadarOffer>,
+        allowedCategories: Set<RideDeliveryCategory> = RideDeliveryCategory.entries.toSet(),
+        policy: CategoryMergingPolicy = CategoryMergingPolicy.SMART_COMPATIBLE,
+        vehicleProfile: VehicleCargoProfile = VehicleCargoProfile.MOTO_COM_BAU
+    ): RadarOffer? {
         val distinctAppSingles = singles.distinctBy { it.appName }
         if (distinctAppSingles.size < 3) return null
 
-        val a = distinctAppSingles[0]
-        val b = distinctAppSingles[1]
-        val c = distinctAppSingles[2]
+        var selectedTriple: Triple<RadarOffer, RadarOffer, RadarOffer>? = null
+        outer@ for (i in 0 until distinctAppSingles.size) {
+            for (j in (i + 1) until distinctAppSingles.size) {
+                for (k in (j + 1) until distinctAppSingles.size) {
+                    val o1 = distinctAppSingles[i]
+                    val o2 = distinctAppSingles[j]
+                    val o3 = distinctAppSingles[k]
+                    // No modo Inteligente, evita Tri-Stack com passageiro + mais de 1 entrega para proteger SLA
+                    val hasPass = o1.category.isPassengerTransport || o2.category.isPassengerTransport || o3.category.isPassengerTransport
+                    if (hasPass && policy == CategoryMergingPolicy.SMART_COMPATIBLE) continue
+                    if (hasPass && !vehicleProfile.supportsCoCarry) continue
+                    val c12 = CategoryMergingRules.evaluateCompatibility(o1.category, o2.category, policy, allowedCategories)
+                    val c23 = CategoryMergingRules.evaluateCompatibility(o2.category, o3.category, policy, allowedCategories)
+                    val c13 = CategoryMergingRules.evaluateCompatibility(o1.category, o3.category, policy, allowedCategories)
+                    if (c12.isCompatible && c23.isCompatible && c13.isCompatible) {
+                        selectedTriple = Triple(o1, o2, o3)
+                        break@outer
+                    }
+                }
+            }
+        }
+
+        val (a, b, c) = selectedTriple ?: return null
 
         val totalVal = a.value + b.value + c.value
         val rawDist = (a.distanceKm + b.distanceKm + c.distanceKm) * 0.58 // altíssima sinergia de corredor
@@ -700,7 +856,7 @@ object MergedDeliverySearchEngine {
 
         return RadarOffer(
             id = "tri_${a.id}_${b.id}_${c.id}",
-            appName = "${a.appName} + ${b.appName} + ${c.appName} (Tri-Stack Quântico)",
+            appName = "${a.appName} + ${b.appName} + ${c.appName} (Tri-Stack Categorias)",
             appColor = NeonGreen,
             restaurant = "${a.restaurant}, ${b.restaurant} & ${c.restaurant}",
             value = totalVal,
@@ -709,17 +865,18 @@ object MergedDeliverySearchEngine {
             pickupAddress = "Corredor Multi-Hub: ${a.pickupAddress}",
             destinationAddress = "Quadrante Compartilhado SP",
             isMultiStack = true,
+            category = a.category,
             subOrders = listOf(
-                SubDeliveryOrder(a.appName, a.appColor, a.restaurant, a.value, a.distanceKm, a.pickupAddress, a.destinationAddress, 3, "Refeição", "Pronto em 2 min"),
-                SubDeliveryOrder(b.appName, b.appColor, b.restaurant, b.value, b.distanceKm, b.pickupAddress, b.destinationAddress, 6, "Prato", "Pronto em 5 min"),
-                SubDeliveryOrder(c.appName, c.appColor, c.restaurant, c.value, c.distanceKm, c.pickupAddress, c.destinationAddress, 9, "Bebidas", "Pronto em 8 min")
+                SubDeliveryOrder(a.appName, a.appColor, a.restaurant, a.value, a.distanceKm, a.pickupAddress, a.destinationAddress, a.category.defaultPrepMinutes, "${a.category.emoji} ${a.category.shortLabel}", "Pronto em 2 min"),
+                SubDeliveryOrder(b.appName, b.appColor, b.restaurant, b.value, b.distanceKm, b.pickupAddress, b.destinationAddress, b.category.defaultPrepMinutes, "${b.category.emoji} ${b.category.shortLabel}", "Pronto em 5 min"),
+                SubDeliveryOrder(c.appName, c.appColor, c.restaurant, c.value, c.distanceKm, c.pickupAddress, c.destinationAddress, c.category.defaultPrepMinutes, "${c.category.emoji} ${c.category.shortLabel}", "Pronto em 8 min")
             ),
             synergySavingsKm = savedKm,
             synergyBonusPercent = bonusPercent,
             waypointRoute = listOf(
-                "● Coleta 1 (${a.appName}): ${a.restaurant}",
-                "● Coleta 2 (${b.appName}): ${b.restaurant}",
-                "● Coleta 3 (${c.appName}): ${c.restaurant}",
+                "● Coleta 1 [${a.category.shortLabel}] (${a.appName}): ${a.restaurant}",
+                "● Coleta 2 [${b.category.shortLabel}] (${b.appName}): ${b.restaurant}",
+                "● Coleta 3 [${c.category.shortLabel}] (${c.appName}): ${c.restaurant}",
                 "🏠 Entrega 1: ${a.destinationAddress}",
                 "🏢 Entrega 2: ${b.destinationAddress}",
                 "🏠 Entrega 3: ${c.destinationAddress}"
@@ -728,15 +885,15 @@ object MergedDeliverySearchEngine {
                 quantumScore = 99,
                 vectorDeviationDegrees = 4.1,
                 kitchenSyncPoints = listOf(
-                    KitchenSyncPoint(a.restaurant, 3, "Pronto em 2 min", "Cozinha A"),
-                    KitchenSyncPoint(b.restaurant, 6, "Pronto em 5 min", "Cozinha B"),
-                    KitchenSyncPoint(c.restaurant, 9, "Pronto em 8 min", "Cozinha C")
+                    KitchenSyncPoint(a.restaurant, a.category.defaultPrepMinutes, "Pronto em 2 min", a.category.shortLabel),
+                    KitchenSyncPoint(b.restaurant, b.category.defaultPrepMinutes, "Pronto em 5 min", b.category.shortLabel),
+                    KitchenSyncPoint(c.restaurant, c.category.defaultPrepMinutes, "Pronto em 8 min", c.category.shortLabel)
                 ),
                 fuelSavedMilliliters = 480,
                 penaltyRiskPercent = 0.0,
                 isTriStack = true,
                 inFlightIntercept = false,
-                aiInsight = "Tri-Stack Otimizado 4D: 3 entregas em rota única, economizando ${savedKm}km e garantindo R$ ${String.format(Locale("pt", "BR"), "%.2f", gainPerKm)}/km."
+                aiInsight = "Tri-Stack Otimizado por Categorias (${a.category.emoji}+${b.category.emoji}+${c.category.emoji}): economiza ${savedKm}km com R$ ${String.format(Locale("pt", "BR"), "%.2f", gainPerKm)}/km."
             )
         )
     }

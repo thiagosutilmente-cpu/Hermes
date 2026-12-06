@@ -32,7 +32,13 @@ data class ScreenPoolOffer(
     val dropoffLat: Double = -23.561684 + (distanceKm * 0.007),
     val dropoffLng: Double = -46.655981 + (distanceKm * 0.007),
     val actionText: String = "Aceitar",
-    val timestamp: Long = System.currentTimeMillis()
+    val timestamp: Long = System.currentTimeMillis(),
+    val category: RideDeliveryCategory = OfferCategoryClassifier.classify(
+        packageName = packageName,
+        appName = appName,
+        restaurantOrTitle = restaurantName,
+        pickupAddress = pickupAddress
+    )
 )
 
 /**
@@ -60,7 +66,13 @@ data class MergedDeliveryCombo(
     val haversineResult: HaversineDeviationResult? = null,
     val angularResult: AngularProximityResult? = null,
     val kitchenResult: KitchenWaitAnalysisResult? = null,
-    val optimizationScore: Float = 0f
+    val optimizationScore: Float = 0f,
+    val categoryBadge: String = "🍽️+🍔 Multi-Cat",
+    val categoryCompatibilityReason: String = "",
+    val isCrossCategoryMerge: Boolean = false,
+    val primaryCategory: RideDeliveryCategory = primaryOffer.category,
+    val secondaryCategory: RideDeliveryCategory = secondaryOffer.category,
+    val hybridChain: HybridChainEvaluation? = null
 )
 
 /**
@@ -114,8 +126,92 @@ class DeepOrderPoolMergingEngine private constructor(private val context: Contex
     private val _scannedAppsCount = MutableStateFlow(0)
     val scannedAppsCount: StateFlow<Int> = _scannedAppsCount.asStateFlow()
 
+    // Filtros e Política de Mesclagem por Categorias
+    private val _selectedCategories = MutableStateFlow(RideDeliveryCategory.entries.toSet())
+    val selectedCategories: StateFlow<Set<RideDeliveryCategory>> = _selectedCategories.asStateFlow()
+
+    private val _mergingPolicy = MutableStateFlow(CategoryMergingPolicy.SMART_COMPATIBLE)
+    val mergingPolicy: StateFlow<CategoryMergingPolicy> = _mergingPolicy.asStateFlow()
+
+    private val _vehicleCargoProfile = MutableStateFlow(VehicleCargoProfile.MOTO_COM_BAU)
+    val vehicleCargoProfile: StateFlow<VehicleCargoProfile> = _vehicleCargoProfile.asStateFlow()
+
     // Conjunto de IDs de combos dispensados manualmente pelo motoboy (evita reaparecimento cíclico)
     private val dismissedComboIds = mutableSetOf<String>()
+
+    init {
+        syncPreferencesFromStorage()
+    }
+
+    fun syncPreferencesFromStorage() {
+        try {
+            val saved = FilterPreferencesManager.getSavedCriteria(context)
+            _selectedCategories.value = saved.enabledCategories.ifEmpty { RideDeliveryCategory.entries.toSet() }
+            _mergingPolicy.value = saved.categoryMergingPolicy
+            _vehicleCargoProfile.value = saved.vehicleCargoProfile
+        } catch (_: Exception) {}
+    }
+
+    fun setCategoryPreferences(
+        categories: Set<RideDeliveryCategory>,
+        policy: CategoryMergingPolicy,
+        persist: Boolean = false,
+        vehicleProfile: VehicleCargoProfile = _vehicleCargoProfile.value
+    ) {
+        val normalized = categories.ifEmpty { RideDeliveryCategory.entries.toSet() }
+        val changed = (_selectedCategories.value != normalized) ||
+            (_mergingPolicy.value != policy) ||
+            (_vehicleCargoProfile.value != vehicleProfile)
+        _selectedCategories.value = normalized
+        _mergingPolicy.value = policy
+        _vehicleCargoProfile.value = vehicleProfile
+
+        if (persist) {
+            try {
+                val current = FilterPreferencesManager.getSavedCriteria(context)
+                FilterPreferencesManager.saveCriteria(
+                    context,
+                    current.copy(
+                        enabledCategories = normalized,
+                        categoryMergingPolicy = policy,
+                        vehicleCargoProfile = vehicleProfile
+                    )
+                )
+            } catch (_: Exception) {}
+        }
+
+        if (changed) {
+            recalculateOptimalCombos()
+        }
+    }
+
+    fun toggleCategoryFilter(category: RideDeliveryCategory) {
+        val current = _selectedCategories.value.toMutableSet()
+        if (current.contains(category)) {
+            if (current.size > 1) {
+                current.remove(category)
+            }
+        } else {
+            current.add(category)
+        }
+        setCategoryPreferences(current, _mergingPolicy.value, persist = true)
+    }
+
+    fun cycleMergingPolicy() {
+        val policies = CategoryMergingPolicy.entries
+        val nextIndex = (policies.indexOf(_mergingPolicy.value) + 1) % policies.size
+        setCategoryPreferences(_selectedCategories.value, policies[nextIndex], persist = true)
+    }
+
+    fun setVehicleCargoProfile(profile: VehicleCargoProfile) {
+        setCategoryPreferences(_selectedCategories.value, _mergingPolicy.value, persist = true, vehicleProfile = profile)
+    }
+
+    fun cycleVehicleCargoProfile() {
+        val profiles = VehicleCargoProfile.entries
+        val nextIndex = (profiles.indexOf(_vehicleCargoProfile.value) + 1) % profiles.size
+        setVehicleCargoProfile(profiles[nextIndex])
+    }
 
     fun toggleHoldMode(enabled: Boolean) {
         _isHoldModeEnabled.value = enabled
@@ -185,7 +281,7 @@ class DeepOrderPoolMergingEngine private constructor(private val context: Contex
         // Adiciona as novas filtrando dados corrompidos ou zerados
         val validOffers = offers.filter { it.value > 0.0 && it.distanceKm > 0.05 && it.distanceKm.isFinite() }
         currentList.addAll(validOffers)
-        _scannedPoolOffers.value = currentList.distinctBy { "${it.appName}_${it.restaurantName}_${it.value}" }
+        _scannedPoolOffers.value = currentList.distinctBy { "${it.appName}_${it.restaurantName}_${it.category.id}_${it.value}" }
         _lastScanTimestamp.value = System.currentTimeMillis()
         _scannedAppsCount.value = _scannedPoolOffers.value.map { it.appName }.distinct().size
 
@@ -254,7 +350,7 @@ class DeepOrderPoolMergingEngine private constructor(private val context: Contex
         // Se houver um combo diamante espetacular, avisa via áudio/voz se não estiver em alta velocidade
         val top = sortedCombos.firstOrNull()
         if (top != null && top.isDiamondDeal && !currentLoc.isSafetyLockActive) {
-            val text = "Combo Diamante de Corredor detectado: ${top.primaryOffer.appName} mais ${top.secondaryOffer.appName}. Ganho total de R$ ${String.format(Locale.US, "%.2f", top.totalGrossRevenue)} com lucro de R$ ${String.format(Locale.US, "%.2f", top.netProfit)} e desvio de apenas ${top.extraDeviationMeters} metros."
+            val text = "Combo Diamante [${top.primaryCategory.shortLabel} com ${top.secondaryCategory.shortLabel}]: ${top.primaryOffer.appName} mais ${top.secondaryOffer.appName}. Ganho total de R$ ${String.format(Locale.US, "%.2f", top.totalGrossRevenue)} com lucro de R$ ${String.format(Locale.US, "%.2f", top.netProfit)} e desvio de apenas ${top.extraDeviationMeters} metros."
             try {
                 TextToSpeechManager.getInstance(context).speakVoiceAlert(text)
             } catch (_: Exception) {}
@@ -270,7 +366,7 @@ class DeepOrderPoolMergingEngine private constructor(private val context: Contex
                             distanceKm = top.combinedDistanceKm,
                             pricePerKm = pricePerKm,
                             isGoodDeal = true,
-                            dealLabel = String.format(Locale.US, "💎 CORREDOR +R$ %.2f (+%dm)", top.netProfit, top.extraDeviationMeters),
+                            dealLabel = String.format(Locale.US, "💎 %s +R$ %.2f (+%dm)", top.categoryBadge, top.netProfit, top.extraDeviationMeters),
                             destination = "${top.primaryOffer.dropoffAddress} • +${top.extraDeviationMeters}m",
                             pickup = "${top.primaryOffer.restaurantName} & ${top.secondaryOffer.restaurantName}",
                             hasDualRoute = true,
@@ -296,23 +392,47 @@ class DeepOrderPoolMergingEngine private constructor(private val context: Contex
         currentLoc: LocationSpeedState
     ): MergedDeliveryCombo? {
         val grossRev = o1.value + o2.value
+        val driverLat = if (currentLoc.latitude != 0.0) currentLoc.latitude else -23.561684
+        val driverLng = if (currentLoc.longitude != 0.0) currentLoc.longitude else -46.655981
+        val driverSpeed = currentLoc.calculatedSpeedKmh
 
-        // 1. Distância geodésica preliminar entre coletas e entregas
+        // 1. Distância geodésica preliminar entre pontos de coleta, entrega e encadeamento
         val distBetweenPickups = calculateGeodeticKm(o1.pickupLat, o1.pickupLng, o2.pickupLat, o2.pickupLng)
         val distBetweenDropoffs = calculateGeodeticKm(o1.dropoffLat, o1.dropoffLng, o2.dropoffLat, o2.dropoffLng)
+        val isHybridPair = HybridParcelPassengerEngine.isHybridPair(o1, o2)
 
-        // Se coletas ou entregas forem excessivamente distantes (acima de 2.8 km), descarta
-        if (distBetweenPickups > 2.8 || distBetweenDropoffs > 3.2) {
+        if (isHybridPair) {
+            val distD1toP2 = calculateGeodeticKm(o1.dropoffLat, o1.dropoffLng, o2.pickupLat, o2.pickupLng)
+            val distD2toP1 = calculateGeodeticKm(o2.dropoffLat, o2.dropoffLng, o1.pickupLat, o1.pickupLng)
+            val minChainGapKm = minOf(distBetweenPickups, distD1toP2, distD2toP1)
+            if (minChainGapKm > 2.2) {
+                return null
+            }
+        } else if (distBetweenPickups > 2.8 || distBetweenDropoffs > 3.2) {
             return null
         }
 
-        // 2. Executa o algoritmo de otimização especializada:
-        // Prioriza proximidade angular entre os pontos de entrega de diferentes plataformas
-        // e calcula o tempo estimado de espera no restaurante como fator de peso (kitchen wait weight factor)
-        val optScore = AngularProximityKitchenMergingOptimizer.optimizeDeliveryMerge(o1, o2, costPerKm)
+        // 2. Executa o algoritmo de otimização especializada por categoria, proximidade angular, cozinha e híbrido:
+        val activePolicy = _mergingPolicy.value
+        val activeCategories = _selectedCategories.value
+        val activeVehicle = _vehicleCargoProfile.value
+        val optScore = AngularProximityKitchenMergingOptimizer.optimizeDeliveryMerge(
+            o1 = o1,
+            o2 = o2,
+            costPerKm = costPerKm,
+            mergingPolicy = activePolicy,
+            allowedCategories = activeCategories,
+            vehicleProfile = activeVehicle,
+            driverLat = driverLat,
+            driverLng = driverLng
+        )
         if (!optScore.isApproved) {
             return null
         }
+
+        val catCompat = optScore.categoryCompatibility
+            ?: CategoryMergingRules.evaluateCompatibility(o1.category, o2.category, activePolicy, activeCategories)
+        val hybridChain = optScore.hybridChain
 
         val angularResult = optScore.angularResult
         val kitchenResult = optScore.kitchenResult
@@ -320,6 +440,71 @@ class DeepOrderPoolMergingEngine private constructor(private val context: Contex
         val kitchenDelay1 = kitchenResult.waitMinutesPickup1
         val kitchenDelay2 = kitchenResult.waitMinutesPickup2
         val totalKitchenWaitMinutes = kitchenResult.totalWaitMinutes
+        val platformLabel = if (optScore.isCrossPlatform) "${o1.appName} + ${o2.appName} (Multi-App)" else o1.appName
+
+        // Fluxo dedicado para Mesclagem Híbrida Estudada (Pacote/Farmácia + Passageiro)
+        if (hybridChain != null && hybridChain.isApproved) {
+            val totalKm = hybridChain.routeFromFirstPickupKm.coerceAtLeast(1.0)
+            val maxDirect = max(o1.distanceKm, o2.distanceKm)
+            val extraKm = (totalKm - maxDirect).coerceAtLeast(0.2)
+            val deviationMeters = (extraKm * 1000).roundToInt()
+            val pickupDevMeters = (distBetweenPickups * 1000).roundToInt()
+            val dropoffDevMeters = (distBetweenDropoffs * 1000).roundToInt()
+            val transitMinutes = ((totalKm / 28.0) * 60.0).roundToInt().coerceAtLeast(6)
+            val extraMinutes = ((extraKm / 28.0) * 60.0).roundToInt().coerceAtLeast(2)
+            val totalMinutes = transitMinutes + 3
+            val fuelCost = hybridChain.totalTourKm * costPerKm
+            val netProfit = (grossRev - fuelCost).let { if (it.isFinite()) it.coerceAtLeast(0.0) else 0.0 }
+            val netProfitPerHour = if (totalMinutes > 0) ((netProfit / totalMinutes) * 60.0).coerceAtLeast(0.0) else 0.0
+
+            val slaScore = (
+                hybridChain.passengerRatingSafetyScore * 0.55f +
+                (100 - hybridChain.cancellationRiskPercent) * 0.45f
+            ).roundToInt().coerceIn(60, 100)
+
+            val isDiamond = grossRev >= 25.0 &&
+                netProfitPerHour >= 45.0 &&
+                hybridChain.passengerPrePickupDelayMin <= 4.5 &&
+                hybridChain.cancellationRiskPercent <= 20
+
+            val corridorLabel = "${hybridChain.strategy.shortTitle} • Pré-embarque +${String.format(Locale.US, "%.1f", hybridChain.passengerPrePickupDelayMin)}m"
+            val reason = if (isDiamond) {
+                "💎 Combo Híbrido Diamante [${hybridChain.strategyLabel} • $platformLabel]: R$ ${String.format(Locale.US, "%.2f", netProfitPerHour)}/h e ${hybridChain.deadheadSavedKm} km vazios economizados. ${hybridChain.marketJustification}"
+            } else {
+                "⚡ Combo Híbrido [${hybridChain.strategyLabel} • $platformLabel]: R$ ${String.format(Locale.US, "%.2f", netProfitPerHour)}/h (Nota Pass. ${hybridChain.passengerRatingSafetyScore}%). ${hybridChain.marketJustification}"
+            }
+
+            return MergedDeliveryCombo(
+                id = generateComboId(o1, o2),
+                primaryOffer = hybridChain.parcelOffer,
+                secondaryOffer = hybridChain.passengerOffer,
+                totalGrossRevenue = grossRev,
+                combinedDistanceKm = Math.round(totalKm * 10.0) / 10.0,
+                extraDeviationMeters = deviationMeters,
+                estimatedExtraMinutes = extraMinutes,
+                fuelCostEstimated = Math.round(fuelCost * 100.0) / 100.0,
+                netProfit = Math.round(netProfit * 100.0) / 100.0,
+                netProfitPerHour = Math.round(netProfitPerHour * 100.0) / 100.0,
+                slaSafetyScore = slaScore,
+                executionSteps = hybridChain.executionSteps,
+                recommendationReason = reason,
+                isDiamondDeal = isDiamond,
+                corridorAlignmentDeg = angularDiff,
+                corridorLabel = corridorLabel,
+                pickupDeviationMeters = pickupDevMeters,
+                dropoffDeviationMeters = dropoffDevMeters,
+                haversineResult = null,
+                angularResult = angularResult,
+                kitchenResult = kitchenResult,
+                optimizationScore = optScore.overallScore,
+                categoryBadge = hybridChain.strategyLabel,
+                categoryCompatibilityReason = hybridChain.marketJustification,
+                isCrossCategoryMerge = true,
+                primaryCategory = hybridChain.parcelOffer.category,
+                secondaryCategory = hybridChain.passengerOffer.category,
+                hybridChain = hybridChain
+            )
+        }
 
         // 3. Rota combinada estimada com Otimização TSP de 4 Paradas (Traveling Salesperson):
         val maxDirect = max(o1.distanceKm, o2.distanceKm)
@@ -334,7 +519,6 @@ class DeepOrderPoolMergingEngine private constructor(private val context: Contex
 
         // Seleciona a permutação com menor quilometragem e menor tempo de comida na bag
         val isSequenceBFaster = routeDistB < (routeDistA - 0.35)
-        val chosenSeqDesc = if (isSequenceBFaster) "LIFO (Entrega ${o2.appName} no caminho)" else "FIFO (Entrega ${o1.appName} prioritária)"
 
         // Distância combinada calculada a partir da sequência ótima
         val baseTourKm = if (isSequenceBFaster) routeDistB else routeDistA
@@ -363,41 +547,42 @@ class DeepOrderPoolMergingEngine private constructor(private val context: Contex
             angularResult.angularProximityScore * 25f
         ).roundToInt().coerceIn(10, 100)
 
-        // Combo Diamante: rentabilidade líquida alta, alinhamento angular forte e balcão rápido
+        // Combo Diamante: rentabilidade líquida alta, alinhamento angular forte e segurança térmica/operacional
+        val hasThermalItem = o1.category.isThermalSensitive || o2.category.isThermalSensitive
+        val kitchenOkForDiamond = if (hasThermalItem) {
+            kitchenResult.riskLevel == KitchenRiskLevel.MINIMAL_QUICK_GRAB
+        } else {
+            kitchenResult.riskLevel != KitchenRiskLevel.CRITICAL_COLD_FOOD
+        }
         val isDiamond = grossRev >= 26.0 &&
                 netProfitPerHour >= 45.0 &&
                 deviationMeters <= 1000 &&
                 angularDiff <= 32f &&
-                kitchenResult.riskLevel == KitchenRiskLevel.MINIMAL_QUICK_GRAB
+                kitchenOkForDiamond
 
         val corridorLabel = "${angularResult.corridorClassification.label} • Balcão ~${kitchenDelay2}m (Peso ${String.format(Locale.US, "%.2f", kitchenResult.kitchenWaitWeightFactor)})"
 
-        val platformLabel = if (optScore.isCrossPlatform) "${o1.appName} + ${o2.appName} (Multi-App)" else o1.appName
         val steps = if (isSequenceBFaster) {
             listOf(
-                "1. Coletar em ${o1.restaurantName} (${o1.appName}) • Balcão: ~${kitchenDelay1}m",
-                "2. Coletar em ${o2.restaurantName} (${o2.appName}) • Desvio: +${pickupDevMeters}m (Balcão: ~${kitchenDelay2}m | Peso: ${String.format(Locale.US, "%.2f", kitchenResult.kitchenWaitWeightFactor)})",
+                "1. Coletar [${o1.category.emoji} ${o1.category.shortLabel}] em ${o1.restaurantName} (${o1.appName}) • Balcão: ~${kitchenDelay1}m",
+                "2. Coletar [${o2.category.emoji} ${o2.category.shortLabel}] em ${o2.restaurantName} (${o2.appName}) • Desvio: +${pickupDevMeters}m (Balcão: ~${kitchenDelay2}m | Peso: ${String.format(Locale.US, "%.2f", kitchenResult.kitchenWaitWeightFactor)})",
                 "3. Entregar em ${o2.dropoffAddress} (${o2.appName}) • Entrega intermediária no caminho",
                 "4. Entregar em ${o1.dropoffAddress} (${o1.appName}) • Destino final do corredor (+${dropoffDevMeters}m | Bag: ~${kitchenResult.thermalBagTrapMinutes}m)"
             )
         } else {
             listOf(
-                "1. Coletar em ${o1.restaurantName} (${o1.appName}) • Balcão: ~${kitchenDelay1}m",
-                "2. Coletar em ${o2.restaurantName} (${o2.appName}) • Desvio: +${pickupDevMeters}m (Balcão: ~${kitchenDelay2}m | Peso: ${String.format(Locale.US, "%.2f", kitchenResult.kitchenWaitWeightFactor)})",
+                "1. Coletar [${o1.category.emoji} ${o1.category.shortLabel}] em ${o1.restaurantName} (${o1.appName}) • Balcão: ~${kitchenDelay1}m",
+                "2. Coletar [${o2.category.emoji} ${o2.category.shortLabel}] em ${o2.restaurantName} (${o2.appName}) • Desvio: +${pickupDevMeters}m (Balcão: ~${kitchenDelay2}m | Peso: ${String.format(Locale.US, "%.2f", kitchenResult.kitchenWaitWeightFactor)})",
                 "3. Entregar em ${o1.dropoffAddress} (${o1.appName}) • 1ª Entrega prioritária (Bag: ~${kitchenResult.thermalBagTrapMinutes}m)",
                 "4. Entregar em ${o2.dropoffAddress} (${o2.appName}) • Desvio final: +${dropoffDevMeters}m"
             )
         }
 
         val reason = if (isDiamond) {
-            "💎 Combo Diamante Multi-App [$platformLabel]: $corridorLabel com ganho líquido de R$ ${String.format(Locale.US, "%.2f", netProfitPerHour)}/h e retenção na bag de apenas ~${kitchenResult.thermalBagTrapMinutes}m."
+            "💎 Combo Diamante [${catCompat.badgeLabel} • $platformLabel]: $corridorLabel com ganho líquido de R$ ${String.format(Locale.US, "%.2f", netProfitPerHour)}/h. ${catCompat.reason}"
         } else {
-            "⚡ Mesclagem Otimizada [$platformLabel]: $corridorLabel com rendimento líquido de R$ ${String.format(Locale.US, "%.2f", netProfitPerHour)}/h (Score: ${optScore.overallScore.roundToInt()}/100)."
+            "⚡ Mesclagem [${catCompat.badgeLabel} • $platformLabel]: $corridorLabel com R$ ${String.format(Locale.US, "%.2f", netProfitPerHour)}/h (Score: ${optScore.overallScore.roundToInt()}/100). ${catCompat.reason}"
         }
-
-        val driverLat = if (currentLoc.latitude != 0.0) currentLoc.latitude else -23.561684
-        val driverLng = if (currentLoc.longitude != 0.0) currentLoc.longitude else -46.655981
-        val driverSpeed = currentLoc.calculatedSpeedKmh
 
         // Avaliação de desvio geodésico Haversine e limite dinâmico de SLA
         val haversineEval = HaversineGeoDeviationCalculator.evaluateMultiPointRouteDeviation(
@@ -436,7 +621,13 @@ class DeepOrderPoolMergingEngine private constructor(private val context: Contex
             haversineResult = haversineEval,
             angularResult = angularResult,
             kitchenResult = kitchenResult,
-            optimizationScore = optScore.overallScore
+            optimizationScore = optScore.overallScore,
+            categoryBadge = catCompat.badgeLabel,
+            categoryCompatibilityReason = catCompat.reason,
+            isCrossCategoryMerge = catCompat.isCrossCategory,
+            primaryCategory = o1.category,
+            secondaryCategory = o2.category,
+            hybridChain = null
         )
     }
 
@@ -484,8 +675,8 @@ class DeepOrderPoolMergingEngine private constructor(private val context: Contex
             text.contains("subway") || text.contains("drogasil") || text.contains("droga raia") ||
             text.contains("farmacia") || text.contains("conveniencia") -> 3
 
-            // Padrão de rua / dark kitchen
-            else -> 5
+            // Padrão por categoria do estabelecimento
+            else -> OfferCategoryClassifier.classify("", "", restaurantName, address).defaultPrepMinutes
         }
     }
 

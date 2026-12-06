@@ -73,44 +73,70 @@ object SubscriptionManager {
         loadSavedState()
     }
 
+    private const val TRIAL_DURATION_MS = 7L * 24 * 60 * 60 * 1000
+
+    fun hasUsedTrial(context: Context? = null): Boolean {
+        if (!::prefs.isInitialized && context != null) {
+            prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        }
+        if (!::prefs.isInitialized) return false
+        return prefs.getLong(KEY_TRIAL_START_MS, 0L) > 0L
+    }
+
     private fun loadSavedState() {
         if (!::prefs.isInitialized) return
 
         val tierName = prefs.getString(KEY_TIER, SubscriptionTier.FREE.name) ?: SubscriptionTier.FREE.name
         val tier = try { SubscriptionTier.valueOf(tierName) } catch (e: Exception) { SubscriptionTier.FREE }
         val expiryMs = prefs.getLong(KEY_EXPIRY_MS, 0L)
+        val trialStartMs = prefs.getLong(KEY_TRIAL_START_MS, 0L)
         val now = System.currentTimeMillis()
 
         // Verifica plano pago ativo
         val isPaidActive = tier.isPaid && expiryMs > now
-        val isActive = isPaidActive
+
+        // Verifica período de teste grátis de 7 dias
+        val trialEndMs = if (trialStartMs > 0L) trialStartMs + TRIAL_DURATION_MS else 0L
+        val isTrialActive = !isPaidActive && trialEndMs > now
+        val trialDaysRemaining = if (isTrialActive) {
+            (((trialEndMs - now) / (24L * 60 * 60 * 1000)) + 1L).toInt().coerceIn(1, 7)
+        } else {
+            0
+        }
+        val isEffectivePro = isPaidActive || isTrialActive
 
         // Contador de scans diários
         val todayStr = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(now))
         val lastDate = prefs.getString(KEY_LAST_SCAN_DATE, "") ?: ""
         val scans = if (lastDate == todayStr) prefs.getInt(KEY_SCANS_USED, 0) else 0
 
-        val expiryStr = if (isPaidActive) {
-            SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(Date(expiryMs))
-        } else {
-            "Sem Plano Ativo (Recursos Pro Bloqueados)"
+        val expiryStr = when {
+            isPaidActive -> SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(Date(expiryMs))
+            isTrialActive -> "Teste Grátis ($trialDaysRemaining d restantes)"
+            else -> "Sem Plano Ativo (Limite 3 leituras/dia)"
+        }
+
+        val effectiveTier = when {
+            isPaidActive -> tier
+            isTrialActive -> SubscriptionTier.PRO_MONTHLY
+            else -> SubscriptionTier.FREE
         }
 
         val newState = SubscriptionState(
-            tier = if (isPaidActive) tier else SubscriptionTier.FREE,
-            isActive = isPaidActive,
-            isTrialActive = false,
-            trialDaysRemaining = 0,
+            tier = effectiveTier,
+            isActive = isEffectivePro,
+            isTrialActive = isTrialActive,
+            trialDaysRemaining = trialDaysRemaining,
             expiryDateFormatted = expiryStr,
             dailyScansUsed = scans,
             dailyScansLimit = 3,
-            isVoiceEnabled = isPaidActive,
-            isAutoFilterBadRunsEnabled = isPaidActive,
-            isMultiStackEnabled = isPaidActive,
-            isBlitzVoiceAlertEnabled = isPaidActive,
+            isVoiceEnabled = isEffectivePro,
+            isAutoFilterBadRunsEnabled = isEffectivePro,
+            isMultiStackEnabled = isEffectivePro,
+            isBlitzVoiceAlertEnabled = isEffectivePro,
             isRecurrentPixActive = isPaidActive,
-            nextBillingCycle = if (isPaidActive) tier.billingCycle else "",
-            recurrentAmountFormatted = if (isPaidActive) tier.priceFormatted else ""
+            nextBillingCycle = if (isPaidActive) tier.billingCycle else if (isTrialActive) "Teste 7 dias" else "",
+            recurrentAmountFormatted = if (isPaidActive) tier.priceFormatted else if (isTrialActive) "Grátis (7d)" else ""
         )
         _subscriptionState.value = newState
 
@@ -118,7 +144,7 @@ object SubscriptionManager {
         FirebaseAnalyticsManager.updateSubscriptionUserProperties(
             tierName = newState.tier.name,
             isActive = newState.isActive,
-            isTrial = false
+            isTrial = isTrialActive
         )
     }
 
@@ -269,7 +295,14 @@ object SubscriptionManager {
      */
     suspend fun verifySubscriptionWithServer(context: Context): Boolean = withContext(Dispatchers.IO) {
         if (!::prefs.isInitialized) initialize(context)
-        val token = getAuthToken() ?: getCustomerId()
+        val authToken = getAuthToken()
+        val custId = getCustomerId()
+        val hasServerIdentity = !authToken.isNullOrBlank() || (custId.isNotBlank() && custId != "cus_pilot_sp_01")
+        if (!hasServerIdentity) {
+            return@withContext _subscriptionState.value.isActive
+        }
+
+        val token = authToken ?: custId
         val apiService = com.example.network.NetworkModule.provideApiService()
 
         try {
@@ -293,21 +326,27 @@ object SubscriptionManager {
                         .putString(KEY_TIER, tier.name)
                         .putLong(KEY_EXPIRY_MS, expiryMs)
                         .putString(KEY_AUTH_TOKEN, data.authToken ?: token)
-                        .putString(KEY_CUSTOMER_ID, data.customerId ?: getCustomerId())
+                        .putString(KEY_CUSTOMER_ID, data.customerId ?: custId)
                         .putString(KEY_SERVER_SIGNATURE, data.serverSignature ?: "")
                         .apply()
 
                     withContext(Dispatchers.Main) {
                         loadSavedState()
                     }
-                    android.util.Log.i("SubscriptionManager", "✅ Assinatura validada com sucesso pelo servidor HTTPS: ${tier.title}")
+                    android.util.Log.i("SubscriptionManager", "✅ Assinatura validada com sucesso pelo servidor: ${tier.title}")
                     return@withContext true
                 } else {
                     android.util.Log.w("SubscriptionManager", "⚠️ Servidor informou licença inativa/expirada: ${data.status}")
+                    // Limpa apenas credenciais pagas sem apagar eventual trial local ativo
+                    prefs.edit()
+                        .remove(KEY_EXPIRY_MS)
+                        .remove(KEY_AUTH_TOKEN)
+                        .remove(KEY_SERVER_SIGNATURE)
+                        .apply()
                     withContext(Dispatchers.Main) {
-                        resetToFree()
+                        loadSavedState()
                     }
-                    return@withContext false
+                    return@withContext _subscriptionState.value.isActive
                 }
             } else {
                 android.util.Log.e("SubscriptionManager", "Falha HTTP ao validar licença com o servidor: ${response.code()}")

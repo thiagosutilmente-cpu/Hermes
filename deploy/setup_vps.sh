@@ -48,7 +48,7 @@ if [ -f "$SOURCE_DIR/vps_backend_complete.py" ]; then
 
     # Sincroniza vídeos, pôsteres e imagens da landing page para /var/www/html/assets
     REPO_ROOT="$(dirname "$SOURCE_DIR")"
-    mkdir -p /var/www/html/assets "$APP_DIR/assets"
+    mkdir -p /var/www/html/assets /var/www/html/assets/generated "$APP_DIR/assets" "$APP_DIR/assets/generated"
     if [ -d "$REPO_ROOT/public/assets" ]; then
         cp -rf "$REPO_ROOT/public/assets/"* /var/www/html/assets/ 2>/dev/null || true
         cp -rf "$REPO_ROOT/public/assets/"* "$APP_DIR/assets/" 2>/dev/null || true
@@ -61,6 +61,16 @@ if [ -f "$SOURCE_DIR/vps_backend_complete.py" ]; then
     # Fallback para arquivos na raiz do repositório (um nível acima de deploy/)
     [ ! -f /var/www/html/index.html ] && [ -f "$REPO_ROOT/index.html" ] && cp -f "$REPO_ROOT/index.html" /var/www/html/index.html && cp -f "$REPO_ROOT/index.html" "$APP_DIR/index.html"
     [ ! -f /var/www/html/privacy.html ] && [ -f "$REPO_ROOT/privacy.html" ] && cp -f "$REPO_ROOT/privacy.html" /var/www/html/privacy.html && cp -f "$REPO_ROOT/privacy.html" "$APP_DIR/privacy.html"
+
+    # Copia o APK compilado caso exista no repositório
+    for _apk_src in "$SOURCE_DIR/RadarCoordinator.apk" "$REPO_ROOT/RadarCoordinator.apk" "$REPO_ROOT/.build-outputs/app-debug.apk" "$REPO_ROOT/app/build/outputs/apk/debug/app-debug.apk"; do
+        if [ -f "$_apk_src" ]; then
+            cp -f "$_apk_src" /var/www/html/RadarCoordinator.apk
+            cp -f "$_apk_src" "$APP_DIR/RadarCoordinator.apk"
+            echo "📱 APK sincronizado em /var/www/html/RadarCoordinator.apk (fonte: $_apk_src)"
+            break
+        fi
+    done
 
     # Configurar .env (preserva .env existente se já preenchido)
     if [ -f "$SOURCE_DIR/.env" ]; then
@@ -200,8 +210,10 @@ STATUS_CODE=$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:8000/api/p
 
 if [ "$STATUS_CODE" -eq 200 ] || [ "$STATUS_CODE" -eq 404 ]; then
     echo "✅ SUCESSO! O Jarvis Backend está ONLINE nas portas 80 e 8000!"
+    echo "🔗 Landing Page: http://187.77.248.73/"
     echo "🔗 Política de Privacidade: http://187.77.248.73/privacy.html"
-    echo "🔗 Swagger Docs: http://187.77.248.73:8000/docs"
+    echo "🔗 Webhook Asaas: http://187.77.248.73/webhook/asaas"
+    echo "🔎 Rode 'python3 /root/jarvis_backend/pre_launch_check.py' para validar chaves e APK."
 else
     echo "⚠️ Status retornado: $STATUS_CODE."
     echo "Últimos logs do serviço:"

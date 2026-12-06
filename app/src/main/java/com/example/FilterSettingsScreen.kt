@@ -1377,10 +1377,18 @@ fun FilterSettingsScreen(
                                 notificationAllowMultiStackBypass = notificationAllowMultiStackBypass,
                                 notificationOnlyJarvisApproved = notificationOnlyJarvisApproved,
                                 isGeoRadiusFilterActive = isGeoRadiusFilterActive,
-                                maxPickupRadiusKm = maxPickupRadiusKm
+                                maxPickupRadiusKm = maxPickupRadiusKm,
+                                enabledCategories = currentCriteria.enabledCategories,
+                                categoryMergingPolicy = currentCriteria.categoryMergingPolicy,
+                                vehicleCargoProfile = currentCriteria.vehicleCargoProfile
                             )
                             // Salva no SharedPreferences
                             FilterPreferencesManager.saveCriteria(context, newCriteria)
+                            DeepOrderPoolMergingEngine.getInstance(context).setCategoryPreferences(
+                                categories = newCriteria.enabledCategories,
+                                policy = newCriteria.categoryMergingPolicy,
+                                vehicleProfile = newCriteria.vehicleCargoProfile
+                            )
                             onSaveCriteria(newCriteria)
                             HapticFeedbackHelper.vibrateSuccess(context)
                             Toast.makeText(context, "Filtros aplicados com sucesso!", Toast.LENGTH_SHORT).show()

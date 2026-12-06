@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -38,7 +39,9 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -56,6 +59,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.app.NotificationManagerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -74,6 +80,8 @@ fun RealWorldDiagnosticCockpitCard(
 
     var hasNotificationListenerPermission by remember { mutableStateOf(false) }
     var hasOverlayPermission by remember { mutableStateOf(false) }
+    var hasAccessibilityPermission by remember { mutableStateOf(false) }
+    var showAccessibilityDisclosure by remember { mutableStateOf(false) }
 
     fun checkPermissions() {
         val enabledListeners = NotificationManagerCompat.getEnabledListenerPackages(context)
@@ -81,6 +89,18 @@ fun RealWorldDiagnosticCockpitCard(
         hasOverlayPermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             Settings.canDrawOverlays(context)
         } else true
+        hasAccessibilityPermission = JarvisAccessibilityService.isAccessibilityEnabled(context)
+    }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                checkPermissions()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     LaunchedEffect(Unit) {
@@ -214,6 +234,113 @@ fun RealWorldDiagnosticCockpitCard(
                     }
                 }
             )
+
+            Spacer(modifier = Modifier.height(6.dp))
+
+            // Permissão 3: Acessibilidade Somente Leitura (Cards de Uber/99/iFood)
+            PermissionStatusRow(
+                title = "Leitura de Cards na Tela (Acessibilidade)",
+                subtitle = "Somente leitura de R$/km em apps de entrega, sem cliques automáticos",
+                isGranted = hasAccessibilityPermission,
+                onResolve = {
+                    showAccessibilityDisclosure = true
+                }
+            )
+
+            // Guia Rápido Android 13+ para APK Direto ("Permitir configurações restritas")
+            if (!hasAccessibilityPermission && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                Spacer(modifier = Modifier.height(6.dp))
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(Color(0xFF1F1629))
+                        .border(1.dp, Color(0xFFA855F7).copy(alpha = 0.55f), RoundedCornerShape(10.dp))
+                        .padding(10.dp)
+                ) {
+                    Text(
+                        text = "📲 APK DIRETO (ANDROID 13+): LIBERAR CONFIGURAÇÃO RESTRITA",
+                        color = Color(0xFFD8B4FE),
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Black
+                    )
+                    Spacer(modifier = Modifier.height(3.dp))
+                    Text(
+                        text = "Se o Android bloquear a Acessibilidade: abra Detalhes do App → toque nos 3 pontinhos (⋮) no topo direito → toque em 'Permitir configurações restritas' → volte e ative.",
+                        color = Color(0xFFE9D5FF),
+                        fontSize = 9.5.sp,
+                        lineHeight = 13.sp
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    OutlinedButton(
+                        onClick = {
+                            try {
+                                val appDetailsIntent = Intent(
+                                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                    Uri.parse("package:${context.packageName}")
+                                ).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+                                context.startActivity(appDetailsIntent)
+                                Toast.makeText(
+                                    context,
+                                    "Toque em ⋮ (canto superior direito) > Permitir configurações restritas",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            } catch (_: Exception) {
+                                Toast.makeText(context, "Abra Configurações > Apps > Radar Coordinator", Toast.LENGTH_LONG).show()
+                            }
+                        },
+                        shape = RoundedCornerShape(8.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFA855F7)),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFD8B4FE)),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(34.dp)
+                            .testTag("btn_open_restricted_settings_guide")
+                    ) {
+                        Text(
+                            text = "ABRIR DETALHES DO APP (LIBERAR ⋮ RESTRITAS)",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Black
+                        )
+                    }
+                }
+            }
+
+            if (showAccessibilityDisclosure) {
+                AlertDialog(
+                    onDismissRequest = { showAccessibilityDisclosure = false },
+                    title = { Text("Acessibilidade Somente Leitura") },
+                    text = {
+                        Text(
+                            "O Radar Coordinator usa a API AccessibilityService exclusivamente para ler na tela o valor (R$), distância (km) e endereço de ofertas exibidas dentro dos apps de entrega suportados (iFood, Uber, 99, Rappi e Lalamove), calculando o R$/km por voz e no card flutuante.\n\n" +
+                                "• Nenhum clique ou gesto automático é executado.\n" +
+                                "• Nenhum dado de bancos, mensagens ou outros aplicativos é lido.\n\n" +
+                                "Dica para APK instalado fora da Play Store (Android 13+): caso a opção apareça acinzentada, abra 'Detalhes do App' > menu ⋮ no topo > 'Permitir configurações restritas'."
+                        )
+                    },
+                    confirmButton = {
+                        Button(
+                            onClick = {
+                                showAccessibilityDisclosure = false
+                                try {
+                                    JarvisAccessibilityService.openAccessibilitySettings(context)
+                                } catch (_: Exception) {
+                                    Toast.makeText(context, "Abra Configurações > Acessibilidade > Radar Coordinator", Toast.LENGTH_LONG).show()
+                                }
+                            },
+                            modifier = Modifier.testTag("btn_confirm_accessibility_settings")
+                        ) {
+                            Text("Abrir Acessibilidade")
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showAccessibilityDisclosure = false }) {
+                            Text("Agora não")
+                        }
+                    }
+                )
+            }
 
             Spacer(modifier = Modifier.height(14.dp))
 

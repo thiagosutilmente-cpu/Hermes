@@ -27,7 +27,12 @@ data class RadarOffer(
     val highDemandZoneTag: String? = null,
     val surgeBonusPercent: Int = 0,
     val pickupLat: Double = -23.561684,
-    val pickupLng: Double = -46.655981
+    val pickupLng: Double = -46.655981,
+    val category: RideDeliveryCategory = OfferCategoryClassifier.classify(
+        appName = appName,
+        restaurantOrTitle = restaurant,
+        pickupAddress = pickupAddress
+    )
 ) {
     val gainPerKm: Double
         get() = if (distanceKm > 0) value / distanceKm else value
@@ -71,7 +76,12 @@ object LiveDispatchSimulator {
         Pair("Pizza Hut Paulista", "Al. Santos, 120"),
         Pair("Coco Bambu Anália Franco", "R. Itapura, 990"),
         Pair("Bacio di Latte Pinheiros", "R. dos Pinheiros, 230"),
-        Pair("Wendy's Faria Lima", "Av. Brig. Faria Lima, 1800")
+        Pair("Wendy's Faria Lima", "Av. Brig. Faria Lima, 1800"),
+        Pair("Drogaria São Paulo Paulista", "Av. Paulista, 800"),
+        Pair("Pão de Açúcar Express Jardins", "Al. Santos, 980"),
+        Pair("Lalamove Encomenda Express", "R. da Consolação, 2100"),
+        Pair("99 Entrega Pacote Express", "Av. Paulista, 900"),
+        Pair("Corrida Passageiro 99Pop", "R. Bela Cintra, 920")
     )
 
     private val destinations = listOf(
@@ -94,6 +104,7 @@ object LiveDispatchSimulator {
         val curated = MergedDeliverySearchEngine.getCuratedMergedStacks()
         return listOf(
             curated[0], // Tri-Stack Quântico 4D (iFood + Rappi + Uber)
+            curated.last(), // Híbrido Estudado: 99 Entrega + Uber Passageiro (Baú 5⭐)
             curated[1], // In-Flight Dynamic Intercept (Rappi + iFood)
             RadarOffer(
                 id = "offer_102",

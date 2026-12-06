@@ -223,14 +223,29 @@ class SplitScreenDualRadarCoordinator private constructor(private val context: C
                     it.contains("Habib", true) ||
                     it.contains("Burger", true) ||
                     it.contains("Outback", true) ||
-                    it.contains("Pizzaria", true)
-                } ?: "Restaurante $appName"
+                    it.contains("Pizzaria", true) ||
+                    it.contains("Farmácia", true) ||
+                    it.contains("Farmacia", true) ||
+                    it.contains("Drogaria", true) ||
+                    it.contains("Mercado", true) ||
+                    it.contains("Lalamove", true) ||
+                    it.contains("Flash", true) ||
+                    it.contains("Passageiro", true)
+                } ?: "Estabelecimento $appName"
 
                 val drop = texts.firstOrNull {
                     it.contains("Rua", true) ||
                     it.contains("Av", true) ||
                     it.contains("Alameda", true)
                 } ?: "Destino na Cidade"
+
+                val category = OfferCategoryClassifier.classify(
+                    packageName = packageName,
+                    appName = appName,
+                    restaurantOrTitle = rest,
+                    pickupAddress = drop,
+                    extraContext = blob
+                )
 
                 return ScreenPoolOffer(
                     appName = appName,
@@ -239,7 +254,8 @@ class SplitScreenDualRadarCoordinator private constructor(private val context: C
                     pickupAddress = rest,
                     dropoffAddress = drop,
                     value = v,
-                    distanceKm = d
+                    distanceKm = d,
+                    category = category
                 )
             }
         }

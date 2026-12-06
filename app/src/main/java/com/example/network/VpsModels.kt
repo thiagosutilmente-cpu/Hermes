@@ -833,5 +833,225 @@ data class AdminMetricsResponse(
     val activeUsers: Int = 0
 )
 
+// ==============================================================================
+// MODELOS DE MARKETING ORGÂNICO META (FACEBOOK PAGE, INSTAGRAM & COMMENT-TO-DM)
+// ==============================================================================
+
+data class MetaOrganicStatusResponse(
+    @SerializedName("success")
+    val success: Boolean = false,
+
+    @SerializedName("facebook_connected")
+    val facebookConnected: Boolean = false,
+
+    @SerializedName("instagram_connected")
+    val instagramConnected: Boolean = false,
+
+    @SerializedName("webhook_configured")
+    val webhookConfigured: Boolean = false,
+
+    @SerializedName("app_secret_configured")
+    val appSecretConfigured: Boolean = false,
+
+    @SerializedName("auto_publish_enabled")
+    val autoPublishEnabled: Boolean = false,
+
+    @SerializedName("page_id")
+    val pageId: String = "",
+
+    @SerializedName("ig_user_id")
+    val igUserId: String = "",
+
+    @SerializedName("webhook_callback_url")
+    val webhookCallbackUrl: String = "",
+
+    @SerializedName("ai_provider")
+    val aiProvider: String = "fallback",
+
+    @SerializedName("ai_configured")
+    val aiConfigured: Boolean = false,
+
+    @SerializedName("total_posts")
+    val totalPosts: Int = 0,
+
+    @SerializedName("published_posts")
+    val publishedPosts: Int = 0,
+
+    @SerializedName("queued_posts")
+    val queuedPosts: Int = 0,
+
+    @SerializedName("active_triggers")
+    val activeTriggers: Int = 0,
+
+    @SerializedName("total_interactions")
+    val totalInteractions: Int = 0
+)
+
+data class MetaOrganicPostModel(
+    @SerializedName("id")
+    val id: Int = 0,
+
+    @SerializedName("channel")
+    val channel: String = "BOTH",
+
+    @SerializedName("pillar")
+    val pillar: String = "",
+
+    @SerializedName("title")
+    val title: String = "",
+
+    @SerializedName("caption")
+    val caption: String = "",
+
+    @SerializedName("reels_script")
+    val reelsScript: String = "",
+
+    @SerializedName("muse_video_prompt")
+    val museVideoPrompt: String = "",
+
+    @SerializedName("cta_keyword")
+    val ctaKeyword: String = "MOTO",
+
+    @SerializedName("media_url")
+    val mediaUrl: String = "",
+
+    @SerializedName("media_type")
+    val mediaType: String = "TEXT",
+
+    @SerializedName("status")
+    val status: String = "READY_TO_PUBLISH",
+
+    @SerializedName("fb_post_id")
+    val fbPostId: String = "",
+
+    @SerializedName("ig_media_id")
+    val igMediaId: String = "",
+
+    @SerializedName("ai_provider")
+    val aiProvider: String = "fallback",
+
+    @SerializedName("error_message")
+    val errorMessage: String = ""
+)
+
+data class MetaOrganicPostsResponse(
+    @SerializedName("success")
+    val success: Boolean = false,
+
+    @SerializedName("total")
+    val total: Int = 0,
+
+    @SerializedName("posts")
+    val posts: List<MetaOrganicPostModel> = emptyList()
+)
+
+data class MetaOrganicGenerateRequest(
+    @SerializedName("pillar")
+    val pillar: String = "MESCLAGEM_E_LUCRO",
+
+    @SerializedName("channel")
+    val channel: String = "BOTH",
+
+    @SerializedName("media_url")
+    val mediaUrl: String = "",
+
+    @SerializedName("generate_media")
+    val generateMedia: Boolean = false,
+
+    @SerializedName("media_type")
+    val mediaType: String = "image",
+
+    @SerializedName("context_notes")
+    val contextNotes: String = "",
+
+    @SerializedName("auto_publish")
+    val autoPublish: Boolean = false
+)
+
+data class MetaOrganicGenerateResponse(
+    @SerializedName("success")
+    val success: Boolean = false,
+
+    @SerializedName("ai_provider")
+    val aiProvider: String = "fallback",
+
+    @SerializedName("fallback_mode")
+    val fallbackMode: Boolean = false,
+
+    @SerializedName("post")
+    val post: MetaOrganicPostModel? = null,
+
+    @SerializedName("publish_result")
+    val publishResult: MetaOrganicPublishResponse? = null
+)
+
+data class MetaOrganicPublishResponse(
+    @SerializedName("success")
+    val success: Boolean = false,
+
+    @SerializedName("post_id")
+    val postId: Int = 0,
+
+    @SerializedName("status")
+    val status: String = "",
+
+    @SerializedName("fb_post_id")
+    val fbPostId: String? = null,
+
+    @SerializedName("ig_media_id")
+    val igMediaId: String? = null,
+
+    @SerializedName("error")
+    val error: String? = null
+)
+
+data class MetaOrganicDiscoverIgResponse(
+    @SerializedName("success")
+    val success: Boolean = false,
+
+    @SerializedName("page_id")
+    val pageId: String? = null,
+
+    @SerializedName("page_name")
+    val pageName: String? = null,
+
+    @SerializedName("ig_user_id")
+    val igUserId: String? = null,
+
+    @SerializedName("ig_username")
+    val igUsername: String? = null,
+
+    @SerializedName("message")
+    val message: String? = null,
+
+    @SerializedName("error")
+    val error: String? = null
+)
+
+data class MetaOrganicSimulateRequest(
+    @SerializedName("comment_text")
+    val commentText: String = "MOTO",
+
+    @SerializedName("channel")
+    val channel: String = "INSTAGRAM"
+)
+
+data class MetaOrganicSimulateResponse(
+    @SerializedName("success")
+    val success: Boolean = false,
+
+    @SerializedName("matched")
+    val matched: Boolean = false,
+
+    @SerializedName("keyword")
+    val keyword: String = "",
+
+    @SerializedName("public_reply")
+    val publicReply: String = "",
+
+    @SerializedName("dm_message")
+    val dmMessage: String = ""
+)
+
 
 

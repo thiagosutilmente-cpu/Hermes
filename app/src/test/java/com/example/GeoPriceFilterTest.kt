@@ -46,10 +46,10 @@ class GeoPriceFilterTest {
     @Test
     fun testMinimumPriceFilterExcludesLowValueOffers() {
         val criteria = GeoPriceFilterCriteria(
-            minOrderValue = 25.0,
+            minValue = 25.0,
             driverLatitude = pilotLat,
             driverLongitude = pilotLng,
-            isGeoRadiusFilterActive = false
+            isGeoFilterEnabled = false
         )
 
         val lowOffer = DeliveryOffer(
@@ -67,22 +67,22 @@ class GeoPriceFilterTest {
             tempoEstimado = 18
         )
 
-        val lowResult = GeoPriceFilterEngine.evaluateOffer(lowOffer, criteria)
-        assertFalse("Oferta de R$ 18,00 deve ser rejeitada com piso de R$ 25,00", lowResult.isAccepted)
-        assertTrue(lowResult.rejectionReason?.contains("R$ 25,00") == true)
+        val lowResult = GeoPriceFilterEngine.evaluate(lowOffer, criteria)
+        assertFalse("Oferta de R$ 18,00 deve ser rejeitada com piso de R$ 25,00", lowResult.isApproved)
+        assertTrue(lowResult.rejectionReason?.contains("25,00") == true)
 
-        val highResult = GeoPriceFilterEngine.evaluateOffer(highOffer, criteria)
-        assertTrue("Oferta de R$ 35,00 deve ser aceita com piso de R$ 25,00", highResult.isAccepted)
+        val highResult = GeoPriceFilterEngine.evaluate(highOffer, criteria)
+        assertTrue("Oferta de R$ 35,00 deve ser aceita com piso de R$ 25,00", highResult.isApproved)
     }
 
     @Test
     fun testGeoRadiusFilterExcludesDistantPickups() {
         val criteria = GeoPriceFilterCriteria(
-            minOrderValue = 0.0,
+            minValue = 0.0,
             driverLatitude = pilotLat,
             driverLongitude = pilotLng,
-            isGeoRadiusFilterActive = true,
-            maxPickupRadiusKm = 4.0
+            isGeoFilterEnabled = true,
+            maxRadiusKm = 4.0
         )
 
         val nearbyOffer = DeliveryOffer(
@@ -105,22 +105,22 @@ class GeoPriceFilterTest {
             longitude = -46.562100 // ~9.8 km de distância
         )
 
-        val nearResult = GeoPriceFilterEngine.evaluateOffer(nearbyOffer, criteria)
-        assertTrue("Oferta a ~1 km deve ser aceita com raio de 4 km", nearResult.isAccepted)
+        val nearResult = GeoPriceFilterEngine.evaluate(nearbyOffer, criteria)
+        assertTrue("Oferta a ~1 km deve ser aceita com raio de 4 km", nearResult.isApproved)
 
-        val distantResult = GeoPriceFilterEngine.evaluateOffer(distantOffer, criteria)
-        assertFalse("Oferta a ~9.8 km deve ser rejeitada com raio de 4 km", distantResult.isAccepted)
+        val distantResult = GeoPriceFilterEngine.evaluate(distantOffer, criteria)
+        assertFalse("Oferta a ~9.8 km deve ser rejeitada com raio de 4 km", distantResult.isApproved)
         assertTrue(distantResult.rejectionReason?.contains("km") == true)
     }
 
     @Test
     fun testCombinedGeolocationAndMinimumPriceFilter() {
         val criteria = GeoPriceFilterCriteria(
-            minOrderValue = 25.0,
+            minValue = 25.0,
             driverLatitude = pilotLat,
             driverLongitude = pilotLng,
-            isGeoRadiusFilterActive = true,
-            maxPickupRadiusKm = 5.0
+            isGeoFilterEnabled = true,
+            maxRadiusKm = 5.0
         )
 
         val offerPassesBoth = DeliveryOffer(
@@ -153,9 +153,9 @@ class GeoPriceFilterTest {
             longitude = -46.600000 // > 5.0 km
         )
 
-        assertTrue(GeoPriceFilterEngine.evaluateOffer(offerPassesBoth, criteria).isAccepted)
-        assertFalse(GeoPriceFilterEngine.evaluateOffer(offerFailsPriceOnly, criteria).isAccepted)
-        assertFalse(GeoPriceFilterEngine.evaluateOffer(offerFailsDistanceOnly, criteria).isAccepted)
+        assertTrue(GeoPriceFilterEngine.evaluate(offerPassesBoth, criteria).isApproved)
+        assertFalse(GeoPriceFilterEngine.evaluate(offerFailsPriceOnly, criteria).isApproved)
+        assertFalse(GeoPriceFilterEngine.evaluate(offerFailsDistanceOnly, criteria).isApproved)
     }
 
     @Test
@@ -174,7 +174,7 @@ class GeoPriceFilterTest {
             restaurant = "Outback",
             value = 35.0,
             distanceKm = 4.0,
-            estimatedTimeMin = 18,
+            timeMinutes = 18,
             pickupLat = -23.563000,
             pickupLng = -46.654000 // ~0.25 km
         )
@@ -185,7 +185,7 @@ class GeoPriceFilterTest {
             restaurant = "Coco Bambu",
             value = 50.0,
             distanceKm = 10.0,
-            estimatedTimeMin = 30,
+            timeMinutes = 30,
             pickupLat = -23.510000,
             pickupLng = -46.620000 // ~6.8 km
         )
@@ -196,7 +196,7 @@ class GeoPriceFilterTest {
             restaurant = "Lanche Rápido",
             value = 12.0, // < 20.0
             distanceKm = 2.0,
-            estimatedTimeMin = 10,
+            timeMinutes = 10,
             pickupLat = -23.563000,
             pickupLng = -46.654000
         )

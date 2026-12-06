@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Radar Coordinator</string>
-    <string name="accessibility_service_label">Radar Copiloto de Voz</string>
-    <string name="accessibility_service_description">Assistente de cálculo de ganhos por quilômetro e leitura de voz em tempo real para entregadores.</string>
+    <string name="accessibility_service_label">Radar Copiloto (Somente Leitura)</string>
+    <string name="accessibility_service_description">Assistente somente leitura para calcular R$/km e anunciar ofertas de entrega por voz em tempo real nos apps de trabalho, sem cliques ou gestos automáticos.</string>
     <string name="google_maps_key">AIzaSyRadarDeliveryCoordinatorGeocoding2026</string>
 </resources>

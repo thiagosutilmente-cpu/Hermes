@@ -28,8 +28,7 @@ class NotificationFilterTest {
             restaurant = "Burgers",
             value = 14.0,
             distanceKm = 4.0, // 14 / 4 = 3.50 R$/km
-            estimatedTimeMin = 15,
-            gainPerKm = 3.50,
+            timeMinutes = 15,
             neuralDecision = NeuralDecision(RadarDecision.DECLINE, "Baixo", 0.7)
         )
 
@@ -55,8 +54,7 @@ class NotificationFilterTest {
             restaurant = "Churrascaria",
             value = 35.0,
             distanceKm = 5.0, // 35 / 5 = 7.00 R$/km
-            estimatedTimeMin = 18,
-            gainPerKm = 7.00,
+            timeMinutes = 18,
             neuralDecision = NeuralDecision(RadarDecision.ACCEPT, "Excelente", 0.95)
         )
 
@@ -80,8 +78,7 @@ class NotificationFilterTest {
             restaurant = "Pizzaria",
             value = 10.0,
             distanceKm = 5.0, // 2.00 R$/km
-            estimatedTimeMin = 12,
-            gainPerKm = 2.00,
+            timeMinutes = 12,
             neuralDecision = NeuralDecision(RadarDecision.DECLINE, "Baixo", 0.8)
         )
 
@@ -102,9 +99,8 @@ class NotificationFilterTest {
             restaurant = "Combo Duplo",
             value = 25.0,
             distanceKm = 5.0, // 5.00 R$/km < 6.00 piso
-            estimatedTimeMin = 20,
+            timeMinutes = 20,
             isMultiStack = true,
-            gainPerKm = 5.00,
             neuralDecision = NeuralDecision(RadarDecision.ACCEPT, "MultiStack", 0.88)
         )
 

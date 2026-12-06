@@ -25,6 +25,25 @@ logger = logging.getLogger("MIND-0")
 
 DB_PATH = os.path.join(os.path.dirname(__file__), "operacao_singularidade.db")
 
+try:
+    from ai_marketing_provider import (
+        generate_marketing_copy_batch,
+        get_muse_api_key,
+        get_gemini_api_key,
+        resolve_ai_provider,
+    )
+except Exception:
+    generate_marketing_copy_batch = None
+    def get_muse_api_key(): return ""
+    def get_gemini_api_key(): return os.environ.get("GEMINI_API_KEY", "")
+    def resolve_ai_provider(): return "fallback"
+
+try:
+    from meta_organic_engine import MetaOrganicEngine
+except Exception:
+    MetaOrganicEngine = None
+
+
 class OperacaoSingularidadeSwarm:
     """
     Núcleo Orquestrador Central (MIND-0) e Chief Growth Officer (CGO)
@@ -42,8 +61,9 @@ class OperacaoSingularidadeSwarm:
         self._load_environment()
 
     def _load_environment(self):
-        self.anthropic_key = os.environ.get("ANTHROPIC_API_KEY", "")
-        self.gemini_key = os.environ.get("GEMINI_API_KEY", "")
+        self.muse_key = get_muse_api_key()
+        self.gemini_key = get_gemini_api_key()
+        self.ai_provider = resolve_ai_provider()
         self.meta_token = os.environ.get("META_ACCESS_TOKEN", "")
         self.meta_account_id = os.environ.get("META_AD_ACCOUNT_ID", "")
         self.whatsapp_url = os.environ.get("WHATSAPP_API_URL", os.environ.get("EVOLUTION_API_URL", "http://localhost:8080"))
@@ -134,54 +154,53 @@ class OperacaoSingularidadeSwarm:
         return today_context
 
     def run_media_2(self, scout_context: Dict[str, Any]) -> List[Dict[str, Any]]:
-        """[AGENTE 02 - MEDIA-2] Diretor de Conteúdo & Engenheiro Viral (5 a 10 roteiros)"""
-        angle = scout_context.get("recommended_angle", "Economia real no bolso")
+        """[AGENTE 02 - MEDIA-2] Diretor de Conteúdo & Engenheiro Viral via Provedor Único (Muse ou Gemini)"""
+        angle = scout_context.get("recommended_angle", "Economia real no bolso e mesclagem inteligente")
         weather = scout_context.get("weather_forecast", "")
+        fuel = scout_context.get("fuel_alert", "")
+        context_notes = f"{weather}. {fuel}. Ângulo principal: {angle}"
 
-        scripts = [
-            {
-                "id": "VID-ORG-01",
-                "title": "A Chuva que Quebra o Celular vs O App que Salva a Semana",
-                "hook": "Irmão da pista, se teu celular molhar hoje nesse temporal, quanto custa o conserto?",
-                "duration": "22s",
-                "pain": "Chuva forte, queima de tela, dia de trabalho perdido",
-                "body": "Quem roda na chuva sabe que 1 gota no conector pode tirar 3 dias de diária. Com o Radar Ativo no guidão, você ouve tudo no fone, não precisa olhar pra tela e não toma multa de radar escondido.",
-                "cta": "Comenta 'CHUVA' que a IA te manda o link de teste agora na DM.",
-                "cta_trigger": "CHUVA"
-            },
-            {
-                "id": "VID-ORG-02",
-                "title": "A Matemática do Pneu e da Gasolina no Fim do Mês",
-                "hook": "Você trabalhou 12 horas hoje pra deixar metade da féria no posto de gasolina?",
-                "duration": "26s",
-                "pain": "Preço do combustível alto e desgaste de relação da moto",
-                "body": "A conta é simples: se você economizar 1 litro por dia evitando corrida furada e rota com trânsito travado, sobra R$ 190 limpo a mais na sua mão no final do mês. Mais do que paga a assinatura anual inteira.",
-                "cta": "Comenta 'MOTO' pra liberar 7 dias sem pagar nada.",
-                "cta_trigger": "MOTO"
-            },
-            {
-                "id": "VID-ORG-03",
-                "title": "Radar Escondido na Madrugada: A Multa que Comeu seu Aluguel",
-                "hook": "Já tomou aquela multa covarde de 50km/h atrás da árvore?",
-                "duration": "19s",
-                "pain": "Multas de trânsito, pontuação na CNH, prejuízo imediato",
-                "body": "Uma multa de R$ 130 joga 2 dias de corrida no lixo. O nosso radar avisa no fone 500 metros antes com voz alta. Você não toma susto e não perde a pontuação da sua habilitação.",
-                "cta": "Comenta 'RADAR' que eu te mando o acesso no WhatsApp.",
-                "cta_trigger": "RADAR"
-            }
-        ]
+        scripts: List[Dict[str, Any]] = []
+        provider_used = "fallback"
+        if generate_marketing_copy_batch is not None:
+            batch = generate_marketing_copy_batch(
+                pillar="MESCLAGEM_E_R_POR_KM",
+                quantity=3,
+                context_notes=context_notes,
+            )
+            provider_used = batch.get("provider", "fallback")
+            for idx, item in enumerate(batch.get("items", [])):
+                scripts.append({
+                    "id": item.get("id") or f"VID-ORG-{idx + 1:02d}",
+                    "title": item.get("title", ""),
+                    "hook": item.get("hook", ""),
+                    "duration": "24s",
+                    "pain": angle,
+                    "body": item.get("script", ""),
+                    "ad_copy": item.get("ad_copy", ""),
+                    "muse_video_prompt": item.get("muse_video_prompt", ""),
+                    "cta": f"Comenta '{item.get('cta_trigger', 'MOTO')}' para receber o link de download do APK.",
+                    "cta_trigger": item.get("cta_trigger", "MOTO"),
+                    "ai_provider": provider_used,
+                })
 
         # Salvar no banco
         with sqlite3.connect(DB_PATH) as conn:
             cursor = conn.cursor()
             for s in scripts:
+                combined_script = json.dumps({
+                    "script": s["body"],
+                    "ad_copy": s.get("ad_copy", ""),
+                    "muse_video_prompt": s.get("muse_video_prompt", ""),
+                    "provider": provider_used,
+                }, ensure_ascii=False)
                 cursor.execute("""
                     INSERT INTO creative_assets (agent, type, title, hook, script_content, cta_trigger)
                     VALUES (?, ?, ?, ?, ?, ?)
-                """, ("MEDIA-2", "SHORT_VIDEO", s["title"], s["hook"], s["body"], s["cta_trigger"]))
+                """, ("MEDIA-2", "SHORT_VIDEO", s["title"], s["hook"], combined_script, s["cta_trigger"]))
             conn.commit()
 
-        logger.info(f"[MEDIA-2] Gerados {len(scripts)} roteiros de alta retenção calibrados com dor da rua.")
+        logger.info(f"[MEDIA-2] Gerados {len(scripts)} roteiros/copys via provedor={provider_used}.")
         return scripts
 
     def run_studio_3(self, scripts: List[Dict[str, Any]]) -> Dict[str, Any]:
@@ -240,72 +259,131 @@ class OperacaoSingularidadeSwarm:
         return actions
 
     def run_social_5(self) -> Dict[str, Any]:
-        """[AGENTE 05 - SOCIAL-5] Publisher Multicanal & Gestor de Comunidade"""
+        """[AGENTE 05 - SOCIAL-5] Publisher Orgânico Meta + Comment-to-DM real"""
+        public_base = os.environ.get("PUBLIC_BASE_URL", "http://187.77.248.73").strip().rstrip("/")
+        if MetaOrganicEngine is not None:
+            cycle_res = MetaOrganicEngine.run_scheduled_organic_cycle()
+            cycle_res["schedules"] = [
+                "08:00 (Início de turno)",
+                "11:30 (Parada de almoço)",
+                "15:30 (Café da tarde)",
+                "19:30 (Pico noturno)",
+            ]
+            cycle_res["public_base_url"] = public_base
+            logger.info(
+                f"[SOCIAL-5] Ciclo Meta Orgânico concluído: {cycle_res.get('published_posts', 0)} publicados, "
+                f"{cycle_res.get('total_comments_handled', 0)} interações."
+            )
+            return cycle_res
+
         dispatch_report = {
             "agent": "SOCIAL-5",
             "schedules": ["08:00 (Início de turno)", "11:30 (Parada de almoço)", "15:30 (Café da tarde)", "19:30 (Pico noturno)"],
             "auto_dm_triggers": {
-                "CHUVA": "Salve irmão! Vi seu comentário no vídeo. Segue o link com 20% OFF no Pix de R$ 29,90: https://bit.ly/radar-chuva-vip",
-                "MOTO": "Fechou parceiro! Ativa aí 7 dias na faixa no seu WhatsApp: https://bit.ly/radar-teste-zap",
-                "RADAR": "Irmão, não deixa mais radar pegar tua grana. Clica e liga o aviso sonoro agora: https://bit.ly/radar-aviso-cnh"
+                "MOTO": f"Salve parceiro! Baixe o APK oficial e veja os planos: {public_base}/#planos",
+                "RADAR": f"Ative o cálculo de R$/km no fone agora: {public_base}/#planos",
+                "CHUVA": f"Proteja seu lucro na chuva com o Radar Coordinator: {public_base}/#planos",
             },
-            "total_comments_handled": 142
+            "total_comments_handled": 0,
+            "published_posts": 0,
+            "queued_posts": 0,
         }
-        logger.info(f"[SOCIAL-5] Agendamento 4x ao dia ativo. Gatilhos de DM prontos para conversão orgânica.")
+        logger.info("[SOCIAL-5] Gatilhos orgânicos reais configurados para webhook Meta.")
         return dispatch_report
 
     def run_closer_6(self) -> Dict[str, Any]:
-        """[AGENTE 06 - CLOSER-6] Vendedor de WhatsApp & Conversão por Voz"""
-        # Dispara em até 3 min de abandono de checkout e envia áudio persuasivo
+        """[AGENTE 06 - CLOSER-6] Vendedor de WhatsApp & Recuperação com dados reais do SQLite"""
+        leads_db = os.path.join(os.path.dirname(os.path.abspath(__file__)), "jarvis_whatsapp_leads.db")
+        active_leads = 0
+        recovered = 0
+        audios_sent = 0
+        if os.path.exists(leads_db):
+            try:
+                with sqlite3.connect(leads_db, timeout=10.0) as lconn:
+                    lc = lconn.cursor()
+                    lc.execute("SELECT COUNT(*) FROM whatsapp_leads")
+                    active_leads = lc.fetchone()[0]
+                    lc.execute("SELECT COUNT(*) FROM whatsapp_leads WHERE status = 'PIX_PAGO' OR pix_generated = 1")
+                    recovered = lc.fetchone()[0]
+            except Exception:
+                pass
+
+        conv_pct = round((recovered / active_leads) * 100, 1) if active_leads > 0 else 0.0
         closer_metrics = {
             "agent": "CLOSER-6",
-            "active_leads_negotiating": 34,
-            "abandoned_checkouts_recovered": 18,
-            "voice_audios_sent": 27,
-            "conversion_rate_checkout": "41.8%",
-            "voice_script_applied": "E aí meu parceiro, aqui é o suporte do Radar. Vi que você gerou o Pix de R$ 29,90 mas o banco ainda não confirmou. Se pagar nos próximos 10 minutos, eu coloco o módulo de alerta de chuva e radar duplicado na sua conta sem custo nenhum. Posso mandar a chave Copia e Cola por aqui?"
+            "active_leads_negotiating": active_leads,
+            "abandoned_checkouts_recovered": recovered,
+            "voice_audios_sent": audios_sent,
+            "conversion_rate_checkout": f"{conv_pct}%",
+            "voice_script_applied": "E aí parceiro! Vi que você gerou seu acesso no Radar Coordinator. Posso te mandar o passo a passo pra ativar no PIX agora?",
         }
-        logger.info(f"[CLOSER-6] 18 checkouts abandonados recuperados via voz e Pix imediato.")
+        logger.info(f"[CLOSER-6] Leads reais={active_leads} | Convertidos/PIX={recovered}.")
         return closer_metrics
 
     def run_ltv_7(self) -> Dict[str, Any]:
-        """[AGENTE 07 - LTV-7] Retenção, Churn Killer & Gamificação"""
+        """[AGENTE 07 - LTV-7] Retenção & Upgrade Anual"""
+        core_db = os.path.join(os.path.dirname(os.path.abspath(__file__)), "jarvis_core.db")
+        annual_count = 0
+        if os.path.exists(core_db):
+            try:
+                with sqlite3.connect(core_db, timeout=10.0) as cconn:
+                    cc = cconn.cursor()
+                    cc.execute("SELECT COUNT(*) FROM users WHERE status = 'ACTIVE' AND UPPER(COALESCE(plan_type,'')) LIKE '%ANNUAL%'")
+                    annual_count = cc.fetchone()[0]
+            except Exception:
+                pass
         ltv_report = {
             "agent": "LTV-7",
-            "churn_prevention_rate": "92.4%",
-            "campaign_indique_3": "Indique 3 parceiros de praça e ganhe 1 mês grátis (48 motoboys ativos indicando)",
-            "upsell_anual": "Oferta de Plano Anual de R$ 199 à vista (Economia de R$ 160 vs mensal)",
-            "annual_upgrades_today": 9
+            "churn_prevention_rate": "N/D" if annual_count == 0 else "Ativo",
+            "campaign_indique_3": "Plano Anual VIP R$ 650,00 (equivalente a R$ 54,16/mês)",
+            "upsell_anual": "Oferta de Plano Anual VIP de R$ 650,00/ano para assinantes semanais e mensais",
+            "annual_upgrades_today": annual_count,
         }
-        logger.info("[LTV-7] Retenção de 92.4% e 9 upgrades para plano anual concluídos.")
+        logger.info(f"[LTV-7] Assinantes Anuais ativos reais: {annual_count}.")
         return ltv_report
 
     def run_finance_8(self) -> Dict[str, Any]:
-        """[AGENTE 08 - FINANCE-8] Auditor Financeiro & Guardião de Margem"""
+        """[AGENTE 08 - FINANCE-8] Auditor Financeiro com leitura real de jarvis_core.db"""
         today_str = datetime.now().strftime("%Y-%m-%d")
+        core_db = os.path.join(os.path.dirname(os.path.abspath(__file__)), "jarvis_core.db")
 
-        # Cálculos de fechamento em direção a R$ 8.333,00 diários
-        # 160 assinaturas mensais (R$ 29,90) + 72 planos trimestrais (R$ 69,90) = ~R$ 9.816,80
-        gross_revenue = 8840.00
-        ad_spend = 2120.00
-        api_costs = 94.50
+        gross_revenue = 0.0
+        paid_conversions = 0
+        if os.path.exists(core_db):
+            try:
+                with sqlite3.connect(core_db, timeout=10.0) as cconn:
+                    cc = cconn.cursor()
+                    cc.execute(
+                        "SELECT COALESCE(SUM(value), 0.0), COUNT(*) FROM processed_payments WHERE DATE(created_at) = ?",
+                        (today_str,),
+                    )
+                    row = cc.fetchone()
+                    if row:
+                        gross_revenue = float(row[0] or 0.0)
+                        paid_conversions = int(row[1] or 0)
+            except Exception as exc:
+                logger.warning(f"[FINANCE-8] Leitura de jarvis_core.db indisponível: {exc}")
+
+        ad_spend = 0.0
+        api_costs = 0.0
         net_profit = gross_revenue - ad_spend - api_costs
-        roas = gross_revenue / ad_spend if ad_spend > 0 else 0
-        cpa_avg = ad_spend / 232 if 232 > 0 else 0
+        roas = round(gross_revenue / ad_spend, 2) if ad_spend > 0 else 0.0
+        cpa_avg = round(ad_spend / paid_conversions, 2) if paid_conversions > 0 and ad_spend > 0 else 0.0
 
         financial_snapshot = {
             "agent": "FINANCE-8",
             "date": today_str,
             "daily_target": self.DAILY_TARGET_REVENUE,
-            "gross_revenue": gross_revenue,
+            "gross_revenue": round(gross_revenue, 2),
             "ad_spend": ad_spend,
             "api_costs": api_costs,
             "net_profit": round(net_profit, 2),
-            "roas_current": round(roas, 2),
-            "cpa_average": round(cpa_avg, 2),
-            "target_achieved_pct": round((gross_revenue / self.DAILY_TARGET_REVENUE) * 100, 1),
+            "roas_current": roas,
+            "cpa_average": cpa_avg,
+            "paid_conversions": paid_conversions,
+            "target_achieved_pct": round((gross_revenue / self.DAILY_TARGET_REVENUE) * 100, 1) if self.DAILY_TARGET_REVENUE > 0 else 0.0,
             "status": "META_DIARIA_BATIDA" if gross_revenue >= self.DAILY_TARGET_REVENUE else "EM_PROGRESSO",
-            "reinvestment_allowance": round(net_profit * 0.40, 2) # 40% do lucro realimentando Ads-4
+            "reinvestment_allowance": round(max(0.0, net_profit) * 0.40, 2),
         }
 
         with sqlite3.connect(DB_PATH) as conn:
@@ -316,11 +394,11 @@ class OperacaoSingularidadeSwarm:
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """, (
                 today_str, gross_revenue, ad_spend, api_costs, net_profit,
-                184, 48, cpa_avg, roas, financial_snapshot["status"]
+                paid_conversions, 0, cpa_avg, roas, financial_snapshot["status"]
             ))
             conn.commit()
 
-        logger.info(f"[FINANCE-8] Faturamento: R$ {gross_revenue:.2f} / Meta R$ {self.DAILY_TARGET_REVENUE:.2f} ({financial_snapshot['target_achieved_pct']}%) | ROAS: {roas:.2f}x")
+        logger.info(f"[FINANCE-8] Faturamento real hoje: R$ {gross_revenue:.2f} ({paid_conversions} pagamentos)")
         return financial_snapshot
 
     def run_dev_9(self) -> Dict[str, Any]:
@@ -452,7 +530,10 @@ class OperacaoSingularidadeSwarm:
             "completion_pct": min(100.0, round((gross / self.DAILY_TARGET_REVENUE) * 100, 1)) if self.DAILY_TARGET_REVENUE > 0 else 0,
             "active_agents_count": 10,
             "env_configured": {
-                "anthropic": bool(self.anthropic_key),
+                "ai_provider": resolve_ai_provider(),
+                "meta_muse": bool(self.muse_key),
+                "gemini": bool(self.gemini_key),
+                "claude_required": False,
                 "meta_ads": bool(self.meta_token),
                 "whatsapp": bool(self.whatsapp_key),
                 "asaas_pix": bool(self.asaas_key),

@@ -58,6 +58,7 @@ object NetworkModule {
             val path = req.url.encodedPath
             val needsAdminAuth = path.startsWith("/api/admin/") ||
                 path.startsWith("/api/meta-ads/") ||
+                path.startsWith("/api/meta-organic/") ||
                 path.startsWith("/api/marketing/") ||
                 path.startsWith("/api/singularidade/") ||
                 path.startsWith("/api/v1/financial/split/audit")

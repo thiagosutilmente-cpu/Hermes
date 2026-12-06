@@ -77,7 +77,20 @@ def get_gemini_model():
 EVOLUTION_API_URL = os.getenv("EVOLUTION_API_URL", "http://SEU_IP_EVOLUTION:8080")
 EVOLUTION_API_KEY = os.getenv("EVOLUTION_API_KEY", "SUA_CHAVE_GLOBAL_EVOLUTION")
 INSTANCE_NAME = os.getenv("EVOLUTION_INSTANCE", "jarvis_pro_bot")
-APK_DOWNLOAD_URL = "https://ais-dev-pg6paszmsamfrpcpczq7n7-321882160298.us-west2.run.app"
+OWNER_PERSONAL_PHONE = "".join(ch for ch in os.getenv("OWNER_PERSONAL_PHONE", "") if ch.isdigit())
+APK_DOWNLOAD_URL = os.getenv("APK_DOWNLOAD_URL", "http://187.77.248.73/RadarCoordinator.apk")
+
+try:
+    from ai_marketing_provider import (
+        generate_marketing_copy_batch as ai_generate_marketing_copy_batch,
+        generate_muse_media_asset as ai_generate_muse_media_asset,
+        get_provider_status as ai_get_provider_status,
+    )
+except Exception:
+    ai_generate_marketing_copy_batch = None
+    ai_generate_muse_media_asset = None
+    def ai_get_provider_status():
+        return {"active_provider": "fallback", "configured_single_key": False, "claude_required": False}
 
 app = FastAPI(
     title="Jarvis Neural Cockpit - Brain Engine & Asaas Webhooks",
@@ -88,7 +101,7 @@ app = FastAPI(
 # Middleware de CORS restrito a origens confiáveis (evita wildcard com credenciais)
 _raw_origins = os.getenv(
     "ALLOWED_ORIGINS",
-    "https://app.radarcoordinator.com.br,http://127.0.0.1:8443,http://localhost:8443"
+    "https://app.radarcoordinator.com.br,http://187.77.248.73,http://187.77.248.73:8000,http://127.0.0.1:8443,http://localhost:8443"
 )
 ALLOWED_ORIGINS = [o.strip() for o in _raw_origins.split(",") if o.strip()]
 
@@ -516,10 +529,26 @@ def get_app_version():
     """Retorna versão do app para auto-atualização OTA do Radar Coordinator."""
     return {
         "versionCode": 30,
-        "versionName": "3.0.0",
-        "apkUrl": "http://187.77.248.73/download/apk",
-        "changelog": "Jarvis Neural Cockpit 3.0: Calculadora de R$/km em tempo real, copiloto de voz e radar tático.",
+        "versionName": "3.1.0",
+        "apkUrl": APK_DOWNLOAD_URL,
+        "changelog": "Radar Coordinator 3.1.0: Modo Real padrão, mesclagens híbridas pacote+passageiro e copiloto de voz R$/km.",
         "forceUpdate": False
+    }
+
+@app.get("/api/public-config")
+def get_public_config():
+    """Retorna configuração pública não-sensível para a landing page."""
+    valid_support = (
+        OWNER_PERSONAL_PHONE
+        if len(OWNER_PERSONAL_PHONE) >= 10 and OWNER_PERSONAL_PHONE != "5511999999999"
+        else ""
+    )
+    return {
+        "versionCode": 30,
+        "versionName": "3.1.0",
+        "apkUrl": APK_DOWNLOAD_URL,
+        "supportWhatsapp": valid_support,
+        "asaasReady": _is_asaas_configured()
     }
 
 @app.get("/download")
@@ -1231,6 +1260,7 @@ class CreatePixCheckoutRequest(BaseModel):
     cpfCnpj: str
     plan: Optional[str] = "PRO_WEEKLY"
     recurrent: Optional[bool] = False
+    billingType: Optional[str] = "PIX"
 
 def _execute_real_asaas_pix_checkout(data: CreatePixCheckoutRequest) -> Dict[str, Any]:
     plan_spec = _resolve_plan_spec(data.plan)
@@ -1238,6 +1268,8 @@ def _execute_real_asaas_pix_checkout(data: CreatePixCheckoutRequest) -> Dict[str
     plan_key = plan_spec["plan_key"]
     days_granted = int(plan_spec["days"])
     due_date = (datetime.date.today() + datetime.timedelta(days=1)).isoformat()
+    requested_billing = (data.billingType or "PIX").strip().upper()
+    billing_type = requested_billing if requested_billing in ("PIX", "UNDEFINED") else "PIX"
 
     customer_id = _get_or_create_asaas_customer(
         name=data.name or "",
@@ -1260,7 +1292,7 @@ def _execute_real_asaas_pix_checkout(data: CreatePixCheckoutRequest) -> Dict[str
     if data.recurrent:
         sub_payload: Dict[str, Any] = {
             "customer": customer_id,
-            "billingType": "PIX",
+            "billingType": billing_type,
             "value": amount,
             "nextDueDate": due_date,
             "cycle": plan_spec["cycle"],
@@ -1275,12 +1307,12 @@ def _execute_real_asaas_pix_checkout(data: CreatePixCheckoutRequest) -> Dict[str
         sub_payments = _asaas_request("GET", f"/subscriptions/{subscription_id}/payments")
         pay_list = sub_payments.get("data") if isinstance(sub_payments, dict) else None
         if not isinstance(pay_list, list) or not pay_list:
-            raise HTTPException(status_code=502, detail="Asaas criou a assinatura, mas ainda não disponibilizou a cobrança PIX.")
+            raise HTTPException(status_code=502, detail="Asaas criou a assinatura, mas ainda não disponibilizou a cobrança.")
         payment_obj = pay_list[0]
     else:
         pay_payload: Dict[str, Any] = {
             "customer": customer_id,
-            "billingType": "PIX",
+            "billingType": billing_type,
             "value": amount,
             "dueDate": due_date,
             "description": plan_spec["label"],
@@ -1292,16 +1324,30 @@ def _execute_real_asaas_pix_checkout(data: CreatePixCheckoutRequest) -> Dict[str
 
     payment_id = str(payment_obj.get("id") or "")
     if not payment_id:
-        raise HTTPException(status_code=502, detail="Asaas não retornou payment_id da cobrança PIX.")
+        raise HTTPException(status_code=502, detail="Asaas não retornou payment_id da cobrança.")
 
-    qr_data = _asaas_request("GET", f"/payments/{payment_id}/pixQrCode")
-    pix_payload = (qr_data.get("payload") or "").strip()
-    encoded_image = (qr_data.get("encodedImage") or "").strip()
-    expiration_date = str(qr_data.get("expirationDate") or "")
     invoice_url = str(payment_obj.get("invoiceUrl") or "")
+    pix_payload = ""
+    encoded_image = ""
+    expiration_date = ""
 
-    if not pix_payload:
-        raise HTTPException(status_code=502, detail="Asaas não retornou código PIX Copia e Cola válido.")
+    if billing_type == "PIX":
+        qr_data = _asaas_request("GET", f"/payments/{payment_id}/pixQrCode")
+        pix_payload = (qr_data.get("payload") or "").strip()
+        encoded_image = (qr_data.get("encodedImage") or "").strip()
+        expiration_date = str(qr_data.get("expirationDate") or "")
+        if not pix_payload:
+            raise HTTPException(status_code=502, detail="Asaas não retornou código PIX Copia e Cola válido.")
+    else:
+        try:
+            qr_data = _asaas_request("GET", f"/payments/{payment_id}/pixQrCode")
+            pix_payload = (qr_data.get("payload") or "").strip()
+            encoded_image = (qr_data.get("encodedImage") or "").strip()
+            expiration_date = str(qr_data.get("expirationDate") or "")
+        except HTTPException:
+            pass
+        if not invoice_url:
+            raise HTTPException(status_code=502, detail="Asaas não retornou link de checkout web (invoiceUrl).")
 
     conn = get_db()
     cursor = conn.cursor()
@@ -1333,6 +1379,7 @@ def _execute_real_asaas_pix_checkout(data: CreatePixCheckoutRequest) -> Dict[str
         "subscriptionId": subscription_id or payment_id,
         "customerId": customer_id,
         "plan": plan_key,
+        "billingType": billing_type,
         "valor": valor_br,
         "amount": amount,
         "pixCopiaECola": pix_payload,
@@ -1451,6 +1498,52 @@ def get_subscription_status(customer_id: str):
         "plan_type": plan_type,
         "activation_key": key,
         "expires_at": expires_at
+    }
+
+@app.get("/api/check-subscription")
+def check_subscription_by_phone(phone: str, request: Request):
+    """Consulta assinatura ativa vinculada ao telefone informado."""
+    client_ip = request.client.host if request.client else "unknown"
+    check_rate_limit(f"check_sub:{client_ip}", max_requests=30, window_seconds=60)
+    clean_phone = "".join(ch for ch in (phone or "") if ch.isdigit())
+    if len(clean_phone) < 10:
+        return {"isPaid": False, "isTrialActive": False, "daysRemaining": 0, "message": "Telefone inválido"}
+    local_phone = clean_phone[2:] if clean_phone.startswith("55") and len(clean_phone) >= 12 else clean_phone
+
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute(
+        """
+        SELECT status, plan_type, expires_at
+        FROM users
+        WHERE phone IN (?, ?)
+        ORDER BY id DESC LIMIT 1
+        """,
+        (clean_phone, local_phone)
+    )
+    row = cursor.fetchone()
+    if not row:
+        conn.close()
+        return {"isPaid": False, "isTrialActive": False, "daysRemaining": 0, "message": "Sem assinatura ativa"}
+
+    status, plan_type, expires_at = row
+    days_remaining = 0
+    is_valid_time = False
+    if expires_at:
+        cursor.execute("SELECT CAST(julianday(?) - julianday('now') AS INTEGER)", (expires_at,))
+        drow = cursor.fetchone()
+        if drow and drow[0] is not None:
+            days_remaining = max(0, int(drow[0]) + 1)
+            is_valid_time = drow[0] >= 0
+    conn.close()
+
+    is_paid = (status == "ACTIVE") and is_valid_time
+    return {
+        "isPaid": is_paid,
+        "isTrialActive": False,
+        "daysRemaining": days_remaining if is_paid else 0,
+        "planType": plan_type or "",
+        "message": "Assinatura PRO ativa" if is_paid else "Assinatura expirada ou pendente"
     }
 
 class TokenVerifyRequest(BaseModel):
@@ -1752,6 +1845,19 @@ async def analyze_ride(data: RideAnalysisRequest, request: Request):
 async def generate_enxame(data: EnxameRequest, request: Request):
     verify_admin_token(request)
     enforce_ai_quota_and_log("admin_enxame", "generate_enxame", estimated_cost_brl=0.01)
+
+    if ai_generate_marketing_copy_batch is not None:
+        batch = ai_generate_marketing_copy_batch(
+            pillar=data.pillar,
+            quantity=data.quantity,
+        )
+        return {
+            "status": "SUCCESS",
+            "provider": batch.get("provider", "fallback"),
+            "fallback_mode": batch.get("fallback_mode", True),
+            "content": batch.get("items", []),
+        }
+
     model = get_gemini_model()
     if not model:
         return {
@@ -1773,6 +1879,58 @@ async def generate_enxame(data: EnxameRequest, request: Request):
         return {"status": "SUCCESS", "content": json_data}
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Erro ao gerar conteúdo: {str(e)}")
+
+
+class CampaignKitRequest(BaseModel):
+    pillar: str = "MESCLAGEM_E_LUCRO"
+    quantity: int = 3
+    context_notes: Optional[str] = ""
+    generate_media: bool = False
+    media_type: str = "image"
+
+
+@app.get("/api/marketing/ai-provider/status")
+async def get_marketing_ai_provider_status(request: Request):
+    """Mostra qual provedor de chave única (Meta Muse ou Gemini) está ativo no marketing."""
+    verify_admin_token(request)
+    return {"success": True, "data": ai_get_provider_status()}
+
+
+@app.post("/api/marketing/generate-campaign-kit")
+async def generate_marketing_campaign_kit(data: CampaignKitRequest, request: Request):
+    """
+    Gera roteiros estilo vlog, copies para Meta Ads e prompt/mídia Muse usando uma única chave
+    (MODEL_API_KEY do Meta Muse ou GEMINI_API_KEY).
+    """
+    verify_admin_token(request)
+    if ai_generate_marketing_copy_batch is None:
+        raise HTTPException(status_code=500, detail="Módulo ai_marketing_provider indisponível.")
+
+    batch = ai_generate_marketing_copy_batch(
+        pillar=data.pillar,
+        quantity=data.quantity,
+        context_notes=data.context_notes or "",
+    )
+    media_result = None
+    if data.generate_media and ai_generate_muse_media_asset is not None:
+        items = batch.get("items") or []
+        first_prompt = (
+            items[0].get("muse_video_prompt")
+            if items and items[0].get("muse_video_prompt")
+            else f"Campanha Radar Coordinator: {data.pillar}"
+        )
+        media_result = ai_generate_muse_media_asset(
+            prompt=first_prompt,
+            media_type=data.media_type,
+        )
+
+    return {
+        "success": True,
+        "provider": batch.get("provider"),
+        "fallback_mode": batch.get("fallback_mode", False),
+        "items": batch.get("items", []),
+        "media": media_result,
+    }
 
 # ---------------------------------------------------------
 # ENDPOINTS DE AUTOMAÇÃO DE META ADS (VPS HOSTINGER)
@@ -2103,6 +2261,182 @@ async def trigger_singularidade_cycle(request: Request):
     verify_admin_token(request)
     result = _singularidade_swarm.execute_full_swarm_cycle()
     return {"success": True, "result": result}
+
+# ==============================================================================
+# ROTAS DE MARKETING ORGÂNICO META (FACEBOOK PAGE, INSTAGRAM & COMMENT-TO-DM)
+# ==============================================================================
+
+try:
+    from fastapi.responses import PlainTextResponse
+except Exception:
+    PlainTextResponse = HTMLResponse
+
+try:
+    from meta_organic_engine import MetaOrganicEngine, get_generated_assets_dir
+except Exception:
+    class MetaOrganicEngine:
+        @staticmethod
+        def get_status(): return {"success": False, "error": "meta_organic_engine indisponível"}
+        @staticmethod
+        def list_posts(limit=20): return []
+        @staticmethod
+        def generate_organic_post(**kwargs): return {"success": False, "error": "meta_organic_engine indisponível"}
+        @staticmethod
+        def publish_post(post_id): return {"success": False, "error": "meta_organic_engine indisponível"}
+        @staticmethod
+        def list_triggers(): return []
+        @staticmethod
+        def upsert_trigger(*args, **kwargs): return {"success": False}
+        @staticmethod
+        def discover_instagram_account(): return {"success": False}
+        @staticmethod
+        def simulate_comment_trigger(*args, **kwargs): return {"success": False}
+        @staticmethod
+        def process_meta_webhook(payload): return {"success": True, "processed": 0}
+        @staticmethod
+        def get_credentials(): return {"verify_token": "", "app_secret": ""}
+
+    def get_generated_assets_dir():
+        return os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "generated")
+
+
+class MetaOrganicGenerateRequest(BaseModel):
+    pillar: str = "MESCLAGEM_E_LUCRO"
+    channel: str = "BOTH"
+    media_url: Optional[str] = ""
+    generate_media: bool = False
+    media_type: str = "image"
+    context_notes: Optional[str] = ""
+    auto_publish: bool = False
+
+
+class MetaOrganicTriggerRequest(BaseModel):
+    keyword: str
+    comment_reply: str
+    dm_message: str
+    target_url: Optional[str] = ""
+    active: bool = True
+
+
+class MetaOrganicSimulateRequest(BaseModel):
+    comment_text: str = "MOTO"
+    channel: str = "INSTAGRAM"
+
+
+@app.get("/webhook/meta")
+async def verify_meta_webhook(request: Request):
+    """Handshake oficial de verificação do Meta Webhooks (Instagram / Facebook Page)."""
+    mode = request.query_params.get("hub.mode", "")
+    token = request.query_params.get("hub.verify_token", "")
+    challenge = request.query_params.get("hub.challenge", "")
+    expected_token = MetaOrganicEngine.get_credentials().get("verify_token", "")
+
+    if mode == "subscribe" and expected_token and hmac.compare_digest(token, expected_token):
+        return PlainTextResponse(content=challenge, status_code=200)
+    raise HTTPException(status_code=403, detail="Falha na verificação do Webhook Meta.")
+
+
+@app.post("/webhook/meta")
+async def receive_meta_webhook(request: Request):
+    """Recebe comentários e DMs do Instagram/Facebook com verificação HMAC SHA-256 opcional via META_APP_SECRET."""
+    raw_body = await request.body()
+    app_secret = MetaOrganicEngine.get_credentials().get("app_secret", "")
+    if app_secret:
+        sig_header = request.headers.get("X-Hub-Signature-256", "").strip()
+        expected_sig = "sha256=" + hmac.new(
+            app_secret.encode("utf-8"),
+            raw_body,
+            hashlib.sha256,
+        ).hexdigest()
+        if not sig_header or not hmac.compare_digest(sig_header, expected_sig):
+            raise HTTPException(status_code=403, detail="Assinatura X-Hub-Signature-256 inválida.")
+
+    try:
+        payload = json.loads(raw_body.decode("utf-8"))
+    except Exception:
+        raise HTTPException(status_code=400, detail="Payload JSON inválido no webhook Meta.")
+
+    return MetaOrganicEngine.process_meta_webhook(payload)
+
+
+@app.get("/assets/generated/{filename}")
+async def serve_generated_asset(filename: str):
+    """Serve criativos gerados pelo Muse com validação estrita de caminho para consumo pela Meta Graph API."""
+    if not filename or "/" in filename or "\\" in filename or ".." in filename:
+        raise HTTPException(status_code=400, detail="Nome de arquivo inválido.")
+    base_dir = os.path.realpath(get_generated_assets_dir())
+    resolved = os.path.realpath(os.path.join(base_dir, filename))
+    if not resolved.startswith(base_dir + os.sep) or not os.path.isfile(resolved):
+        raise HTTPException(status_code=404, detail="Mídia não encontrada.")
+    return FileResponse(resolved)
+
+
+@app.get("/api/meta-organic/status")
+async def get_meta_organic_status(request: Request):
+    verify_admin_token(request)
+    return MetaOrganicEngine.get_status()
+
+
+@app.get("/api/meta-organic/posts")
+async def list_meta_organic_posts(request: Request, limit: int = 20):
+    verify_admin_token(request)
+    posts = MetaOrganicEngine.list_posts(limit=limit)
+    return {"success": True, "total": len(posts), "posts": posts}
+
+
+@app.post("/api/meta-organic/generate")
+async def generate_meta_organic_post(data: MetaOrganicGenerateRequest, request: Request):
+    verify_admin_token(request)
+    return MetaOrganicEngine.generate_organic_post(
+        pillar=data.pillar,
+        channel=data.channel,
+        media_url=data.media_url or "",
+        generate_media=data.generate_media,
+        media_type=data.media_type,
+        context_notes=data.context_notes or "",
+        auto_publish=data.auto_publish,
+    )
+
+
+@app.post("/api/meta-organic/publish/{post_id}")
+async def publish_meta_organic_post(post_id: int, request: Request):
+    verify_admin_token(request)
+    return MetaOrganicEngine.publish_post(post_id)
+
+
+@app.get("/api/meta-organic/triggers")
+async def get_meta_organic_triggers(request: Request):
+    verify_admin_token(request)
+    triggers = MetaOrganicEngine.list_triggers()
+    return {"success": True, "triggers": triggers}
+
+
+@app.post("/api/meta-organic/triggers")
+async def upsert_meta_organic_trigger(data: MetaOrganicTriggerRequest, request: Request):
+    verify_admin_token(request)
+    return MetaOrganicEngine.upsert_trigger(
+        keyword=data.keyword,
+        comment_reply=data.comment_reply,
+        dm_message=data.dm_message,
+        target_url=data.target_url or "",
+        active=data.active,
+    )
+
+
+@app.post("/api/meta-organic/discover-ig")
+async def discover_meta_ig_account(request: Request):
+    verify_admin_token(request)
+    return MetaOrganicEngine.discover_instagram_account()
+
+
+@app.post("/api/meta-organic/simulate-comment")
+async def simulate_meta_organic_comment(data: MetaOrganicSimulateRequest, request: Request):
+    verify_admin_token(request)
+    return MetaOrganicEngine.simulate_comment_trigger(
+        comment_text=data.comment_text,
+        channel=data.channel,
+    )
+
 
 if __name__ == "__main__":
     uvicorn.run("main:app", host="0.0.0.0", port=8000, reload=False)

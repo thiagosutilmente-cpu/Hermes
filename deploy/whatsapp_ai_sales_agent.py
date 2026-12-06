@@ -18,19 +18,26 @@ logger = logging.getLogger("AiSalesAgent")
 
 DB_FILE = os.path.join(os.path.dirname(__file__), "jarvis_whatsapp_leads.db")
 USERS_DB = os.path.join(os.path.dirname(__file__), "vps_users.db")
+APK_DOWNLOAD_URL = os.getenv("APK_DOWNLOAD_URL", "http://187.77.248.73/RadarCoordinator.apk")
+CHECKOUT_LANDING_URL = os.getenv("CHECKOUT_LANDING_URL", "http://187.77.248.73/")
 
-# Conhecimento base da IA sobre o Radar Coordinator para motoboys
+try:
+    from ai_marketing_provider import generate_whatsapp_sales_reply as ai_generate_whatsapp_reply
+except Exception:
+    ai_generate_whatsapp_reply = None
+
+# Conhecimento base da IA sobre o Radar Coordinator para motoristas e entregadores
 APP_KNOWLEDGE_BASE = {
-    "nome_app": "Radar Coordinator VIP",
-    "preco_mensal": "R$ 19,90",
-    "preco_diario_equivalente": "Menos de R$ 0,70 centavos por dia",
-    "valor_multa_media": "R$ 293,47 (Gravíssima) + 7 pontos na CNH",
+    "nome_app": "Radar Coordinator PRO",
+    "preco_semanal": "R$ 25,00 / semana",
+    "preco_mensal": "R$ 99,90 / mês",
+    "preco_anual": "R$ 650,00 / ano (R$ 54,16/mês)",
     "vantagens_chave": [
-        "Alertas por voz e vibração com a tela do celular apagada no bolso",
-        "Avisa blitz, comandos, bafômetro e radares móveis e fixos em tempo real",
-        "Rede colaborativa de motoboys que reportam em 1 toque na tela",
-        "Economiza a CNH e o dinheiro do dia de trabalho logo na primeira entrega",
-        "Não gasta bateria nem esquenta o celular como apps pesados de mapa"
+        "Cálculo de R$/km em tempo real com alerta por voz no fone Bluetooth",
+        "Leitura passiva de ofertas sem cliques automáticos arriscados",
+        "Mesclagem inteligente multi-app (iFood, 99, Uber e pacote + passageiro)",
+        "Filtro automático de corrida prejuízo antes de aceitar",
+        "Funciona leve em segundo plano enquanto você roda"
     ]
 }
 
@@ -132,12 +139,20 @@ class WhatsAppAiSalesAgent:
     @staticmethod
     def generate_ai_response(phone: str, user_message: str) -> Dict[str, Any]:
         """
-        Processa a mensagem do motoboy usando lógica cognitiva persuasiva.
-        Identifica objeções (preço, funcionamento, desconfiança) e conduz para o fechamento.
+        Processa a mensagem do motorista usando a chave única configurada (Meta Muse ou Gemini)
+        com histórico recente da conversa e fallback determinístico offline.
         """
         user_msg_lower = user_message.lower().strip()
         conn = sqlite3.connect(DB_FILE)
         cursor = conn.cursor()
+
+        # Busca histórico recente antes de gravar a nova mensagem
+        cursor.execute(
+            "SELECT role, message FROM ai_conversations WHERE phone = ? ORDER BY id DESC LIMIT 6",
+            (phone,),
+        )
+        recent_rows = cursor.fetchall()
+        history = [{"role": r[0], "message": r[1]} for r in reversed(recent_rows)]
 
         # Registra mensagem recebida
         cursor.execute("INSERT INTO ai_conversations (phone, role, message) VALUES (?, 'user', ?)", (phone, user_message))
@@ -146,59 +161,69 @@ class WhatsAppAiSalesAgent:
         is_objection = False
         action_type = "REPLY"
         reply_text = ""
+        ai_provider_used = "fallback"
 
-        # 1. Objeção de Preço / "Muito caro" / "Quanto custa"
-        if any(w in user_msg_lower for w in ["quanto", "valor", "preço", "custa", "caro", "gratis", "free"]):
-            is_objection = True
-            reply_text = (
-                "Fala irmão! O Radar Coordinator custa apenas R$ 19,90 por mês — dá menos de R$ 0,70 centavos por dia, "
-                "menos que um cafezinho na padoca! ☕🏍️\n\n"
-                "Pensa comigo: uma multa de bafômetro ou comando passa de R$ 293 até R$ 1.500 fora os pontos na CNH. "
-                "Na primeira blitz que o app te livrar, a assinatura de 1 ano já se pagou inteira!\n\n"
-                "Bora liberar seu acesso VIP agora pra você rodar tranquilo no plantão de hoje? Te mando a chave Pix em 5 segundos."
+        if ai_generate_whatsapp_reply is not None:
+            ai_out = ai_generate_whatsapp_reply(
+                user_message=user_message,
+                history=history,
+                apk_download_url=CHECKOUT_LANDING_URL,
             )
+            if ai_out.get("ok") and ai_out.get("reply"):
+                reply_text = ai_out["reply"]
+                ai_provider_used = ai_out.get("provider", "ai")
+                is_objection = bool(ai_out.get("is_objection", False))
+                intent = ai_out.get("intent", "GENERAL")
+                if intent == "PIX_REQUEST":
+                    cursor.execute("UPDATE ai_sales_metrics SET pix_generated = pix_generated + 1 WHERE id = 1")
+                    action_type = "PIX_CHECKOUT_LINK"
 
-        # 2. Dúvida Técnica: Tela apagada / bateria / funcionamento
-        elif any(w in user_msg_lower for w in ["tela apagada", "bolso", "bateria", "funciona mesmo", "como funciona", "esquenta"]):
-            is_objection = True
-            reply_text = (
-                "Funciona perfeitamente parceiro! 🛡️ Esse é justamente o maior diferencial:\n\n"
-                "Ele toca alerta no seu fone de ouvido bluetooth e vibra forte no bolso com a TELA TOTALMENTE APAGADA! "
-                "Você não precisa ficar olhando pro guidão da moto nem gastando sua bateria.\n\n"
-                "Os próprios motoboys da cidade reportam os pontos e o sistema sincroniza em milissegundos. "
-                "Quer testar na prática? Manda um 'quero' que gero seu Pix e libero seu APK na hora!"
-            )
+        if not reply_text:
+            # 1. Objeção de Preço / "Muito caro" / "Quanto custa"
+            if any(w in user_msg_lower for w in ["quanto", "valor", "preço", "custa", "caro", "gratis", "free"]):
+                is_objection = True
+                reply_text = (
+                    "Fala irmão! Você pode começar no *Plano Semanal por R$ 25,00* (menos de R$ 3,60/dia), "
+                    "no *Mensal por R$ 99,90* ou no *Anual VIP por R$ 650,00* (R$ 54,16/mês). 🏍️💨\n\n"
+                    "Só de evitar 2 corridas furadas no turno, o plano semanal já se paga na primeira noite.\n\n"
+                    f"Quer testar hoje? Acesse {CHECKOUT_LANDING_URL} ou me pede aqui que te mando o passo a passo!"
+                )
 
-        # 3. Pedido de Pix / Link / Fechamento direto
-        elif any(w in user_msg_lower for w in ["quero", "manda o pix", "pix", "chave", "comprar", "assinar", "link", "bora", "pago"]):
-            cursor.execute("UPDATE ai_sales_metrics SET pix_generated = pix_generated + 1 WHERE id = 1")
-            action_type = "PIX_GENERATED"
-            pix_copia_cola = "00020126580014br.gov.bcb.pix0136coord-radar-asaas-1990-autosecure520400005303986540519.905802BR5925RADAR COORDINATOR VIP6009SAO PAULO62070503***6304E8A1"
-            reply_text = (
-                "Fechou meu parceiro! Aqui está sua chave Pix oficial no valor de R$ 19,90:\n\n"
-                "🔑 *Chave Pix Copia e Cola:*\n"
-                f"```{pix_copia_cola}```\n\n"
-                "💳 Ou pague pelo link seguro Asaas:\n"
-                "https://www.asaas.com/c/radar-vip-mensal\n\n"
-                "⚡ *LIBERAÇÃO 100% AUTOMÁTICA:* Assim que você pagar no seu banco, o sistema reconhece em milissegundos, "
-                "libera seu login no servidor e já te envia o link direto do APK aqui no WhatsApp sem você precisar mandar comprovante!"
-            )
+            # 2. Dúvida Técnica: funcionamento / notificações / acessibilidade
+            elif any(w in user_msg_lower for w in ["tela apagada", "bolso", "bateria", "funciona mesmo", "como funciona", "esquenta"]):
+                is_objection = True
+                reply_text = (
+                    "Funciona em tempo real parceiro! 🛡️ Ele lê as ofertas na tela/notificações sem clicar em nada por você, "
+                    "calcula o R$/km real e fala no seu fone se vale aceitar ou deixar passar — além de achar mesclagem multi-app!\n\n"
+                    f"📲 Link oficial para baixar e ativar: {APK_DOWNLOAD_URL}\n"
+                    "Quer que eu te mande o link de pagamento Semanal (R$ 25,00)?"
+                )
 
-        # 4. Saudações e início de conversa
-        elif any(w in user_msg_lower for w in ["oi", "ola", "opa", "salve", "bom dia", "boa tarde", "boa noite"]):
-            reply_text = (
-                "Salve parceiro da moto! 🏍️ Aqui é o assistente automático VIP do Radar Coordinator.\n\n"
-                "Vi que você veio pelo anúncio. O app avisa blitz, comandos da polícia e radares com alerta sonoro e celular no bolso.\n\n"
-                "Você costuma rodar mais de dia ou na madrugada nos plantões?"
-            )
+            # 3. Pedido de Pix / Link / Fechamento direto
+            elif any(w in user_msg_lower for w in ["quero", "manda o pix", "pix", "chave", "comprar", "assinar", "link", "bora", "pago"]):
+                cursor.execute("UPDATE ai_sales_metrics SET pix_generated = pix_generated + 1 WHERE id = 1")
+                action_type = "PIX_CHECKOUT_LINK"
+                reply_text = (
+                    "Fechou meu parceiro! Para gerar seu QR Code PIX oficial do Asaas com ativação automática na hora:\n\n"
+                    f"💳 *Checkout Oficial PIX:* {CHECKOUT_LANDING_URL}\n"
+                    f"📲 *Download do APK:* {APK_DOWNLOAD_URL}\n\n"
+                    "⚡ Assim que pagar o PIX no banco, sua chave PRO é liberada automaticamente aqui no seu WhatsApp!"
+                )
 
-        # 5. Resposta genérica inteligente de fechamento
-        else:
-            reply_text = (
-                "Entendi perfeitamente parceiro! O foco do Radar Coordinator é proteger a sua CNH e sua diária das blitz surpresa. "
-                "Centenas de entregadores já estão rodando blindados com a comunidade ativa.\n\n"
-                "O acesso completo sai só R$ 19,90/mês. Posso gerar seu Pix para você começar a rodar seguro hoje mesmo?"
-            )
+            # 4. Saudações e início de conversa
+            elif any(w in user_msg_lower for w in ["oi", "ola", "opa", "salve", "bom dia", "boa tarde", "boa noite"]):
+                reply_text = (
+                    "Salve parceiro! 🏍️ Aqui é o atendimento do *Radar Coordinator*.\n\n"
+                    "O app calcula o R$/km real no fone de ouvido e identifica mesclagens lucrativas no iFood, 99 e Uber.\n\n"
+                    "Você roda hoje de moto ou carro?"
+                )
+
+            # 5. Resposta genérica de fechamento
+            else:
+                reply_text = (
+                    "Entendi perfeitamente parceiro! O Radar Coordinator filtra corrida ruim no fone e ainda encontra mesclagens de rota para aumentar seu ganho por hora.\n\n"
+                    f"Você pode começar no plano Semanal de R$ 25,00 em {CHECKOUT_LANDING_URL}. Quer o link direto pra baixar?"
+                )
 
         if is_objection:
             cursor.execute("UPDATE ai_sales_metrics SET objections_handled = objections_handled + 1 WHERE id = 1")
@@ -212,6 +237,7 @@ class WhatsAppAiSalesAgent:
             "phone": phone,
             "user_message": user_message,
             "ai_response": reply_text,
+            "ai_provider": ai_provider_used,
             "action_type": action_type,
             "objection_handled": is_objection,
             "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S")

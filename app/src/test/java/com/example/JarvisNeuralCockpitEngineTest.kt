@@ -33,7 +33,7 @@ class JarvisNeuralCockpitEngineTest {
         assertEquals("ACCEPT", ride.decision.action)
         assertTrue(ride.decision.score in 80..100)
         assertTrue(ride.decision.reason.contains("Excelente taxa"))
-        assertTrue(ride.voiceAlert.contains("Corrida top parceiro!"))
+        assertTrue(ride.voiceAlert.text.contains("Corrida top parceiro!"))
     }
 
     @Test
@@ -55,7 +55,7 @@ class JarvisNeuralCockpitEngineTest {
         assertEquals("REJECT", ride.decision.action)
         assertTrue(ride.decision.score <= 35)
         assertTrue(ride.decision.reason.contains("Corrida lixo!"))
-        assertTrue(ride.voiceAlert.contains("Fora de cogitação irmão!"))
+        assertTrue(ride.voiceAlert.text.contains("Fora de cogitação irmão!"))
     }
 
     @Test

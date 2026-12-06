@@ -95,14 +95,16 @@ O aplicativo está configurado em **Modo Play Store** (`IS_PLAY_STORE_COMPLIANT_
   - **Informações pessoais (nome/e-mail/telefone — opcional):** Apenas se o usuário criar conta/sincronizar licença.
   - **Desempenho do app (registros de falhas):** Finalidade *Análise/Diagnóstico*.
 
-### F. Justificativas de Permissões e Serviços em Primeiro Plano
-O projeto **não** usa `AccessibilityService`, **não** usa `ACCESS_BACKGROUND_LOCATION` e **não** usa `REQUEST_INSTALL_PACKAGES`. Caso o Console peça explicação para os itens abaixo, cole os textos:
+### F. Justificativas de Permissões, Acessibilidade e Serviços em Primeiro Plano
+O projeto **não** usa `ACCESS_BACKGROUND_LOCATION` e **não** usa `REQUEST_INSTALL_PACKAGES`. Para o **`AccessibilityService`** (Caminho B — somente leitura), o app funciona exclusivamente como leitor visual/sonoro de ofertas nos apps de entrega, sem cliques ou gestos automáticos (`canPerformGestures="false"`). Caso envie à Play Store, você precisará preencher a **Declaração de Acessibilidade** no Play Console + enviar um vídeo curto mostrando o diálogo de divulgação no app e o cálculo por voz em ação:
 
 1. **Serviços em Primeiro Plano (`location`, `microphone`, `dataSync`):**
    > O aplicativo executa um serviço em primeiro plano iniciado explicitamente pelo entregador ao ligar seu turno de trabalho ("Iniciar Turno"), exibindo notificação persistente contínua. A localização em primeiro plano calcula distância até a coleta, velocidade atual e proximidade de polos de demanda; o microfone processa comandos de voz mãos-livres solicitados pelo motorista; e a sincronização atualiza a telemetria do turno ativo.
-2. **Acesso às Notificações (`NotificationListenerService`):**
+2. **Serviço de Acessibilidade Somente Leitura (`BIND_ACCESSIBILITY_SERVICE`):**
+   > Utilizado exclusivamente em modo somente leitura (`canPerformGestures="false"`) e restrito via `packageNames` aos aplicativos de entrega/mobilidade (iFood, Uber, 99, Rappi, Lalamove) após consentimento explícito em tela do condutor. Auxilia entregadores com leitura por voz (TTS) e cartão de alto contraste exibindo R$/km calculado durante a condução, sem automatizar cliques nem acessar outros aplicativos.
+3. **Acesso às Notificações (`NotificationListenerService`):**
    > Permissão ativada opcionalmente pelo usuário para ler notificações de novas corridas recebidas de plataformas de entrega, calcular em tempo real o ganho líquido por quilômetro (R$/km) e anunciar o resumo por voz no capacete.
-3. **Exibir sobre outros apps (`SYSTEM_ALERT_WINDOW`):**
+4. **Exibir sobre outros apps (`SYSTEM_ALERT_WINDOW`):**
    > Exibe um card flutuante compacto com o valor por km calculado e oportunidade de mesclagem sobre a tela, permitindo que o entregador decida aceitar ou recusar a corrida com segurança sem alternar entre aplicativos.
 
 ---

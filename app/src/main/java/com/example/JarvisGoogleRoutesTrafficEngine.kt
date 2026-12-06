@@ -108,6 +108,10 @@ object JarvisGoogleRoutesTrafficEngine {
     private const val GOOGLE_DIRECTIONS_URL = "https://maps.googleapis.com/maps/api/directions/json"
     private const val API_KEY = "AIzaSyRadarDeliveryCoordinatorGeocoding2026"
 
+    private fun hasValidGoogleRoutesApiKey(): Boolean {
+        return API_KEY.isNotBlank() && API_KEY != "AIzaSyRadarDeliveryCoordinatorGeocoding2026"
+    }
+
     private val httpClient: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(5, TimeUnit.SECONDS)
         .readTimeout(5, TimeUnit.SECONDS)
@@ -127,6 +131,10 @@ object JarvisGoogleRoutesTrafficEngine {
     ): GoogleTrafficRouteResult = withContext(Dispatchers.IO) {
         val directKm = calculateGeodeticDistanceKm(originLat, originLng, destLat, destLng)
         val roadDistanceKm = (directKm * 1.22).coerceAtLeast(0.5)
+
+        if (!hasValidGoogleRoutesApiKey()) {
+            return@withContext calculateUrbanTrafficFallback(originLat, originLng, destLat, destLng, roadDistanceKm)
+        }
 
         try {
             // Requisição à API de Rotas do Google com preferência TRAFFIC_AWARE_OPTIMAL

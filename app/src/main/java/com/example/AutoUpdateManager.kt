@@ -57,10 +57,13 @@ object AutoUpdateManager {
      */
     suspend fun checkForUpdate(
         context: Context,
-        versionUrl: String = DEFAULT_VERSION_URL
+        versionUrl: String? = null
     ): UpdateInfo? = withContext(Dispatchers.IO) {
+        val baseUrl = RadarBackendSyncManager.syncState.value.serverUrl.trim().trimEnd('/')
+        val resolvedUrl = versionUrl?.takeIf { it.isNotBlank() }
+            ?: if (baseUrl.isNotBlank()) "$baseUrl/api/version" else DEFAULT_VERSION_URL
         try {
-            val url = URL(versionUrl)
+            val url = URL(resolvedUrl)
             val conn = (url.openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
                 connectTimeout = 5000
@@ -72,7 +75,8 @@ object AutoUpdateManager {
                 val json = JSONObject(responseText)
                 val remoteVersionCode = json.optInt("versionCode", 0)
                 val remoteVersionName = json.optString("versionName", "1.0.0")
-                val apkUrl = json.optString("apkUrl", "http://187.77.248.73:8000/download")
+                val fallbackApkUrl = if (baseUrl.isNotBlank()) "$baseUrl/RadarCoordinator.apk" else "http://187.77.248.73/RadarCoordinator.apk"
+                val apkUrl = json.optString("apkUrl", fallbackApkUrl)
                 val changelog = json.optString("changelog", "Melhorias de desempenho e estabilidade.")
                 val forceUpdate = json.optBoolean("forceUpdate", false)
 
@@ -109,8 +113,8 @@ object AutoUpdateManager {
     }
 
     /**
-     * Redireciona o usuário com segurança para a página oficial do aplicativo na Google Play Store
-     * (conforme políticas de Integridade do Sistema do Google Play, sem sideloading de APK externo).
+     * Abre a atualização oficial: no modo APK Direto abre o link direto da nova versão na VPS;
+     * no modo Play Store direciona para a página oficial na loja.
      */
     suspend fun downloadAndInstallApk(
         context: Context,
@@ -121,10 +125,17 @@ object AutoUpdateManager {
     ) = withContext(Dispatchers.Main) {
         try {
             onProgress(1.0f)
-            openPlayStoreListing(context)
+            if (!IS_PLAY_STORE_COMPLIANT_MODE && apkUrl.isNotBlank()) {
+                val downloadIntent = Intent(Intent.ACTION_VIEW, Uri.parse(apkUrl)).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                context.startActivity(downloadIntent)
+            } else {
+                openPlayStoreListing(context)
+            }
             onComplete()
         } catch (e: Exception) {
-            onError("Erro ao abrir a Google Play Store: ${e.localizedMessage ?: "tente novamente"}")
+            onError("Erro ao abrir atualização: ${e.localizedMessage ?: "tente novamente"}")
         }
     }
 

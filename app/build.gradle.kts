@@ -116,4 +116,7 @@ dependencies {
 
     // Google Play Billing Library (Assinaturas oficiais da Google Play Store)
     implementation("com.android.billingclient:billing-ktx:9.1.0")
+
+    // Unit Testing
+    testImplementation("junit:junit:4.13.2")
 }

@@ -2674,7 +2674,7 @@
       <div class="footer-links">
         <a href="/privacy.html">Política de Privacidade</a>
         <a href="/docs">API Swagger</a>
-        <a href="https://wa.me/5511999999999?text=Ol%C3%A1%2C%20gostaria%20de%20ativar%20meu%20Radar%20Coordinator">Suporte Oficial WhatsApp</a>
+        <a id="footer-whatsapp-link" href="mailto:thiagosutilmente@gmail.com">Suporte Oficial</a>
       </div>
       <p>© 2026 Radar Coordinator. Todos os direitos reservados.</p>
       <p style="font-size: 11px; color: #64748b;">Hospedado no Cluster Hostinger • Criptografia TLS de Alta Performance</p>
@@ -2754,12 +2754,18 @@
       </div>
 
       <!-- CONTEÚDO CARTÃO / ASAAS -->
-      <div id="content-card" style="display: none; flex-direction: column; gap: 14px;">
+      <div id="content-card" style="display: none; flex-direction: column; gap: 12px;">
         <p style="font-size: 13px; color: var(--text-muted); line-height: 1.5;">
           Prefere pagar parcelado no <strong>cartão de crédito em até 12x</strong> ou boleto bancário? 
-          Conclua seu pagamento no ambiente seguro certificado do Asaas.
+          Gere sua fatura oficial e conclua no ambiente seguro do Asaas.
         </p>
-        <button class="btn-action-primary" onclick="abrirAsaasExterno()">
+        <input type="text" id="card-payer-name" class="pix-input" placeholder="Seu nome completo" style="color: #fff; font-family: inherit; font-size: 13px;">
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+          <input type="tel" id="card-payer-phone" class="pix-input" placeholder="WhatsApp (DDD + número)" style="color: #fff; font-family: inherit; font-size: 13px;">
+          <input type="text" id="card-payer-cpf" class="pix-input" placeholder="CPF ou CNPJ (só números)" maxlength="18" style="color: #fff; font-family: inherit; font-size: 13px;">
+        </div>
+        <div id="card-form-error" style="display:none; color:#ff4d6d; font-size:12px; font-weight:700; text-align:left;"></div>
+        <button id="btn-open-asaas-web" class="btn-action-primary" onclick="abrirAsaasExterno()">
           <span>💳</span>
           <span>Ir para o Checkout Asaas Seguro</span>
         </button>
@@ -2830,12 +2836,14 @@
     let currentPlanId = 'anual';
     let currentPriceValue = 650.00;
     let currentPaymentId = '';
+    let currentInvoiceUrl = '';
     let pixPollInterval = null;
 
     function abrirCheckout(planId, planTitle, planPriceStr, priceVal) {
       currentPlanId = planId;
       currentPriceValue = priceVal;
       currentPaymentId = '';
+      currentInvoiceUrl = '';
       if (pixPollInterval) { clearInterval(pixPollInterval); pixPollInterval = null; }
       clearInterval(timerInterval);
 
@@ -2845,7 +2853,10 @@
       document.getElementById('pix-generated-box').style.display = 'none';
       document.getElementById('pix-activation-result').style.display = 'none';
       document.getElementById('pix-form-error').style.display = 'none';
+      const cardErrEl = document.getElementById('card-form-error');
+      if (cardErrEl) cardErrEl.style.display = 'none';
       document.getElementById('pix-code-input').value = '';
+      alternarMetodo('pix');
       document.getElementById('checkout-modal').classList.add('open');
     }
 
@@ -2878,7 +2889,8 @@
             phone: phone,
             cpfCnpj: cpfCnpj,
             plan: planMap[currentPlanId] || 'PRO_WEEKLY',
-            recurrent: false
+            recurrent: false,
+            billingType: 'PIX'
           })
         });
         const data = await res.json();
@@ -2889,6 +2901,7 @@
         }
 
         currentPaymentId = data.paymentId || data.subscriptionId || '';
+        currentInvoiceUrl = data.invoiceUrl || '';
         document.getElementById('pix-code-input').value = data.pixCopiaECola;
         const imgEl = document.getElementById('pix-qr-image');
         if (data.encodedImage) {
@@ -3006,14 +3019,94 @@
       }
     }
 
-    function abrirAsaasExterno() {
-      const urls = {
-        'semanal': 'https://www.asaas.com/c/jarvis-pro-semanal',
-        'mensal': 'https://www.asaas.com/c/jarvis-pro-mensal',
-        'anual': 'https://www.asaas.com/c/jarvis-pro-anual'
-      };
-      window.open(urls[currentPlanId] || urls['anual'], '_blank');
+    async function abrirAsaasExterno() {
+      const errEl = document.getElementById('card-form-error');
+      const btnEl = document.getElementById('btn-open-asaas-web');
+      if (errEl) errEl.style.display = 'none';
+
+      if (currentInvoiceUrl) {
+        window.open(currentInvoiceUrl, '_blank', 'noopener');
+        return;
+      }
+
+      const name = ((document.getElementById('card-payer-name').value || document.getElementById('pix-payer-name').value || '')).trim();
+      const phone = ((document.getElementById('card-payer-phone').value || document.getElementById('pix-payer-phone').value || '')).replace(/\D/g, '');
+      const cpfCnpj = ((document.getElementById('card-payer-cpf').value || document.getElementById('pix-payer-cpf').value || '')).replace(/\D/g, '');
+
+      if (name.length < 3) {
+        if (errEl) { errEl.innerText = 'Informe seu nome completo para abrir a fatura Asaas.'; errEl.style.display = 'block'; }
+        return;
+      }
+      if (phone.length < 10) {
+        if (errEl) { errEl.innerText = 'Informe seu WhatsApp com DDD.'; errEl.style.display = 'block'; }
+        return;
+      }
+      if (cpfCnpj.length !== 11 && cpfCnpj.length !== 14) {
+        if (errEl) { errEl.innerText = 'Informe um CPF (11 dígitos) ou CNPJ (14 dígitos) válido.'; errEl.style.display = 'block'; }
+        return;
+      }
+
+      if (btnEl) {
+        btnEl.disabled = true;
+        btnEl.innerHTML = '<span>⏳</span><span>Abrindo checkout oficial Asaas...</span>';
+      }
+
+      const planMap = { 'semanal': 'PRO_WEEKLY', 'mensal': 'PRO_MONTHLY', 'anual': 'PRO_ANNUAL' };
+      try {
+        const res = await fetch('/api/create-pix', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: name,
+            phone: phone,
+            cpfCnpj: cpfCnpj,
+            plan: planMap[currentPlanId] || 'PRO_WEEKLY',
+            recurrent: false,
+            billingType: 'UNDEFINED'
+          })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.invoiceUrl) {
+          if (errEl) {
+            errEl.innerText = data.detail || 'Não foi possível gerar a fatura web no Asaas.';
+            errEl.style.display = 'block';
+          }
+          return;
+        }
+        currentPaymentId = data.paymentId || data.subscriptionId || '';
+        currentInvoiceUrl = data.invoiceUrl;
+        iniciarPollingPixStatus();
+        window.open(currentInvoiceUrl, '_blank', 'noopener');
+      } catch (e) {
+        if (errEl) {
+          errEl.innerText = 'Falha de conexão com o servidor de pagamentos.';
+          errEl.style.display = 'block';
+        }
+      } finally {
+        if (btnEl) {
+          btnEl.disabled = false;
+          btnEl.innerHTML = '<span>💳</span><span>Ir para o Checkout Asaas Seguro</span>';
+        }
+      }
     }
+
+    (function syncPublicConfig() {
+      fetch('/api/public-config')
+        .then((r) => (r.ok ? r.json() : null))
+        .then((cfg) => {
+          if (!cfg) return;
+          const waEl = document.getElementById('footer-whatsapp-link');
+          if (waEl && cfg.supportWhatsapp) {
+            waEl.href = 'https://wa.me/' + cfg.supportWhatsapp + '?text=' + encodeURIComponent('Olá, gostaria de ativar meu Radar Coordinator');
+            waEl.innerText = 'Suporte Oficial WhatsApp';
+          }
+          const dlEl = document.getElementById('btn-download-apk');
+          if (dlEl && cfg.apkUrl) {
+            dlEl.href = cfg.apkUrl;
+          }
+        })
+        .catch(() => {});
+    })();
 
     let timerInterval;
     function iniciarTimerPix() {

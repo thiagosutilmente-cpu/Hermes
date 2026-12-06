@@ -32,12 +32,18 @@ class AppNotificationListenerService : NotificationListenerService() {
 
         // Pacotes conhecidos de apps de entrega parceiros
         val KNOWN_DELIVERY_PACKAGES = setOf(
+            "br.com.brainweb.ifood.entregador",
             "com.ifood.entregador",
             "br.com.ifood.driver",
+            "com.ifood.driver",
             "com.ubercab.driver",
             "com.rappi.courier",
+            "com.grability.rappi",
             "com.tapps.driver",
-            "com.didiglobal.driver"
+            "com.taxis99.driver",
+            "com.taxis99",
+            "com.didiglobal.driver",
+            "com.lalamove.driver"
         )
 
         // Última oferta interceptada das notificações
@@ -286,6 +292,14 @@ class AppNotificationListenerService : NotificationListenerService() {
         }
 
         // Processamento tático via JARVIS NEURAL COCKPIT
+        val offerCategory = OfferCategoryClassifier.classify(
+            packageName = pkg,
+            appName = appName,
+            restaurantOrTitle = restaurantName,
+            pickupAddress = restaurantName,
+            extraContext = fullText
+        )
+
         val jarvisResponse = JarvisNeuralCockpitEngine.processInput(fullText)
         if (jarvisResponse.status == "SUCCESS" && jarvisResponse.rideData != null) {
             val rd = jarvisResponse.rideData
@@ -304,11 +318,17 @@ class AppNotificationListenerService : NotificationListenerService() {
                 distanceKm = rd.financials.totalDistanceKm,
                 timeMinutes = rd.financials.estimatedTimeMinutes,
                 neuralDecision = decision,
-                itemsCount = 1
+                itemsCount = 1,
+                category = offerCategory
             )
 
             // Alimenta o motor de Mesclagem Profunda para cruzamento imediato com outras ofertas abertas
             try {
+                val locNow = LocationService.globalLocationState.value
+                val pLat = if (locNow.latitude != 0.0) locNow.latitude else -23.561684
+                val pLng = if (locNow.longitude != 0.0) locNow.longitude else -46.655981
+                val delta = (rd.financials.totalDistanceKm * 0.0065).coerceIn(0.004, 0.08)
+
                 val poolOffer = ScreenPoolOffer(
                     appName = rd.platform,
                     packageName = pkg,
@@ -316,7 +336,12 @@ class AppNotificationListenerService : NotificationListenerService() {
                     pickupAddress = restaurantName,
                     dropoffAddress = "Destino Push",
                     value = rd.financials.payoutBrl,
-                    distanceKm = rd.financials.totalDistanceKm
+                    distanceKm = rd.financials.totalDistanceKm,
+                    pickupLat = pLat,
+                    pickupLng = pLng,
+                    dropoffLat = pLat + delta * 0.72,
+                    dropoffLng = pLng + delta * 0.69,
+                    category = offerCategory
                 )
                 DeepOrderPoolMergingEngine.getInstance(applicationContext).ingestPoolOffers(rd.platform, listOf(poolOffer))
             } catch (_: Exception) {}

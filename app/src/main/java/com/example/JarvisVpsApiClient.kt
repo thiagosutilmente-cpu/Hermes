@@ -16,8 +16,15 @@ import java.net.URL
  */
 object JarvisVpsApiClient {
 
-    // Endereço público da VPS
+    // Endereço público padrão da VPS
     private const val DEFAULT_SERVER_URL = "http://187.77.248.73:8000"
+
+    private fun serverUrl(): String {
+        return RadarBackendSyncManager.syncState.value.serverUrl
+            .trim()
+            .trimEnd('/')
+            .ifBlank { DEFAULT_SERVER_URL }
+    }
 
     data class PixResponse(
         val success: Boolean,
@@ -57,7 +64,7 @@ object JarvisVpsApiClient {
             else -> "WEEKLY"
         }
         try {
-            val url = URL("$DEFAULT_SERVER_URL/api/create-pix")
+            val url = URL("${serverUrl()}/api/create-pix")
             val conn = (url.openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
                 setRequestProperty("Content-Type", "application/json")
@@ -140,7 +147,7 @@ object JarvisVpsApiClient {
      */
     suspend fun checkSubscriptionStatus(phone: String): SubscriptionCheckResponse = withContext(Dispatchers.IO) {
         try {
-            val url = URL("$DEFAULT_SERVER_URL/api/check-subscription?phone=$phone")
+            val url = URL("${serverUrl()}/api/check-subscription?phone=$phone")
             val conn = (url.openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
                 setRequestProperty("Accept", "application/json")
@@ -153,23 +160,23 @@ object JarvisVpsApiClient {
                 val json = JSONObject(responseText)
                 SubscriptionCheckResponse(
                     isPaid = json.optBoolean("isPaid", false),
-                    isTrialActive = json.optBoolean("isTrialActive", true),
-                    daysRemaining = json.optInt("daysRemaining", 7),
+                    isTrialActive = json.optBoolean("isTrialActive", false),
+                    daysRemaining = json.optInt("daysRemaining", 0),
                     message = json.optString("message", "Status verificado")
                 )
             } else {
                 SubscriptionCheckResponse(
                     isPaid = false,
-                    isTrialActive = true,
-                    daysRemaining = 7,
-                    message = "Modo offline ativo"
+                    isTrialActive = false,
+                    daysRemaining = 0,
+                    message = "Servidor respondeu HTTP ${conn.responseCode}"
                 )
             }
         } catch (e: Exception) {
             SubscriptionCheckResponse(
                 isPaid = false,
-                isTrialActive = true,
-                daysRemaining = 7,
+                isTrialActive = false,
+                daysRemaining = 0,
                 message = "Conexão offline"
             )
         }
@@ -178,7 +185,8 @@ object JarvisVpsApiClient {
     data class PixStatusResponse(
         val isConfirmed: Boolean,
         val status: String,
-        val message: String
+        val message: String,
+        val activationKey: String = ""
     )
 
     /**
@@ -186,7 +194,7 @@ object JarvisVpsApiClient {
      */
     suspend fun checkPixStatus(subscriptionId: String): PixStatusResponse = withContext(Dispatchers.IO) {
         try {
-            val url = URL("$DEFAULT_SERVER_URL/api/check-pix-status?id=$subscriptionId")
+            val url = URL("${serverUrl()}/api/check-pix-status?id=$subscriptionId")
             val conn = (url.openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
                 setRequestProperty("Accept", "application/json")
@@ -199,7 +207,8 @@ object JarvisVpsApiClient {
                 PixStatusResponse(
                     isConfirmed = json.optBoolean("confirmed", false),
                     status = json.optString("status", "PENDING"),
-                    message = json.optString("message", "Aguardando pagamento no banco...")
+                    message = json.optString("message", "Aguardando pagamento no banco..."),
+                    activationKey = json.optString("activationKey", "")
                 )
             } else {
                 PixStatusResponse(false, "PENDING", "Aguardando autorização bancária...")
