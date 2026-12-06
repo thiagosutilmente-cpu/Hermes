@@ -62,15 +62,26 @@ if [ -f "$SOURCE_DIR/vps_backend_complete.py" ]; then
     [ ! -f /var/www/html/index.html ] && [ -f "$REPO_ROOT/index.html" ] && cp -f "$REPO_ROOT/index.html" /var/www/html/index.html && cp -f "$REPO_ROOT/index.html" "$APP_DIR/index.html"
     [ ! -f /var/www/html/privacy.html ] && [ -f "$REPO_ROOT/privacy.html" ] && cp -f "$REPO_ROOT/privacy.html" /var/www/html/privacy.html && cp -f "$REPO_ROOT/privacy.html" "$APP_DIR/privacy.html"
 
-    # Copia o APK compilado caso exista no repositório
+    # Copia o APK compilado caso exista no repositório ou baixa do GitHub Releases
+    APK_READY=0
     for _apk_src in "$SOURCE_DIR/RadarCoordinator.apk" "$REPO_ROOT/RadarCoordinator.apk" "$REPO_ROOT/.build-outputs/app-debug.apk" "$REPO_ROOT/app/build/outputs/apk/debug/app-debug.apk"; do
         if [ -f "$_apk_src" ]; then
             cp -f "$_apk_src" /var/www/html/RadarCoordinator.apk
             cp -f "$_apk_src" "$APP_DIR/RadarCoordinator.apk"
             echo "📱 APK sincronizado em /var/www/html/RadarCoordinator.apk (fonte: $_apk_src)"
+            APK_READY=1
             break
         fi
     done
+    if [ "$APK_READY" -eq 0 ]; then
+        APK_RELEASE_URL="https://github.com/${GITHUB_USER}/${GITHUB_REPO}/releases/download/latest-apk/RadarCoordinator.apk"
+        if curl -fSL "$APK_RELEASE_URL" -o /var/www/html/RadarCoordinator.apk 2>/dev/null && [ -s /var/www/html/RadarCoordinator.apk ]; then
+            cp -f /var/www/html/RadarCoordinator.apk "$APP_DIR/RadarCoordinator.apk"
+            echo "📱 APK baixado do GitHub Releases para /var/www/html/RadarCoordinator.apk"
+        else
+            rm -f /var/www/html/RadarCoordinator.apk
+        fi
+    fi
 
     # Configurar .env (preserva .env existente se já preenchido)
     if [ -f "$SOURCE_DIR/.env" ]; then

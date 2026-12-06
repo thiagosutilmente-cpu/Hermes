@@ -42,7 +42,14 @@ if [ -n "$APK_SOURCE" ]; then
     [ "$APK_SOURCE" != "/root/jarvis_backend/RadarCoordinator.apk" ] && cp -vf "$APK_SOURCE" /root/jarvis_backend/RadarCoordinator.apk
     echo "✅ APK oficial publicado em /var/www/html/RadarCoordinator.apk (assinatura original preservada)"
 else
-    echo "⚠️ Nenhum arquivo RadarCoordinator.apk encontrado ainda. Envie o APK compilado para /var/www/html/RadarCoordinator.apk"
+    APK_RELEASE_URL="https://github.com/thiagosutilmente-cpu/Hermes/releases/download/latest-apk/RadarCoordinator.apk"
+    if curl -fSL "$APK_RELEASE_URL" -o /var/www/html/RadarCoordinator.apk 2>/dev/null && [ -s /var/www/html/RadarCoordinator.apk ]; then
+        cp -f /var/www/html/RadarCoordinator.apk /root/jarvis_backend/RadarCoordinator.apk
+        echo "✅ APK baixado automaticamente do GitHub Releases para /var/www/html/RadarCoordinator.apk"
+    else
+        rm -f /var/www/html/RadarCoordinator.apk
+        echo "⚠️ Nenhum arquivo RadarCoordinator.apk encontrado ainda. Aguarde o workflow Build APK no GitHub terminar e rode este script novamente."
+    fi
 fi
 
 echo ">>> [3/4] Atualizando dependências e reiniciando backend Jarvis..."
