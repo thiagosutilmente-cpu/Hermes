@@ -40,6 +40,8 @@ mkdir -p "$APP_DIR" /var/www/html
 if [ -f "$SOURCE_DIR/vps_backend_complete.py" ]; then
     echo "📋 Copiando todos os módulos do backend a partir de $SOURCE_DIR..."
     cp -f "$SOURCE_DIR"/*.py "$APP_DIR/"
+    cp -f "$SOURCE_DIR"/*.sh "$APP_DIR/" 2>/dev/null || true
+    chmod +x "$APP_DIR"/*.sh 2>/dev/null || true
     [ -f "$SOURCE_DIR/requirements.txt" ] && cp -f "$SOURCE_DIR/requirements.txt" "$APP_DIR/"
     [ -f "$SOURCE_DIR/admin.html" ] && cp -f "$SOURCE_DIR/admin.html" "$APP_DIR/admin.html"
     rm -f /var/www/html/admin.html

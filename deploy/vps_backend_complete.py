@@ -34,7 +34,9 @@ import datetime
 import secrets
 import hmac
 import hashlib
+import base64
 import sqlite3
+import subprocess
 import tempfile
 import zipfile
 import requests
@@ -576,61 +578,151 @@ def download_latest_apk():
 
 @app.get("/publicar-apk", response_class=HTMLResponse)
 def get_mobile_apk_publisher_page():
-    """Página simples para o administrador enviar o RadarCoordinator.apk direto do celular via Bearer token."""
+    """Página móvel autenticada para compilar na VPS (com google-services.json) ou enviar um .apk pronto."""
     html_content = """<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="robots" content="noindex, nofollow" />
-  <title>Publicar APK - Radar Coordinator</title>
+  <title>Compilar & Publicar APK - Radar Coordinator</title>
   <style>
     * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
     body { margin: 0; min-height: 100vh; background: #090d16; color: #f1f5f9; display: flex; align-items: center; justify-content: center; padding: 16px; }
-    .card { width: 100%; max-width: 440px; background: #111827; border: 1px solid #1e293b; border-radius: 16px; padding: 22px; box-shadow: 0 20px 50px rgba(0,0,0,0.5); }
+    .card { width: 100%; max-width: 460px; background: #111827; border: 1px solid #1e293b; border-radius: 16px; padding: 22px; box-shadow: 0 20px 50px rgba(0,0,0,0.5); }
     h1 { font-size: 1.2rem; margin: 0 0 8px; color: #38bdf8; }
-    p { font-size: 0.9rem; color: #94a3b8; line-height: 1.45; margin: 0 0 16px; }
+    p { font-size: 0.9rem; color: #94a3b8; line-height: 1.45; margin: 0 0 14px; }
     label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 6px; color: #cbd5e1; }
-    input[type="password"], input[type="file"] { width: 100%; padding: 12px; border-radius: 10px; border: 1px solid #334155; background: #0f172a; color: #f8fafc; margin-bottom: 14px; font-size: 0.95rem; }
+    input[type="password"], input[type="file"] { width: 100%; padding: 12px; border-radius: 10px; border: 1px solid #334155; background: #0f172a; color: #f8fafc; margin-bottom: 14px; font-size: 0.92rem; }
     button { width: 100%; padding: 14px; border: 0; border-radius: 10px; background: #10b981; color: #052e16; font-weight: 700; font-size: 1rem; cursor: pointer; }
+    button.secondary { background: #1e293b; color: #e2e8f0; margin-top: 8px; }
     button:disabled { opacity: 0.6; cursor: not-allowed; }
-    .status { margin-top: 14px; padding: 12px; border-radius: 10px; font-size: 0.9rem; display: none; word-break: break-word; }
+    .status { margin-top: 14px; padding: 12px; border-radius: 10px; font-size: 0.88rem; display: none; word-break: break-word; }
     .ok { display: block; background: rgba(16,185,129,0.15); border: 1px solid #10b981; color: #6ee7b7; }
+    .info { display: block; background: rgba(56,189,248,0.14); border: 1px solid #38bdf8; color: #bae6fd; }
     .err { display: block; background: rgba(239,68,68,0.15); border: 1px solid #ef4444; color: #fca5a5; }
-    a { color: #38bdf8; }
+    .dl-btn { display: block; margin-top: 12px; padding: 14px; border-radius: 10px; background: #38bdf8; color: #082f49; font-weight: 800; text-align: center; text-decoration: none; font-size: 1rem; }
+    details { margin-top: 18px; border-top: 1px solid #1e293b; padding-top: 14px; }
+    summary { cursor: pointer; color: #94a3b8; font-size: 0.88rem; font-weight: 600; }
+    pre { margin: 8px 0 0; font-size: 0.75rem; white-space: pre-wrap; color: #cbd5e1; max-height: 150px; overflow-y: auto; }
   </style>
 </head>
 <body>
   <div class="card">
-    <h1>Publicar APK Oficial</h1>
-    <p>Selecione o arquivo <strong>app-debug.apk</strong> (extraído do ZIP em <code>app/build/outputs/apk/debug/</code>) e informe seu segredo administrativo.</p>
+    <h1>Compilar & Publicar APK na VPS</h1>
+    <p>Selecione o arquivo <strong>google-services.json</strong> (pasta <code>app/</code> do ZIP) para gerar o APK oficial direto na sua VPS, sem precisar de computador nem cabo USB.</p>
     <label for="secret">Segredo Administrativo (ADMIN_MASTER_SECRET)</label>
     <input id="secret" type="password" autocomplete="off" placeholder="Cole seu ADMIN_MASTER_SECRET" />
-    <label for="apkFile">Arquivo APK</label>
-    <input id="apkFile" type="file" accept=".apk,application/vnd.android.package-archive" />
-    <button id="sendBtn" type="button">Enviar e Publicar APK</button>
+
+    <label for="gsFile">1. Arquivo google-services.json (obrigatório)</label>
+    <input id="gsFile" type="file" accept=".json,application/json" />
+
+    <label for="ksFile">2. Arquivo debug.keystore.base64 (opcional - assinatura original)</label>
+    <input id="ksFile" type="file" />
+
+    <button id="buildBtn" type="button">Compilar e Publicar APK Agora</button>
     <div id="status" class="status"></div>
+
+    <details>
+      <summary>Já tem um arquivo .apk pronto? Enviar manualmente</summary>
+      <div style="margin-top:12px;">
+        <label for="apkFile">Arquivo APK</label>
+        <input id="apkFile" type="file" accept=".apk,application/vnd.android.package-archive" />
+        <button id="sendBtn" type="button" class="secondary">Enviar APK Pronto</button>
+      </div>
+    </details>
   </div>
   <script>
-    const btn = document.getElementById('sendBtn');
+    const buildBtn = document.getElementById('buildBtn');
+    const sendBtn = document.getElementById('sendBtn');
     const statusBox = document.getElementById('status');
-    btn.addEventListener('click', async () => {
+    let pollTimer = null;
+
+    function showStatus(kind, msg, showDownload) {
+      statusBox.className = 'status ' + kind;
+      statusBox.textContent = msg;
+      if (showDownload) {
+        const link = document.createElement('a');
+        link.href = '/RadarCoordinator.apk';
+        link.className = 'dl-btn';
+        link.textContent = 'Baixar e Instalar RadarCoordinator.apk';
+        statusBox.appendChild(link);
+      }
+    }
+
+    async function pollBuildStatus(secret) {
+      try {
+        const res = await fetch('/api/admin/apk-build-status', {
+          headers: { 'Authorization': 'Bearer ' + secret }
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.detail || ('Erro HTTP ' + res.status));
+        if (data.state === 'success') {
+          clearInterval(pollTimer);
+          pollTimer = null;
+          buildBtn.disabled = false;
+          buildBtn.textContent = 'Compilar e Publicar APK Agora';
+          showStatus('ok', data.detail || 'APK compilado e publicado com sucesso!', true);
+        } else if (data.state === 'failed') {
+          clearInterval(pollTimer);
+          pollTimer = null;
+          buildBtn.disabled = false;
+          buildBtn.textContent = 'Tentar Compilar Novamente';
+          showStatus('err', (data.detail || 'Falha na compilação.') + (data.log_tail ? ' — ' + data.log_tail : ''), false);
+        } else {
+          showStatus('info', 'Status: ' + (data.detail || 'Compilando na VPS... aguarde ~2 a 4 minutos.'), false);
+        }
+      } catch (e) {
+        showStatus('info', 'Acompanhando compilação... (' + e.message + ')', false);
+      }
+    }
+
+    buildBtn.addEventListener('click', async () => {
+      const secret = document.getElementById('secret').value.trim();
+      const gsFile = document.getElementById('gsFile').files && document.getElementById('gsFile').files[0];
+      const ksFile = document.getElementById('ksFile').files && document.getElementById('ksFile').files[0];
+      if (!secret) return showStatus('err', 'Informe o ADMIN_MASTER_SECRET.', false);
+      if (!gsFile) return showStatus('err', 'Selecione o arquivo app/google-services.json.', false);
+
+      buildBtn.disabled = true;
+      buildBtn.textContent = 'Iniciando compilação na VPS...';
+      try {
+        const gsText = await gsFile.text();
+        let ksB64 = null;
+        if (ksFile) {
+          ksB64 = (await ksFile.text()).trim();
+        }
+        const res = await fetch('/api/admin/build-apk-vps', {
+          method: 'POST',
+          headers: {
+            'Authorization': 'Bearer ' + secret,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            google_services_json: gsText,
+            debug_keystore_b64: ksB64
+          })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.detail || ('Erro HTTP ' + res.status));
+        showStatus('info', data.detail || 'Compilação iniciada! Aguarde nesta página...', false);
+        if (pollTimer) clearInterval(pollTimer);
+        pollTimer = setInterval(() => pollBuildStatus(secret), 4000);
+      } catch (err) {
+        buildBtn.disabled = false;
+        buildBtn.textContent = 'Compilar e Publicar APK Agora';
+        showStatus('err', 'Falha: ' + err.message, false);
+      }
+    });
+
+    sendBtn.addEventListener('click', async () => {
       const secret = document.getElementById('secret').value.trim();
       const fileInput = document.getElementById('apkFile');
       const file = fileInput.files && fileInput.files[0];
-      statusBox.className = 'status';
-      if (!secret) {
-        statusBox.textContent = 'Informe o ADMIN_MASTER_SECRET.';
-        statusBox.classList.add('err');
-        return;
-      }
-      if (!file) {
-        statusBox.textContent = 'Escolha o arquivo .apk primeiro.';
-        statusBox.classList.add('err');
-        return;
-      }
-      btn.disabled = true;
-      btn.textContent = 'Enviando APK (' + (file.size / (1024 * 1024)).toFixed(1) + ' MB)...';
+      if (!secret) return showStatus('err', 'Informe o ADMIN_MASTER_SECRET.', false);
+      if (!file) return showStatus('err', 'Escolha o arquivo .apk primeiro.', false);
+      sendBtn.disabled = true;
+      sendBtn.textContent = 'Enviando APK (' + (file.size / (1024 * 1024)).toFixed(1) + ' MB)...';
       try {
         const res = await fetch('/api/admin/upload-apk', {
           method: 'POST',
@@ -641,17 +733,13 @@ def get_mobile_apk_publisher_page():
           body: file
         });
         const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          throw new Error(data.detail || ('Erro HTTP ' + res.status));
-        }
-        statusBox.innerHTML = 'APK publicado com sucesso! <br><a href="/RadarCoordinator.apk">Testar download do RadarCoordinator.apk</a>';
-        statusBox.classList.add('ok');
+        if (!res.ok) throw new Error(data.detail || ('Erro HTTP ' + res.status));
+        showStatus('ok', 'APK publicado com sucesso!', true);
       } catch (err) {
-        statusBox.textContent = 'Falha no envio: ' + err.message;
-        statusBox.classList.add('err');
+        showStatus('err', 'Falha no envio: ' + err.message, false);
       } finally {
-        btn.disabled = false;
-        btn.textContent = 'Enviar e Publicar APK';
+        sendBtn.disabled = false;
+        sendBtn.textContent = 'Enviar APK Pronto';
       }
     });
   </script>
@@ -662,6 +750,162 @@ def get_mobile_apk_publisher_page():
         status_code=200,
         headers={"X-Robots-Tag": "noindex, nofollow", "Cache-Control": "no-store"},
     )
+
+
+class VpsApkBuildRequest(BaseModel):
+    google_services_json: str
+    debug_keystore_b64: Optional[str] = None
+
+
+def _get_apk_build_paths() -> Dict[str, str]:
+    app_dir = os.getenv("JARVIS_APP_DIR", "").strip() or os.path.dirname(os.path.abspath(__file__))
+    repo_dir = os.getenv("HERMES_REPO_DIR", "/root/Hermes").strip() or "/root/Hermes"
+    web_root = os.getenv("APK_PUBLIC_WEB_ROOT", "/var/www/html").strip() or "/var/www/html"
+    keystore_dir = os.getenv("ANDROID_KEYSTORE_DIR", "/root/.android").strip() or "/root/.android"
+    state_file = os.getenv("APK_BUILD_STATE_FILE", "").strip() or os.path.join(app_dir, "apk_build_state.json")
+    log_file = os.path.join(app_dir, "apk_build.log")
+    script_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "build_apk_vps.sh")
+    if not os.path.exists(script_path):
+        script_path = os.path.join(app_dir, "build_apk_vps.sh")
+    return {
+        "app_dir": app_dir,
+        "repo_dir": repo_dir,
+        "web_root": web_root,
+        "keystore_dir": keystore_dir,
+        "state_file": state_file,
+        "log_file": log_file,
+        "script_path": script_path,
+    }
+
+
+@app.post("/api/admin/build-apk-vps")
+def trigger_vps_apk_build(payload: VpsApkBuildRequest, request: Request):
+    """Recebe google-services.json (+ debug.keystore.base64 opcional) autenticado e compila o APK na VPS."""
+    verify_admin_token(request)
+
+    raw_gs = (payload.google_services_json or "").strip()
+    if not raw_gs or len(raw_gs.encode("utf-8")) > 100 * 1024:
+        raise HTTPException(status_code=400, detail="google-services.json ausente ou excede 100 KB.")
+    try:
+        parsed_gs = json.loads(raw_gs)
+    except Exception:
+        raise HTTPException(status_code=400, detail="google-services.json não é um JSON válido.")
+    if not isinstance(parsed_gs, dict) or "project_info" not in parsed_gs or "client" not in parsed_gs:
+        raise HTTPException(status_code=400, detail="google-services.json inválido: campos project_info/client ausentes.")
+
+    decoded_keystore = None
+    cleaned_ks_b64 = ""
+    if payload.debug_keystore_b64 and payload.debug_keystore_b64.strip():
+        cleaned_ks_b64 = "".join(payload.debug_keystore_b64.split())
+        if len(cleaned_ks_b64) > 140 * 1024:
+            raise HTTPException(status_code=400, detail="debug.keystore.base64 excede o limite de tamanho.")
+        try:
+            decoded_keystore = base64.b64decode(cleaned_ks_b64, validate=True)
+        except Exception:
+            raise HTTPException(status_code=400, detail="debug.keystore.base64 inválido.")
+        if len(decoded_keystore) < 100 or not (
+            decoded_keystore[:4] == b"\xfe\xed\xfe\xed" or decoded_keystore[:1] == b"\x30"
+        ):
+            raise HTTPException(status_code=400, detail="Conteúdo do debug.keystore inválido (não é JKS/PKCS12).")
+
+    paths = _get_apk_build_paths()
+    if os.path.exists(paths["state_file"]):
+        try:
+            with open(paths["state_file"], "r", encoding="utf-8") as sf:
+                prev = json.load(sf)
+            if prev.get("state") == "running" and (time.time() - prev.get("updated_at", 0)) < 600:
+                return {"success": True, "state": "running", "detail": prev.get("detail", "Compilação já em andamento...")}
+        except Exception:
+            pass
+
+    app_sub = os.path.join(paths["repo_dir"], "app")
+    os.makedirs(app_sub, exist_ok=True)
+    gs_dest = os.path.join(app_sub, "google-services.json")
+    with open(gs_dest, "w", encoding="utf-8") as gf:
+        gf.write(json.dumps(parsed_gs, indent=2))
+    try:
+        os.chmod(gs_dest, 0o600)
+    except OSError:
+        pass
+
+    if decoded_keystore is not None:
+        os.makedirs(paths["keystore_dir"], exist_ok=True)
+        ks_dest = os.path.join(paths["keystore_dir"], "debug.keystore")
+        with open(ks_dest, "wb") as kf:
+            kf.write(decoded_keystore)
+        ks_b64_dest = os.path.join(paths["repo_dir"], "debug.keystore.base64")
+        with open(ks_b64_dest, "w", encoding="utf-8") as kb:
+            kb.write(cleaned_ks_b64)
+        for p_sec in (ks_dest, ks_b64_dest):
+            try:
+                os.chmod(p_sec, 0o600)
+            except OSError:
+                pass
+
+    os.makedirs(paths["app_dir"], exist_ok=True)
+    with open(paths["state_file"], "w", encoding="utf-8") as sf:
+        json.dump(
+            {"state": "running", "step": "queued", "detail": "Iniciando compilação na VPS...", "updated_at": int(time.time())},
+            sf,
+            ensure_ascii=False,
+        )
+
+    if os.getenv("JARVIS_SKIP_BUILD_SPAWN", "").lower() != "true":
+        if not os.path.exists(paths["script_path"]):
+            raise HTTPException(status_code=500, detail="Script build_apk_vps.sh não encontrado na VPS.")
+        env_copy = os.environ.copy()
+        env_copy["HERMES_REPO_DIR"] = paths["repo_dir"]
+        env_copy["JARVIS_APP_DIR"] = paths["app_dir"]
+        env_copy["APK_PUBLIC_WEB_ROOT"] = paths["web_root"]
+        env_copy["APK_BUILD_STATE_FILE"] = paths["state_file"]
+        log_f = open(paths["log_file"], "w", encoding="utf-8")
+        subprocess.Popen(
+            ["bash", paths["script_path"]],
+            stdout=log_f,
+            stderr=subprocess.STDOUT,
+            start_new_session=True,
+            env=env_copy,
+        )
+        log_f.close()
+
+    return {"success": True, "state": "running", "detail": "Compilação iniciada na VPS! Acompanhe o progresso abaixo."}
+
+
+@app.get("/api/admin/apk-build-status")
+def get_vps_apk_build_status(request: Request):
+    """Retorna o andamento da compilação do APK na VPS (Requer Token Admin)."""
+    verify_admin_token(request)
+    paths = _get_apk_build_paths()
+    data = {"state": "idle", "step": "idle", "detail": "Nenhuma compilação iniciada ainda."}
+    if os.path.exists(paths["state_file"]):
+        try:
+            with open(paths["state_file"], "r", encoding="utf-8") as sf:
+                data = json.load(sf)
+        except Exception:
+            pass
+
+    log_tail = ""
+    if os.path.exists(paths["log_file"]):
+        try:
+            with open(paths["log_file"], "r", encoding="utf-8", errors="replace") as lf:
+                lines = [ln.strip() for ln in lf.readlines() if ln.strip()]
+            safe_lines = [ln for ln in lines[-6:] if "SECRET" not in ln and "KEY" not in ln]
+            log_tail = " | ".join(safe_lines)[-400:]
+        except Exception:
+            pass
+
+    apk_ready = os.path.exists(os.path.join(paths["web_root"], "RadarCoordinator.apk")) or os.path.exists(
+        os.path.join(paths["app_dir"], "RadarCoordinator.apk")
+    )
+    return {
+        "success": True,
+        "state": data.get("state", "idle"),
+        "step": data.get("step", "idle"),
+        "detail": data.get("detail", ""),
+        "apk_ready": apk_ready,
+        "apk_url": APK_DOWNLOAD_URL,
+        "log_tail": log_tail,
+    }
 
 
 @app.post("/api/admin/upload-apk")

@@ -11,6 +11,7 @@ rm -f /var/www/html/admin.html
 [ -f /root/Hermes/deploy/index.html ] && cp -vf /root/Hermes/deploy/index.html /var/www/html/index.html && cp -vf /root/Hermes/deploy/index.html /root/jarvis_backend/index.html
 [ -f /root/Hermes/deploy/privacy.html ] && cp -vf /root/Hermes/deploy/privacy.html /var/www/html/privacy.html && cp -vf /root/Hermes/deploy/privacy.html /root/jarvis_backend/privacy.html
 [ -f /root/Hermes/deploy/vps_backend_complete.py ] && cp -vf /root/Hermes/deploy/*.py /root/jarvis_backend/
+[ -f /root/Hermes/deploy/build_apk_vps.sh ] && cp -vf /root/Hermes/deploy/*.sh /root/jarvis_backend/ && chmod +x /root/jarvis_backend/*.sh
 [ -f /root/Hermes/deploy/requirements.txt ] && cp -vf /root/Hermes/deploy/requirements.txt /root/jarvis_backend/requirements.txt
 
 if [ ! -f /root/jarvis_backend/.env ] && [ -f /root/Hermes/deploy/.env.production.example ]; then
@@ -59,6 +60,7 @@ fi
 systemctl restart jarvis 2>/dev/null || echo "Jarvis reiniciado ou em container."
 [ -f /etc/nginx/sites-available/jarvis ] && sed -i 's/client_max_body_size 50M;/client_max_body_size 100M;/g' /etc/nginx/sites-available/jarvis || true
 nginx -t && systemctl reload nginx 2>/dev/null || true
+sleep 3
 
 echo ">>> [4/4] Verificando endpoints e pré-requisitos de lançamento..."
 curl -s http://127.0.0.1:8000/api/ping || echo "Ping falhou"
