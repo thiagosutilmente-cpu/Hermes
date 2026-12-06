@@ -35,6 +35,8 @@ import secrets
 import hmac
 import hashlib
 import sqlite3
+import tempfile
+import zipfile
 import requests
 import uvicorn
 from fastapi import FastAPI, Request, HTTPException, Depends, Header
@@ -570,6 +572,177 @@ def download_latest_apk():
         if os.path.exists(apk):
             return FileResponse(apk, filename="RadarCoordinator.apk", media_type="application/vnd.android.package-archive")
     raise HTTPException(status_code=404, detail="APK não encontrado no servidor.")
+
+
+@app.get("/publicar-apk", response_class=HTMLResponse)
+def get_mobile_apk_publisher_page():
+    """Página simples para o administrador enviar o RadarCoordinator.apk direto do celular via Bearer token."""
+    html_content = """<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Publicar APK - Radar Coordinator</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; min-height: 100vh; background: #090d16; color: #f1f5f9; display: flex; align-items: center; justify-content: center; padding: 16px; }
+    .card { width: 100%; max-width: 440px; background: #111827; border: 1px solid #1e293b; border-radius: 16px; padding: 22px; box-shadow: 0 20px 50px rgba(0,0,0,0.5); }
+    h1 { font-size: 1.2rem; margin: 0 0 8px; color: #38bdf8; }
+    p { font-size: 0.9rem; color: #94a3b8; line-height: 1.45; margin: 0 0 16px; }
+    label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 6px; color: #cbd5e1; }
+    input[type="password"], input[type="file"] { width: 100%; padding: 12px; border-radius: 10px; border: 1px solid #334155; background: #0f172a; color: #f8fafc; margin-bottom: 14px; font-size: 0.95rem; }
+    button { width: 100%; padding: 14px; border: 0; border-radius: 10px; background: #10b981; color: #052e16; font-weight: 700; font-size: 1rem; cursor: pointer; }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
+    .status { margin-top: 14px; padding: 12px; border-radius: 10px; font-size: 0.9rem; display: none; word-break: break-word; }
+    .ok { display: block; background: rgba(16,185,129,0.15); border: 1px solid #10b981; color: #6ee7b7; }
+    .err { display: block; background: rgba(239,68,68,0.15); border: 1px solid #ef4444; color: #fca5a5; }
+    a { color: #38bdf8; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Publicar APK Oficial</h1>
+    <p>Selecione o arquivo <strong>app-debug.apk</strong> (extraído do ZIP em <code>app/build/outputs/apk/debug/</code>) e informe seu segredo administrativo.</p>
+    <label for="secret">Segredo Administrativo (ADMIN_MASTER_SECRET)</label>
+    <input id="secret" type="password" autocomplete="off" placeholder="Cole seu ADMIN_MASTER_SECRET" />
+    <label for="apkFile">Arquivo APK</label>
+    <input id="apkFile" type="file" accept=".apk,application/vnd.android.package-archive" />
+    <button id="sendBtn" type="button">Enviar e Publicar APK</button>
+    <div id="status" class="status"></div>
+  </div>
+  <script>
+    const btn = document.getElementById('sendBtn');
+    const statusBox = document.getElementById('status');
+    btn.addEventListener('click', async () => {
+      const secret = document.getElementById('secret').value.trim();
+      const fileInput = document.getElementById('apkFile');
+      const file = fileInput.files && fileInput.files[0];
+      statusBox.className = 'status';
+      if (!secret) {
+        statusBox.textContent = 'Informe o ADMIN_MASTER_SECRET.';
+        statusBox.classList.add('err');
+        return;
+      }
+      if (!file) {
+        statusBox.textContent = 'Escolha o arquivo .apk primeiro.';
+        statusBox.classList.add('err');
+        return;
+      }
+      btn.disabled = true;
+      btn.textContent = 'Enviando APK (' + (file.size / (1024 * 1024)).toFixed(1) + ' MB)...';
+      try {
+        const res = await fetch('/api/admin/upload-apk', {
+          method: 'POST',
+          headers: {
+            'Authorization': 'Bearer ' + secret,
+            'Content-Type': 'application/octet-stream'
+          },
+          body: file
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data.detail || ('Erro HTTP ' + res.status));
+        }
+        statusBox.innerHTML = 'APK publicado com sucesso! <br><a href="/RadarCoordinator.apk">Testar download do RadarCoordinator.apk</a>';
+        statusBox.classList.add('ok');
+      } catch (err) {
+        statusBox.textContent = 'Falha no envio: ' + err.message;
+        statusBox.classList.add('err');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Enviar e Publicar APK';
+      }
+    });
+  </script>
+</body>
+</html>"""
+    return HTMLResponse(
+        content=html_content,
+        status_code=200,
+        headers={"X-Robots-Tag": "noindex, nofollow", "Cache-Control": "no-store"},
+    )
+
+
+@app.post("/api/admin/upload-apk")
+async def upload_signed_apk(request: Request):
+    """Recebe o APK compilado via streaming autenticado, valida assinatura ZIP/AndroidManifest e publica na VPS."""
+    verify_admin_token(request)
+
+    max_apk_bytes = 80 * 1024 * 1024
+    content_length = request.headers.get("content-length")
+    if content_length:
+        try:
+            if int(content_length) > max_apk_bytes:
+                raise HTTPException(status_code=413, detail="Arquivo APK excede o limite de 80 MB.")
+        except ValueError:
+            raise HTTPException(status_code=400, detail="Content-Length inválido.")
+
+    backend_dir = os.getenv("APK_STORAGE_DIR", "").strip() or os.path.dirname(os.path.abspath(__file__))
+    os.makedirs(backend_dir, exist_ok=True)
+    web_root = os.getenv("APK_PUBLIC_WEB_ROOT", "/var/www/html").strip()
+
+    tmp_fd, tmp_path = tempfile.mkstemp(prefix="apk_upload_", suffix=".apk", dir=backend_dir)
+    os.close(tmp_fd)
+    total_bytes = 0
+    sha256_hash = hashlib.sha256()
+
+    try:
+        with open(tmp_path, "wb") as tmp_file:
+            async for chunk in request.stream():
+                if not chunk:
+                    continue
+                total_bytes += len(chunk)
+                if total_bytes > max_apk_bytes:
+                    raise HTTPException(status_code=413, detail="Arquivo APK excede o limite de 80 MB.")
+                sha256_hash.update(chunk)
+                tmp_file.write(chunk)
+
+        if total_bytes < 1024:
+            raise HTTPException(status_code=400, detail="Arquivo vazio ou pequeno demais para ser um APK válido.")
+
+        with open(tmp_path, "rb") as check_f:
+            magic = check_f.read(4)
+        if magic != b"PK\x03\x04":
+            raise HTTPException(status_code=400, detail="Formato inválido: o arquivo enviado não é um APK/ZIP válido.")
+
+        try:
+            with zipfile.ZipFile(tmp_path, "r") as zf:
+                names = set(zf.namelist())
+                if "AndroidManifest.xml" not in names:
+                    raise HTTPException(status_code=400, detail="Arquivo ZIP inválido: AndroidManifest.xml ausente no APK.")
+        except zipfile.BadZipFile:
+            raise HTTPException(status_code=400, detail="Arquivo APK corrompido.")
+
+        backend_apk = os.path.join(backend_dir, "RadarCoordinator.apk")
+        os.replace(tmp_path, backend_apk)
+
+        published_paths = [backend_apk]
+        if web_root and os.path.isdir(web_root) and os.access(web_root, os.W_OK):
+            web_apk = os.path.join(web_root, "RadarCoordinator.apk")
+            web_tmp = os.path.join(web_root, f".RadarCoordinator.apk.tmp.{os.getpid()}")
+            with open(backend_apk, "rb") as src_f, open(web_tmp, "wb") as dst_f:
+                while True:
+                    buf = src_f.read(1024 * 1024)
+                    if not buf:
+                        break
+                    dst_f.write(buf)
+            os.replace(web_tmp, web_apk)
+            published_paths.append(web_apk)
+
+        return {
+            "success": True,
+            "size_bytes": total_bytes,
+            "sha256": sha256_hash.hexdigest(),
+            "apk_url": APK_DOWNLOAD_URL,
+            "published_paths": published_paths,
+        }
+    finally:
+        if os.path.exists(tmp_path):
+            try:
+                os.remove(tmp_path)
+            except OSError:
+                pass
 
 @app.post("/api/telemetry/crash")
 def record_crash_telemetry(payload: dict):

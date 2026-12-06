@@ -57,6 +57,7 @@ if [ -d /root/jarvis_backend/venv ]; then
     /root/jarvis_backend/venv/bin/pip install -q -r /root/jarvis_backend/requirements.txt || true
 fi
 systemctl restart jarvis 2>/dev/null || echo "Jarvis reiniciado ou em container."
+[ -f /etc/nginx/sites-available/jarvis ] && sed -i 's/client_max_body_size 50M;/client_max_body_size 100M;/g' /etc/nginx/sites-available/jarvis || true
 nginx -t && systemctl reload nginx 2>/dev/null || true
 
 echo ">>> [4/4] Verificando endpoints e pré-requisitos de lançamento..."

@@ -159,7 +159,7 @@ server {
     root /var/www/html;
     index index.html;
 
-    client_max_body_size 50M;
+    client_max_body_size 100M;
 
     # Bloqueia exposição direta de arquivos admin no domínio público
     location ~* ^/admin(\.html)?$ {
