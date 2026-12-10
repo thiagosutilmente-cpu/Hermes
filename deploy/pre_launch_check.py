@@ -60,6 +60,7 @@ def main() -> None:
         ("META_ACCESS_TOKEN (Meta Graph API)", is_real_value(merged.get("META_ACCESS_TOKEN", ""))),
         ("META_PAGE_ID (Página Facebook / IG)", is_real_value(merged.get("META_PAGE_ID", ""))),
         ("META_WEBHOOK_VERIFY_TOKEN (Comment-to-DM)", is_real_value(merged.get("META_WEBHOOK_VERIFY_TOKEN", ""))),
+        ("META_APP_SECRET (Assinatura Webhook Meta)", is_real_value(merged.get("META_APP_SECRET", ""))),
     ]
 
     for label, ok in checks:

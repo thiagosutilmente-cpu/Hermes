@@ -2836,6 +2836,7 @@
     let currentPlanId = 'anual';
     let currentPriceValue = 650.00;
     let currentPaymentId = '';
+    let currentCheckoutToken = '';
     let currentInvoiceUrl = '';
     let pixPollInterval = null;
 
@@ -2843,6 +2844,7 @@
       currentPlanId = planId;
       currentPriceValue = priceVal;
       currentPaymentId = '';
+      currentCheckoutToken = '';
       currentInvoiceUrl = '';
       if (pixPollInterval) { clearInterval(pixPollInterval); pixPollInterval = null; }
       clearInterval(timerInterval);
@@ -2901,6 +2903,7 @@
         }
 
         currentPaymentId = data.paymentId || data.subscriptionId || '';
+        currentCheckoutToken = data.statusToken || '';
         currentInvoiceUrl = data.invoiceUrl || '';
         document.getElementById('pix-code-input').value = data.pixCopiaECola;
         const imgEl = document.getElementById('pix-qr-image');
@@ -2930,7 +2933,8 @@
       if (!currentPaymentId) return;
       pixPollInterval = setInterval(async () => {
         try {
-          const res = await fetch('/api/check-pix-status?id=' + encodeURIComponent(currentPaymentId));
+          const tokenQuery = currentCheckoutToken ? ('&token=' + encodeURIComponent(currentCheckoutToken)) : '';
+          const res = await fetch('/api/check-pix-status?id=' + encodeURIComponent(currentPaymentId) + tokenQuery);
           if (!res.ok) return;
           const statusData = await res.json();
           if (statusData.confirmed) {

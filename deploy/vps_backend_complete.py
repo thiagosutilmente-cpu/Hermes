@@ -54,9 +54,10 @@ except ImportError:
     GEMINI_AVAILABLE = False
 
 # ---------------------------------------------------------
-# CONFIGURAÇÕES DO GEMINI 1.5 FLASH (BRAIN ENGINE)
+# CONFIGURAÇÕES DO GEMINI (BRAIN ENGINE)
 # ---------------------------------------------------------
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip() or "gemini-2.5-flash"
 if GEMINI_API_KEY and GEMINI_AVAILABLE:
     genai.configure(api_key=GEMINI_API_KEY)
 
@@ -70,7 +71,7 @@ def get_gemini_model():
     if not GEMINI_AVAILABLE or not GEMINI_API_KEY:
         return None
     return genai.GenerativeModel(
-        model_name="gemini-1.5-flash",
+        model_name=GEMINI_MODEL,
         system_instruction=SYSTEM_INSTRUCTIONS,
         generation_config={"response_mime_type": "application/json", "temperature": 0.2}
     )
@@ -98,8 +99,8 @@ except Exception:
 
 app = FastAPI(
     title="Jarvis Neural Cockpit - Brain Engine & Asaas Webhooks",
-    description="Backend unificado de alta performance com Gemini 1.5 Flash, Webhooks Asaas e Evolution API",
-    version="3.0.0"
+    description="Backend unificado de alta performance com Gemini 2.5 Flash, Webhooks Asaas e Evolution API",
+    version="3.1.0"
 )
 
 # Middleware de CORS restrito a origens confiáveis (evita wildcard com credenciais)
@@ -114,7 +115,7 @@ app.add_middleware(
     allow_origins=ALLOWED_ORIGINS,
     allow_credentials=False,
     allow_methods=["GET", "POST", "OPTIONS"],
-    allow_headers=["Authorization", "Content-Type", "X-Admin-Token", "X-Admin-Key", "X-Requested-With"],
+    allow_headers=["Authorization", "Content-Type", "X-Admin-Token", "X-Admin-Key", "X-Checkout-Token", "X-Requested-With"],
 )
 
 # ---------------------------------------------------------
@@ -122,6 +123,8 @@ app.add_middleware(
 # ---------------------------------------------------------
 # Credenciais e segredos são carregados exclusivamente do ambiente (.env) ou
 # configurados no primeiro acesso administrativo com hash scrypt no SQLite.
+ENVIRONMENT = os.getenv("ENVIRONMENT", "production").strip().lower()
+ALLOW_UNAUTHENTICATED_DEV_WEBHOOKS = os.getenv("ALLOW_UNAUTHENTICATED_DEV_WEBHOOKS", "false").lower() == "true"
 ENV_SERVER_SIGNING_KEY = os.getenv("SERVER_SIGNING_KEY", "").strip()
 ADMIN_MASTER_SECRET = os.getenv("ADMIN_MASTER_SECRET", "").strip()
 ENV_ADMIN_PIN = os.getenv("ADMIN_PIN", "").strip()
@@ -130,9 +133,19 @@ ASAAS_WEBHOOK_SECRET = os.getenv("ASAAS_WEBHOOK_SECRET", "").strip()
 ASAAS_API_KEY = os.getenv("ASAAS_API_KEY", "").strip()
 ASAAS_BASE_URL = os.getenv("ASAAS_BASE_URL", "https://api.asaas.com/v3").strip().rstrip("/")
 ASAAS_LEADER_WALLET_ID = os.getenv("ASAAS_LEADER_WALLET_ID", "").strip()
+EVOLUTION_WEBHOOK_SECRET = os.getenv("EVOLUTION_WEBHOOK_SECRET", "").strip()
 ENABLE_SANDBOX_PIX_SIMULATION = os.getenv("ENABLE_SANDBOX_PIX_SIMULATION", "false").lower() == "true"
 EXPOSE_PUBLIC_ADMIN = os.getenv("EXPOSE_PUBLIC_ADMIN", "false").lower() == "true"
 ADMIN_PANEL_SLUG = os.getenv("ADMIN_PANEL_SLUG", "").strip().strip("/")
+
+def _is_configured_secret(val: str) -> bool:
+    if not val:
+        return False
+    lowered = val.strip().lower()
+    if not lowered:
+        return False
+    placeholder_tokens = ("sua_chave", "seu_", "your_", "placeholder", "changeme", "sua_global")
+    return not any(tok in lowered for tok in placeholder_tokens)
 
 # Catálogo autoritativo de planos no servidor (Zero-Trust: nunca confia no preço enviado pelo cliente)
 SAAS_PLAN_CATALOG = {
@@ -297,7 +310,58 @@ def init_db():
             invoice_url TEXT,
             expiration_date TEXT,
             activation_key TEXT,
+            status_token TEXT,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    ''')
+    try:
+        cursor.execute("ALTER TABLE pix_orders ADD COLUMN status_token TEXT;")
+    except Exception:
+        pass
+    cursor.execute('''
+        CREATE TABLE IF NOT EXISTS processed_webhook_events (
+            event_id TEXT PRIMARY KEY,
+            source TEXT,
+            event_type TEXT,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    ''')
+    cursor.execute('''
+        CREATE TABLE IF NOT EXISTS offer_decisions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            customer_id TEXT,
+            offer_id TEXT,
+            action TEXT,
+            app_name TEXT,
+            restaurant TEXT,
+            value REAL,
+            distance_km REAL,
+            gain_per_km REAL,
+            source TEXT,
+            reason TEXT,
+            device_id TEXT,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    ''')
+    cursor.execute('''
+        CREATE TABLE IF NOT EXISTS voice_commands (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            customer_id TEXT,
+            command TEXT,
+            spoken_text TEXT,
+            action_taken TEXT,
+            confidence REAL,
+            mic_source TEXT,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    ''')
+    cursor.execute('''
+        CREATE TABLE IF NOT EXISTS fcm_tokens (
+            token TEXT PRIMARY KEY,
+            customer_id TEXT,
+            device_id TEXT,
+            driver_id TEXT,
             updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
     ''')
@@ -326,16 +390,24 @@ def check_rate_limit(bucket_key: str, max_requests: int, window_seconds: int) ->
         timestamps.append(now)
         _RATE_LIMIT_BUCKETS[bucket_key] = timestamps
 
-def enforce_ai_quota_and_log(user_id: str, feature: str, estimated_cost_brl: float = 0.002) -> str:
+def enforce_ai_quota_and_log(
+    user_id: str,
+    feature: str,
+    estimated_cost_brl: float = 0.002,
+    is_verified_pro: bool = False,
+) -> str:
     clean_uid = (user_id or "anonymous").strip()[:120] or "anonymous"
     conn = get_db()
     cursor = conn.cursor()
-    cursor.execute(
-        "SELECT status, plan_type FROM users WHERE customer_id = ? LIMIT 1",
-        (clean_uid,)
-    )
-    user_row = cursor.fetchone()
-    plan_tier = "PRO" if (user_row and user_row[0] == "ACTIVE") else "FREE"
+    if is_verified_pro:
+        plan_tier = "PRO"
+    else:
+        cursor.execute(
+            "SELECT status FROM users WHERE customer_id = ? AND datetime(expires_at) > datetime('now') LIMIT 1",
+            (clean_uid,)
+        )
+        user_row = cursor.fetchone()
+        plan_tier = "PRO" if (user_row and user_row[0] == "ACTIVE") else "FREE"
     daily_limit = 500 if plan_tier == "PRO" else 30
 
     cursor.execute(
@@ -357,6 +429,52 @@ def enforce_ai_quota_and_log(user_id: str, feature: str, estimated_cost_brl: flo
     conn.commit()
     conn.close()
     return plan_tier
+
+def resolve_bearer_user_or_admin(request: Request, required: bool = False) -> Dict[str, Any]:
+    """
+    Resolve identidade criptograficamente verificada a partir do cabeçalho Authorization: Bearer <token>.
+    Retorna {"authenticated": bool, "is_admin": bool, "is_pro": bool, "customer_id": Optional[str], "phone": Optional[str]}.
+    """
+    auth_header = request.headers.get("Authorization", "")
+    token = auth_header[7:].strip() if auth_header.startswith("Bearer ") else ""
+    if not token:
+        if required:
+            raise HTTPException(status_code=401, detail="Autenticação obrigatória (Authorization: Bearer <token>).")
+        return {"authenticated": False, "is_admin": False, "is_pro": False, "customer_id": None, "phone": None}
+
+    try:
+        verify_admin_token(request)
+        return {"authenticated": True, "is_admin": True, "is_pro": True, "customer_id": "__admin__", "phone": None}
+    except HTTPException:
+        pass
+
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute(
+        """
+        SELECT customer_id, phone, status, (datetime(expires_at) > datetime('now'))
+        FROM users
+        WHERE auth_token = ?
+        LIMIT 1
+        """,
+        (token,)
+    )
+    row = cursor.fetchone()
+    conn.close()
+    if row:
+        cid, phone, status, is_time_valid = row
+        is_pro = (status == "ACTIVE") and bool(is_time_valid)
+        return {
+            "authenticated": True,
+            "is_admin": False,
+            "is_pro": is_pro,
+            "customer_id": cid,
+            "phone": phone or "",
+        }
+
+    if required:
+        raise HTTPException(status_code=401, detail="Token de usuário inválido ou expirado.")
+    return {"authenticated": False, "is_admin": False, "is_pro": False, "customer_id": None, "phone": None}
 
 def get_server_signing_key() -> str:
     global _CACHED_SIGNING_KEY
@@ -426,9 +544,14 @@ def verify_admin_token(request: Request) -> bool:
     return True
 
 def verify_asaas_webhook(request: Request):
-    """Valida o segredo do webhook Asaas (asaas-access-token) quando configurado."""
-    if not ASAAS_WEBHOOK_SECRET:
-        return
+    """Valida o segredo do webhook Asaas (asaas-access-token) em modo fail-closed em produção."""
+    if not _is_configured_secret(ASAAS_WEBHOOK_SECRET):
+        if ALLOW_UNAUTHENTICATED_DEV_WEBHOOKS and ENVIRONMENT != "production":
+            return
+        raise HTTPException(
+            status_code=503,
+            detail="Webhook Asaas não configurado: defina ASAAS_WEBHOOK_SECRET no servidor."
+        )
     incoming = (
         request.headers.get("asaas-access-token")
         or request.headers.get("x-asaas-access-token")
@@ -1389,10 +1512,39 @@ class OfferDecisionPayload(BaseModel):
     timestamp: int = 0
 
 @app.post("/api/offers/decision")
-async def save_offer_decision(payload: OfferDecisionPayload):
+async def save_offer_decision(payload: OfferDecisionPayload, request: Request):
     """
-    Registra decisão de oferta do entregador (Aceita/Recusada).
+    Registra decisão de oferta do entregador (Aceita/Recusada) no SQLite.
     """
+    client_ip = request.client.host if request.client else "unknown"
+    check_rate_limit(f"offer_decision:{client_ip}", max_requests=90, window_seconds=60)
+    caller = resolve_bearer_user_or_admin(request, required=False)
+    if request.headers.get("Authorization") and not caller["authenticated"]:
+        raise HTTPException(status_code=401, detail="Token de autenticação inválido.")
+
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute(
+        """
+        INSERT INTO offer_decisions (customer_id, offer_id, action, app_name, restaurant, value, distance_km, gain_per_km, source, reason, device_id)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        (
+            caller["customer_id"] or f"anon:{client_ip}",
+            payload.offerId[:120],
+            payload.action[:40],
+            payload.appName[:60],
+            payload.restaurant[:120],
+            float(payload.value or 0.0),
+            float(payload.distanceKm or 0.0),
+            float(payload.gainPerKm or 0.0),
+            payload.source[:60],
+            payload.reason[:240],
+            payload.deviceId[:120],
+        )
+    )
+    conn.commit()
+    conn.close()
     return {
         "success": True,
         "message": "Decisão registrada com sucesso no cluster Hostinger",
@@ -1416,7 +1568,31 @@ class VoiceCommandPayload(BaseModel):
     timestamp: int = 0
 
 @app.post("/api/voice/command")
-async def record_voice_command(payload: VoiceCommandPayload):
+async def record_voice_command(payload: VoiceCommandPayload, request: Request):
+    client_ip = request.client.host if request.client else "unknown"
+    check_rate_limit(f"voice_cmd:{client_ip}", max_requests=90, window_seconds=60)
+    caller = resolve_bearer_user_or_admin(request, required=False)
+    if request.headers.get("Authorization") and not caller["authenticated"]:
+        raise HTTPException(status_code=401, detail="Token de autenticação inválido.")
+
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute(
+        """
+        INSERT INTO voice_commands (customer_id, command, spoken_text, action_taken, confidence, mic_source)
+        VALUES (?, ?, ?, ?, ?, ?)
+        """,
+        (
+            caller["customer_id"] or f"anon:{client_ip}",
+            payload.command[:80],
+            payload.spokenText[:240],
+            payload.actionTaken[:120],
+            float(payload.confidence or 0.0),
+            payload.micSource[:60],
+        )
+    )
+    conn.commit()
+    conn.close()
     return {
         "success": True,
         "message": f"Comando '{payload.command}' processado pelo cluster",
@@ -1431,7 +1607,32 @@ class FcmTokenPayload(BaseModel):
     timestamp: int = 0
 
 @app.post("/api/fcm/token")
-async def register_fcm(payload: FcmTokenPayload):
+async def register_fcm(payload: FcmTokenPayload, request: Request):
+    client_ip = request.client.host if request.client else "unknown"
+    check_rate_limit(f"fcm_reg:{client_ip}", max_requests=30, window_seconds=60)
+    caller = resolve_bearer_user_or_admin(request, required=False)
+    if request.headers.get("Authorization") and not caller["authenticated"]:
+        raise HTTPException(status_code=401, detail="Token de autenticação inválido.")
+    clean_tok = (payload.token or "").strip()
+    if len(clean_tok) < 12:
+        raise HTTPException(status_code=400, detail="Token FCM inválido.")
+
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute(
+        """
+        INSERT INTO fcm_tokens (token, customer_id, device_id, driver_id, updated_at)
+        VALUES (?, ?, ?, ?, datetime('now'))
+        ON CONFLICT(token) DO UPDATE SET
+            customer_id = COALESCE(NULLIF(excluded.customer_id, ''), fcm_tokens.customer_id),
+            device_id = excluded.device_id,
+            driver_id = excluded.driver_id,
+            updated_at = datetime('now')
+        """,
+        (clean_tok[:512], caller["customer_id"] or "", payload.deviceId[:120], payload.driverId[:120])
+    )
+    conn.commit()
+    conn.close()
     return {
         "success": True,
         "message": "Token FCM registrado na VPS",
@@ -1440,8 +1641,15 @@ async def register_fcm(payload: FcmTokenPayload):
     }
 
 def _resolve_plan_spec(raw_plan: Optional[str]) -> Dict[str, Any]:
-    normalized = (raw_plan or "PRO_WEEKLY").strip().upper()
-    return SAAS_PLAN_CATALOG.get(normalized, SAAS_PLAN_CATALOG["PRO_WEEKLY"])
+    if raw_plan is None or not str(raw_plan).strip():
+        return SAAS_PLAN_CATALOG["PRO_WEEKLY"]
+    normalized = str(raw_plan).strip().upper()
+    if normalized not in SAAS_PLAN_CATALOG:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Plano inválido: '{raw_plan}'. Planos aceitos: PRO_WEEKLY, PRO_MONTHLY, PRO_ANNUAL."
+        )
+    return SAAS_PLAN_CATALOG[normalized]
 
 def _is_asaas_configured() -> bool:
     if not ASAAS_API_KEY:
@@ -1531,14 +1739,19 @@ def _activate_paid_order(
     event: str = "PAYMENT_RECEIVED"
 ) -> Dict[str, Any]:
     cursor = conn.cursor()
-    cursor.execute("SELECT payment_id FROM processed_payments WHERE payment_id = ?", (payment_id,))
-    if cursor.fetchone():
-        cursor.execute("SELECT activation_key FROM users WHERE customer_id = ? LIMIT 1", (customer_id,))
+    # Idempotência atômica segura mesmo com múltiplos workers Uvicorn
+    cursor.execute(
+        "INSERT OR IGNORE INTO processed_payments (payment_id, customer_id, value, event) VALUES (?, ?, ?, ?)",
+        (payment_id, customer_id, value, event)
+    )
+    if cursor.rowcount == 0:
+        cursor.execute("SELECT activation_key, auth_token FROM users WHERE customer_id = ? LIMIT 1", (customer_id,))
         existing_row = cursor.fetchone()
         return {
             "already_processed": True,
             "payment_id": payment_id,
-            "activation_key": existing_row[0] if existing_row else ""
+            "activation_key": existing_row[0] if existing_row else "",
+            "auth_token": existing_row[1] if existing_row else "",
         }
 
     cursor.execute("SELECT plan_key, days_granted, customer_phone FROM pix_orders WHERE payment_id = ? LIMIT 1", (payment_id,))
@@ -1554,15 +1767,10 @@ def _activate_paid_order(
         elif value >= 85.0:
             plan_type, days_granted = "PRO_MONTHLY", 30
         else:
-            plan_type, days_granted = "PLANO_SEMANAL_PIX", 7
+            plan_type, days_granted = "PRO_WEEKLY", 7
 
-    cursor.execute(
-        "INSERT OR REPLACE INTO processed_payments (payment_id, customer_id, value, event) VALUES (?, ?, ?, ?)",
-        (payment_id, customer_id, value, event)
-    )
-
-    activation_key = f"JARVIS-PRO-{secrets.token_hex(4).upper()}"
-    auth_token = f"jrv_tok_{secrets.token_hex(16)}"
+    new_activation_key = f"JARVIS-PRO-{secrets.token_hex(4).upper()}"
+    new_auth_token = f"jrv_tok_{secrets.token_hex(16)}"
     expires_modifier = f"+{days_granted} days"
     cursor.execute('''
         INSERT INTO users (customer_id, phone, status, plan_type, activation_key, auth_token, last_payment_date, expires_at)
@@ -1570,11 +1778,30 @@ def _activate_paid_order(
         ON CONFLICT(customer_id) DO UPDATE SET
             status = 'ACTIVE',
             plan_type = excluded.plan_type,
-            activation_key = excluded.activation_key,
-            auth_token = excluded.auth_token,
+            phone = COALESCE(NULLIF(excluded.phone, ''), users.phone),
+            activation_key = COALESCE(NULLIF(users.activation_key, ''), excluded.activation_key),
+            auth_token = COALESCE(NULLIF(users.auth_token, ''), excluded.auth_token),
             last_payment_date = datetime('now'),
-            expires_at = datetime('now', ?)
-    ''', (customer_id, customer_phone, plan_type, activation_key, auth_token, expires_modifier, expires_modifier))
+            expires_at = CASE
+                WHEN users.expires_at IS NOT NULL AND datetime(users.expires_at) > datetime('now')
+                    THEN datetime(users.expires_at, ?)
+                ELSE datetime('now', ?)
+            END
+    ''', (
+        customer_id,
+        customer_phone,
+        plan_type,
+        new_activation_key,
+        new_auth_token,
+        expires_modifier,
+        expires_modifier,
+        expires_modifier,
+    ))
+
+    cursor.execute("SELECT activation_key, auth_token FROM users WHERE customer_id = ? LIMIT 1", (customer_id,))
+    persisted_user = cursor.fetchone()
+    activation_key = (persisted_user[0] if persisted_user and persisted_user[0] else new_activation_key)
+    auth_token = (persisted_user[1] if persisted_user and persisted_user[1] else new_auth_token)
 
     cursor.execute(
         "UPDATE pix_orders SET status = 'RECEIVED', activation_key = ?, updated_at = datetime('now') WHERE payment_id = ?",
@@ -1605,7 +1832,7 @@ def _activate_paid_order(
 async def asaas_webhook(request: Request):
     """
     Endpoint principal para recepção de notificações HTTP do Asaas.
-    Valida ASAAS_WEBHOOK_SECRET e garante idempotência via processed_payments.
+    Valida ASAAS_WEBHOOK_SECRET e garante idempotência via processed_webhook_events e processed_payments.
     """
     verify_asaas_webhook(request)
     try:
@@ -1613,25 +1840,38 @@ async def asaas_webhook(request: Request):
     except Exception:
         raise HTTPException(status_code=400, detail="Invalid JSON payload")
 
-    event = payload.get("event")
-    payment = payload.get("payment", {})
-    customer_id = payment.get("customer")
+    event = str(payload.get("event") or "").strip()
+    payment = payload.get("payment") or {}
+    customer_id = str(payment.get("customer") or "").strip()
+    payment_id = str(payment.get("id") or "").strip()
     value = float(payment.get("value", 0.0) or 0.0)
-    customer_phone = payment.get("mobilePhone") or payment.get("phone") or ""
+    customer_phone = str(payment.get("mobilePhone") or payment.get("phone") or "").strip()
+
+    if event in ("PAYMENT_RECEIVED", "PAYMENT_CONFIRMED", "PAYMENT_OVERDUE") and (not payment_id or not customer_id):
+        raise HTTPException(status_code=400, detail="Webhook Asaas inválido: payment.id e payment.customer obrigatórios.")
 
     conn = get_db()
     cursor = conn.cursor()
 
+    webhook_event_id = str(payload.get("id") or f"{event}:{payment_id}")
+    cursor.execute(
+        "INSERT OR IGNORE INTO processed_webhook_events (event_id, source, event_type) VALUES (?, 'asaas', ?)",
+        (webhook_event_id, event)
+    )
+    if cursor.rowcount == 0:
+        conn.commit()
+        conn.close()
+        return {"status": "already_processed", "event": event, "payment_id": payment_id}
+
     cursor.execute(
         "INSERT INTO webhook_logs (event, customer_id, value, raw_payload) VALUES (?, ?, ?, ?)",
-        (event, customer_id, value, str(payload))
+        (event, customer_id, value, json.dumps({"event": event, "payment_id": payment_id, "customer": customer_id, "value": value}))
     )
-
-    payment_id = payment.get("id") or f"{customer_id}_{event}_{int(time.time() // 60)}"
 
     if event in ("PAYMENT_RECEIVED", "PAYMENT_CONFIRMED"):
         act = _activate_paid_order(conn, payment_id, customer_id, value, customer_phone, event=event)
         if act["already_processed"]:
+            conn.commit()
             conn.close()
             return {"status": "already_processed", "payment_id": payment_id}
 
@@ -1667,6 +1907,7 @@ async def asaas_webhook(request: Request):
         if customer_phone:
             send_evolution_whatsapp(customer_phone, retention_message)
 
+    conn.commit()
     conn.close()
     return {"status": "success", "event": event, "customer": customer_id}
 
@@ -1766,12 +2007,13 @@ def _execute_real_asaas_pix_checkout(data: CreatePixCheckoutRequest) -> Dict[str
         if not invoice_url:
             raise HTTPException(status_code=502, detail="Asaas não retornou link de checkout web (invoiceUrl).")
 
+    status_token = f"chk_{secrets.token_urlsafe(24)}"
     conn = get_db()
     cursor = conn.cursor()
     cursor.execute('''
         INSERT OR REPLACE INTO pix_orders
-        (payment_id, subscription_id, customer_id, customer_name, customer_phone, plan_key, amount_brl, days_granted, status, pix_payload, pix_encoded_image, invoice_url, expiration_date, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', ?, ?, ?, ?, datetime('now'))
+        (payment_id, subscription_id, customer_id, customer_name, customer_phone, plan_key, amount_brl, days_granted, status, pix_payload, pix_encoded_image, invoice_url, expiration_date, status_token, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', ?, ?, ?, ?, ?, datetime('now'))
     ''', (
         payment_id,
         subscription_id,
@@ -1784,7 +2026,8 @@ def _execute_real_asaas_pix_checkout(data: CreatePixCheckoutRequest) -> Dict[str
         pix_payload,
         encoded_image,
         invoice_url,
-        expiration_date
+        expiration_date,
+        status_token
     ))
     conn.commit()
     conn.close()
@@ -1803,6 +2046,7 @@ def _execute_real_asaas_pix_checkout(data: CreatePixCheckoutRequest) -> Dict[str
         "encodedImage": encoded_image,
         "invoiceUrl": invoice_url,
         "expirationDate": expiration_date,
+        "statusToken": status_token,
         "status": "PENDING"
     }
 
@@ -1825,9 +2069,11 @@ async def create_subscription(data: CreatePixCheckoutRequest, request: Request):
     return _execute_real_asaas_pix_checkout(data)
 
 @app.get("/api/check-pix-status")
-def check_pix_status(id: str, request: Request):
+def check_pix_status(id: str, request: Request, token: Optional[str] = None):
     """
-    Consulta liquidação real da cobrança PIX no banco local e, se pendente, na API oficial do Asaas.
+    Consulta liquidação real da cobrança PIX no banco local e no Asaas.
+    Só retorna activationKey/authToken para quem detém o statusToken da sessão de checkout,
+    auth_token do titular ou token Admin.
     """
     client_ip = request.client.host if request.client else "unknown"
     check_rate_limit(f"pix_status:{client_ip}", max_requests=60, window_seconds=60)
@@ -1836,22 +2082,45 @@ def check_pix_status(id: str, request: Request):
     if not clean_id:
         raise HTTPException(status_code=400, detail="Identificador da cobrança PIX obrigatório.")
 
+    provided_checkout_tok = (token or request.headers.get("X-Checkout-Token") or "").strip()
+    caller = resolve_bearer_user_or_admin(request, required=False)
+
     conn = get_db()
     cursor = conn.cursor()
     cursor.execute(
-        "SELECT payment_id, customer_id, amount_brl, status, activation_key, customer_phone FROM pix_orders WHERE payment_id = ? OR subscription_id = ? ORDER BY created_at DESC LIMIT 1",
+        "SELECT payment_id, customer_id, amount_brl, status, activation_key, customer_phone, status_token FROM pix_orders WHERE payment_id = ? OR subscription_id = ? ORDER BY created_at DESC LIMIT 1",
         (clean_id, clean_id)
     )
     row = cursor.fetchone()
+    order_customer_id = row[1] if row else ""
+    expected_checkout_tok = (row[6] if (row and len(row) > 6 and row[6]) else "")
+    has_checkout_secret = bool(
+        expected_checkout_tok
+        and provided_checkout_tok
+        and hmac.compare_digest(provided_checkout_tok, expected_checkout_tok)
+    )
+    is_owner_or_admin = bool(
+        caller["is_admin"]
+        or (caller["authenticated"] and order_customer_id and caller["customer_id"] == order_customer_id)
+        or has_checkout_secret
+    )
 
     if row and row[3] in ("RECEIVED", "CONFIRMED", "RECEIVED_IN_CASH"):
+        user_auth_tok = ""
+        if is_owner_or_admin and order_customer_id:
+            cursor.execute("SELECT auth_token FROM users WHERE customer_id = ? LIMIT 1", (order_customer_id,))
+            u_row = cursor.fetchone()
+            user_auth_tok = (u_row[0] if u_row and u_row[0] else "")
         conn.close()
-        return {
+        resp_body: Dict[str, Any] = {
             "confirmed": True,
             "status": row[3],
-            "activationKey": row[4] or "",
             "message": "Pagamento PIX confirmado! Licença PRO ativada."
         }
+        if is_owner_or_admin:
+            resp_body["activationKey"] = row[4] or ""
+            resp_body["authToken"] = user_auth_tok
+        return resp_body
 
     target_pay_id = row[0] if row else clean_id
     if target_pay_id.startswith("pay_") and _is_asaas_configured():
@@ -1862,18 +2131,21 @@ def check_pix_status(id: str, request: Request):
                 act = _activate_paid_order(
                     conn=conn,
                     payment_id=target_pay_id,
-                    customer_id=str(remote.get("customer") or (row[1] if row else "")),
+                    customer_id=str(remote.get("customer") or order_customer_id),
                     value=float(remote.get("value") or (row[2] if row else 0.0) or 0.0),
                     customer_phone=(row[5] if row else "") or "",
                     event="PAYMENT_RECEIVED"
                 )
                 conn.close()
-                return {
+                resp_body = {
                     "confirmed": True,
                     "status": remote_status,
-                    "activationKey": act.get("activation_key", ""),
                     "message": "Pagamento PIX confirmado em tempo real no Asaas!"
                 }
+                if is_owner_or_admin:
+                    resp_body["activationKey"] = act.get("activation_key", "")
+                    resp_body["authToken"] = act.get("auth_token", "")
+                return resp_body
             elif remote_status in ("OVERDUE", "REFUNDED", "DELETED"):
                 cursor.execute(
                     "UPDATE pix_orders SET status = ?, updated_at = datetime('now') WHERE payment_id = ?",
@@ -1897,35 +2169,46 @@ def check_pix_status(id: str, request: Request):
     }
 
 @app.get("/api/v1/subscription/status/{customer_id}")
-def get_subscription_status(customer_id: str):
+def get_subscription_status(customer_id: str, request: Request):
+    caller = resolve_bearer_user_or_admin(request, required=True)
+    if not caller["is_admin"] and caller["customer_id"] != customer_id:
+        raise HTTPException(status_code=403, detail="Acesso negado ao status de outro assinante.")
+
     conn = get_db()
     cursor = conn.cursor()
-    cursor.execute("SELECT status, plan_type, activation_key, expires_at FROM users WHERE customer_id = ?", (customer_id,))
+    cursor.execute("SELECT status, plan_type, expires_at FROM users WHERE customer_id = ?", (customer_id,))
     row = cursor.fetchone()
     conn.close()
 
     if not row:
         return {"customer_id": customer_id, "status": "NOT_FOUND", "is_active": False}
 
-    status, plan_type, key, expires_at = row
+    status, plan_type, expires_at = row
     return {
         "customer_id": customer_id,
         "status": status,
         "is_active": (status == "ACTIVE"),
         "plan_type": plan_type,
-        "activation_key": key,
         "expires_at": expires_at
     }
 
 @app.get("/api/check-subscription")
 def check_subscription_by_phone(phone: str, request: Request):
-    """Consulta assinatura ativa vinculada ao telefone informado."""
+    """Consulta assinatura ativa vinculada ao telefone (requer token de usuário titular ou Admin)."""
     client_ip = request.client.host if request.client else "unknown"
     check_rate_limit(f"check_sub:{client_ip}", max_requests=30, window_seconds=60)
+    caller = resolve_bearer_user_or_admin(request, required=True)
+
     clean_phone = "".join(ch for ch in (phone or "") if ch.isdigit())
     if len(clean_phone) < 10:
         return {"isPaid": False, "isTrialActive": False, "daysRemaining": 0, "message": "Telefone inválido"}
     local_phone = clean_phone[2:] if clean_phone.startswith("55") and len(clean_phone) >= 12 else clean_phone
+
+    if not caller["is_admin"]:
+        caller_phone = "".join(ch for ch in (caller.get("phone") or "") if ch.isdigit())
+        caller_local = caller_phone[2:] if caller_phone.startswith("55") and len(caller_phone) >= 12 else caller_phone
+        if not caller_local or caller_local != local_phone:
+            raise HTTPException(status_code=403, detail="Não autorizado a consultar assinatura de outro telefone.")
 
     conn = get_db()
     cursor = conn.cursor()
@@ -1970,31 +2253,32 @@ class TokenVerifyRequest(BaseModel):
 @app.post("/api/v1/subscription/verify-token")
 async def verify_subscription_token(request: Request, body: Optional[TokenVerifyRequest] = None):
     """
-    Valida token de assinatura Pro autenticado via HTTPS com assinatura HMAC do servidor.
-    Substitui o processamento local de webhooks no app por verificação segura no backend.
+    Valida token de assinatura Pro autenticado (auth_token ou activation_key) com assinatura HMAC do servidor.
+    Nunca aceita customer_id público como credencial de autenticação.
     """
+    client_ip = request.client.host if request.client else "unknown"
+    check_rate_limit(f"verify_token:{client_ip}", max_requests=30, window_seconds=60)
+
     token = ""
-    device_id = ""
     if body:
-        token = body.token or ""
-        device_id = body.deviceId or ""
+        token = (body.token or "").strip()
 
     if not token:
         auth_header = request.headers.get("Authorization", "")
         if auth_header.startswith("Bearer "):
             token = auth_header[7:].strip()
 
-    if not token:
-        raise HTTPException(status_code=400, detail="Token de autenticação não fornecido.")
+    if not token or len(token) < 8:
+        raise HTTPException(status_code=400, detail="Token de autenticação inválido ou não fornecido.")
 
     conn = get_db()
     cursor = conn.cursor()
     cursor.execute('''
         SELECT customer_id, phone, status, plan_type, activation_key, auth_token, expires_at 
         FROM users 
-        WHERE auth_token = ? OR activation_key = ? OR customer_id = ?
+        WHERE auth_token = ? OR activation_key = ?
         LIMIT 1
-    ''', (token, token, token))
+    ''', (token, token))
     row = cursor.fetchone()
 
     if not row:
@@ -2009,22 +2293,23 @@ async def verify_subscription_token(request: Request, body: Optional[TokenVerify
 
     customer_id, phone, status, plan_type, activation_key, auth_token, expires_at = row
 
-    # Checa expiração via SQL datetime
     cursor.execute("SELECT (datetime(?) > datetime('now')) as is_valid", (expires_at,))
     valid_row = cursor.fetchone()
     is_time_valid = bool(valid_row[0]) if (valid_row and expires_at) else False
-
     is_active = (status == "ACTIVE") and is_time_valid
 
-    # Se expirou mas ainda estava marcado como ACTIVE, atualiza para OVERDUE
     if not is_time_valid and status == "ACTIVE":
         cursor.execute("UPDATE users SET status = 'OVERDUE' WHERE customer_id = ?", (customer_id,))
         conn.commit()
         status = "OVERDUE"
 
+    if is_active and not auth_token:
+        auth_token = f"jrv_tok_{secrets.token_hex(16)}"
+        cursor.execute("UPDATE users SET auth_token = ? WHERE customer_id = ?", (auth_token, customer_id))
+        conn.commit()
+
     conn.close()
 
-    # Gera assinatura HMAC SHA-256 do servidor para evitar adulteração client-side
     sign_payload = f"{customer_id}:{plan_type}:{status}:{expires_at}"
     server_sig = hmac.new(
         get_server_signing_key().encode("utf-8"),
@@ -2038,7 +2323,7 @@ async def verify_subscription_token(request: Request, body: Optional[TokenVerify
         "isActive": is_active,
         "status": status,
         "customerId": customer_id,
-        "planType": plan_type or "PLANO_SEMANAL_PIX",
+        "planType": plan_type or "PRO_WEEKLY",
         "activationKey": activation_key,
         "authToken": auth_token or token,
         "expiresAt": expires_at,
@@ -2053,20 +2338,24 @@ class KeyActivationRequest(BaseModel):
 @app.post("/api/v1/subscription/activate-key")
 async def activate_license_key(data: KeyActivationRequest, request: Request):
     """
-    Ativa uma chave de licença gerada após confirmação no Asaas,
-    vinculando o dispositivo e gerando um auth_token autenticado de longa duração.
+    Ativa uma chave de licença exclusiva gerada após confirmação no Asaas,
+    vinculando o dispositivo e gerando um auth_token autenticado.
+    Nunca aceita customer_id como substituto da chave de ativação.
     """
     client_ip = request.client.host if request.client else "unknown"
     check_rate_limit(f"activate_key:{client_ip}", max_requests=10, window_seconds=60)
     clean_key = data.activationKey.strip().upper()
+    if len(clean_key) < 8:
+        raise HTTPException(status_code=400, detail="Chave de ativação inválida.")
+
     conn = get_db()
     cursor = conn.cursor()
     cursor.execute('''
         SELECT customer_id, status, plan_type, expires_at, auth_token 
         FROM users 
-        WHERE UPPER(activation_key) = ? OR UPPER(customer_id) = ?
+        WHERE UPPER(activation_key) = ?
         LIMIT 1
-    ''', (clean_key, clean_key))
+    ''', (clean_key,))
     row = cursor.fetchone()
 
     if not row:
@@ -2136,10 +2425,10 @@ def audit_financial_split(request: Request):
     }
 
 # ---------------------------------------------------------
-# SCHEMAS PYDANTIC PARA O BRAIN ENGINE (GEMINI 1.5 FLASH)
+# SCHEMAS PYDANTIC PARA O BRAIN ENGINE (GEMINI 2.5 FLASH)
 # ---------------------------------------------------------
 class RideAnalysisRequest(BaseModel):
-    user_id: str
+    user_id: Optional[str] = ""
     notification_text: str  # Ex: "iFood: Nova entrega R$ 6,00 - Distância: 9.5 km"
 
 class EnxameRequest(BaseModel):
@@ -2234,7 +2523,16 @@ async def delete_user_account_data(data: AccountDeletionRequest, request: Reques
 async def analyze_ride(data: RideAnalysisRequest, request: Request):
     client_ip = request.client.host if request.client else "unknown"
     check_rate_limit(f"analyze_ride:{client_ip}", max_requests=30, window_seconds=60)
-    plan_tier = enforce_ai_quota_and_log(data.user_id, "analyze_ride", estimated_cost_brl=0.002)
+    caller = resolve_bearer_user_or_admin(request, required=False)
+    if request.headers.get("Authorization") and not caller["authenticated"]:
+        raise HTTPException(status_code=401, detail="Token de autenticação inválido para análise de corrida.")
+    quota_uid = caller["customer_id"] if caller["authenticated"] else f"anon:{client_ip}"
+    plan_tier = enforce_ai_quota_and_log(
+        quota_uid,
+        "analyze_ride",
+        estimated_cost_brl=0.002,
+        is_verified_pro=caller["is_pro"],
+    )
     model = get_gemini_model()
     if not model:
         # Fallback inteligente local caso chave do Gemini ainda não tenha sido exportada na VPS
@@ -2491,10 +2789,24 @@ async def handle_whatsapp_lead_webhook(request: Request):
     1) Aceita payload direto: {"phone": "...", "message": "..."}
     2) Aceita eventos oficiais da Evolution API v2 (event: "messages.upsert").
     """
+    client_ip = request.client.host if request.client else "unknown"
+    check_rate_limit(f"wa_webhook:{client_ip}", max_requests=120, window_seconds=60)
     try:
         payload = await request.json()
     except Exception:
         raise HTTPException(status_code=400, detail="JSON inválido no webhook do WhatsApp")
+
+    if _is_configured_secret(EVOLUTION_WEBHOOK_SECRET):
+        incoming_wa_secret = (
+            request.headers.get("x-webhook-secret")
+            or request.headers.get("apikey")
+            or str(payload.get("apikey") or "")
+        ).strip()
+        if not incoming_wa_secret or not hmac.compare_digest(incoming_wa_secret, EVOLUTION_WEBHOOK_SECRET):
+            raise HTTPException(status_code=401, detail="Webhook Evolution/WhatsApp não autorizado.")
+    elif payload.get("apikey") and _is_configured_secret(EVOLUTION_API_KEY):
+        if not hmac.compare_digest(str(payload.get("apikey")).strip(), EVOLUTION_API_KEY):
+            raise HTTPException(status_code=401, detail="API Key do webhook Evolution inválida.")
 
     phone = ""
     message_text = ""
@@ -2755,10 +3067,16 @@ async def verify_meta_webhook(request: Request):
 
 @app.post("/webhook/meta")
 async def receive_meta_webhook(request: Request):
-    """Recebe comentários e DMs do Instagram/Facebook com verificação HMAC SHA-256 opcional via META_APP_SECRET."""
+    """Recebe comentários e DMs do Instagram/Facebook com verificação obrigatória HMAC SHA-256 via META_APP_SECRET."""
     raw_body = await request.body()
     app_secret = MetaOrganicEngine.get_credentials().get("app_secret", "")
-    if app_secret:
+    if not _is_configured_secret(app_secret):
+        if not (ALLOW_UNAUTHENTICATED_DEV_WEBHOOKS and ENVIRONMENT != "production"):
+            raise HTTPException(
+                status_code=503,
+                detail="Webhook Meta não configurado: defina META_APP_SECRET no servidor."
+            )
+    else:
         sig_header = request.headers.get("X-Hub-Signature-256", "").strip()
         expected_sig = "sha256=" + hmac.new(
             app_secret.encode("utf-8"),

@@ -113,7 +113,11 @@ class SubscriptionRepository(
             val customerId = _licenseState.value.customerId
 
             try {
-                val token = SubscriptionManager.getAuthToken() ?: customerId
+                val token = SubscriptionManager.getAuthToken()?.trim()
+                if (token.isNullOrBlank()) {
+                    handleSyncFailure("Assinatura sem token autenticado local.")
+                    return@launch
+                }
                 val response = apiService.verifySubscriptionToken(
                     TokenVerifyRequest(token = token, deviceId = android.os.Build.MODEL)
                 )

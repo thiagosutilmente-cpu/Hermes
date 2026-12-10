@@ -295,14 +295,13 @@ object SubscriptionManager {
      */
     suspend fun verifySubscriptionWithServer(context: Context): Boolean = withContext(Dispatchers.IO) {
         if (!::prefs.isInitialized) initialize(context)
-        val authToken = getAuthToken()
+        val authToken = getAuthToken()?.trim()
         val custId = getCustomerId()
-        val hasServerIdentity = !authToken.isNullOrBlank() || (custId.isNotBlank() && custId != "cus_pilot_sp_01")
-        if (!hasServerIdentity) {
+        if (authToken.isNullOrBlank()) {
             return@withContext _subscriptionState.value.isActive
         }
 
-        val token = authToken ?: custId
+        val token = authToken
         val apiService = com.example.network.NetworkModule.provideApiService()
 
         try {

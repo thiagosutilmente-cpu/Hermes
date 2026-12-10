@@ -234,7 +234,11 @@ class RadarFirebaseMessagingService : FirebaseMessagingService() {
                         pickupAddress = "Av. Paulista, 1200",
                         dropoffAddress = "Rua Augusta, 1800",
                         value = payout1,
-                        distanceKm = 3.0
+                        distanceKm = 3.0,
+                        pickupLat = -23.5615,
+                        pickupLng = -46.6558,
+                        dropoffLat = -23.5532,
+                        dropoffLng = -46.6612
                     )
                 ))
                 poolEngine.ingestPoolOffers(app2, listOf(
@@ -245,7 +249,11 @@ class RadarFirebaseMessagingService : FirebaseMessagingService() {
                         pickupAddress = "Av. Paulista, 800",
                         dropoffAddress = "Alameda Lorena, 1400",
                         value = payout2,
-                        distanceKm = 2.8
+                        distanceKm = 2.8,
+                        pickupLat = -23.5640,
+                        pickupLng = -46.6530,
+                        dropoffLat = -23.5600,
+                        dropoffLng = -46.6640
                     )
                 ))
             } catch (_: Exception) {}
@@ -601,19 +609,27 @@ class RadarFirebaseMessagingService : FirebaseMessagingService() {
                 appName = app1,
                 packageName = if (app1.contains("ifood", ignoreCase = true)) "com.ifood.entregador" else "com.didiglobal.driver",
                 restaurantName = restaurant1,
-                pickupAddress = data["pickup1"] ?: "Av. Paulista, 1200",
-                dropoffAddress = data["dropoff1"] ?: "Rua Augusta, 1800",
+                pickupAddress = data["pickup1"] ?: "",
+                dropoffAddress = data["dropoff1"] ?: "",
                 value = payout1,
-                distanceKm = dist1
+                distanceKm = dist1,
+                pickupLat = data["pickup1_lat"]?.toDoubleOrNull() ?: Double.NaN,
+                pickupLng = data["pickup1_lng"]?.toDoubleOrNull() ?: Double.NaN,
+                dropoffLat = data["dropoff1_lat"]?.toDoubleOrNull() ?: Double.NaN,
+                dropoffLng = data["dropoff1_lng"]?.toDoubleOrNull() ?: Double.NaN
             )
             val offer2 = ScreenPoolOffer(
                 appName = app2,
                 packageName = if (app2.contains("ifood", ignoreCase = true)) "com.ifood.entregador" else "com.didiglobal.driver",
                 restaurantName = restaurant2,
-                pickupAddress = data["pickup2"] ?: "Av. Paulista, 800",
-                dropoffAddress = data["dropoff2"] ?: "Alameda Lorena, 1400",
+                pickupAddress = data["pickup2"] ?: "",
+                dropoffAddress = data["dropoff2"] ?: "",
                 value = payout2,
-                distanceKm = dist2
+                distanceKm = dist2,
+                pickupLat = data["pickup2_lat"]?.toDoubleOrNull() ?: Double.NaN,
+                pickupLng = data["pickup2_lng"]?.toDoubleOrNull() ?: Double.NaN,
+                dropoffLat = data["dropoff2_lat"]?.toDoubleOrNull() ?: Double.NaN,
+                dropoffLng = data["dropoff2_lng"]?.toDoubleOrNull() ?: Double.NaN
             )
             poolEngine.ingestPoolOffers(app1, listOf(offer1))
             poolEngine.ingestPoolOffers(app2, listOf(offer2))

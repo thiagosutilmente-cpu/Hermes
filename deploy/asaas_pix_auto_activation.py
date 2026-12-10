@@ -134,6 +134,7 @@ class AsaasPixAutoActivation:
         if not clean_phone.startswith("55") and len(clean_phone) in [10, 11]:
             clean_phone = "55" + clean_phone
 
+        apk_url = os.getenv("APK_DOWNLOAD_URL", "http://187.77.248.73/RadarCoordinator.apk")
         welcome_msg = (
             "🎉 *PAGAMENTO CONFIRMADO COM SUCESSO!* 🏍️💨\n\n"
             f"Recebemos seu Pix de R$ {value:.2f} via Asaas no sistema.\n\n"
@@ -142,8 +143,8 @@ class AsaasPixAutoActivation:
             "• Alerta sonoro com tela apagada ativo\n"
             "• Suporte prioritário na rede\n\n"
             "📲 *Baixe e instale seu aplicativo VIP agora:*\n"
-            "http://187.77.248.73:8000/download/radar_coordinator.apk\n\n"
-            "Ao abrir o app, digite seu número de celular para entrar direto com status VIP liberado. "
+            f"{apk_url}\n\n"
+            "Ao abrir o app, digite sua chave de ativação para entrar com status PRO liberado. "
             "Bora rodar protegido hoje!"
         )
 

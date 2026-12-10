@@ -5,6 +5,8 @@ import android.location.Location
 import android.util.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -27,10 +29,10 @@ data class ScreenPoolOffer(
     val value: Double,
     val distanceKm: Double,
     val estimatedMinutes: Int = (distanceKm * 3.5).roundToInt().coerceAtLeast(8),
-    val pickupLat: Double = -23.561684,
-    val pickupLng: Double = -46.655981,
-    val dropoffLat: Double = -23.561684 + (distanceKm * 0.007),
-    val dropoffLng: Double = -46.655981 + (distanceKm * 0.007),
+    val pickupLat: Double = Double.NaN,
+    val pickupLng: Double = Double.NaN,
+    val dropoffLat: Double = Double.NaN,
+    val dropoffLng: Double = Double.NaN,
     val actionText: String = "Aceitar",
     val timestamp: Long = System.currentTimeMillis(),
     val category: RideDeliveryCategory = OfferCategoryClassifier.classify(
@@ -39,7 +41,18 @@ data class ScreenPoolOffer(
         restaurantOrTitle = restaurantName,
         pickupAddress = pickupAddress
     )
-)
+) {
+    fun hasValidCoordinates(): Boolean {
+        val coords = doubleArrayOf(pickupLat, pickupLng, dropoffLat, dropoffLng)
+        for (c in coords) {
+            if (!c.isFinite()) return false
+        }
+        if (pickupLat !in -90.0..90.0 || dropoffLat !in -90.0..90.0) return false
+        if (pickupLng !in -180.0..180.0 || dropoffLng !in -180.0..180.0) return false
+        if ((pickupLat == 0.0 && pickupLng == 0.0) || (dropoffLat == 0.0 && dropoffLng == 0.0)) return false
+        return true
+    }
+}
 
 /**
  * Combo de entrega resultante da mesclagem profunda entre pedidos compatíveis no mesmo corredor.
@@ -138,6 +151,8 @@ class DeepOrderPoolMergingEngine private constructor(private val context: Contex
 
     // Conjunto de IDs de combos dispensados manualmente pelo motoboy (evita reaparecimento cíclico)
     private val dismissedComboIds = mutableSetOf<String>()
+    private val engineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private var recalcJob: Job? = null
 
     init {
         syncPreferencesFromStorage()
@@ -278,8 +293,15 @@ class DeepOrderPoolMergingEngine private constructor(private val context: Contex
         val cutoff = System.currentTimeMillis() - retentionMillis
         currentList.removeAll { it.timestamp < cutoff }
 
-        // Adiciona as novas filtrando dados corrompidos ou zerados
-        val validOffers = offers.filter { it.value > 0.0 && it.distanceKm > 0.05 && it.distanceKm.isFinite() }
+        // Adiciona as novas filtrando dados corrompidos, zerados ou sem coordenadas reais de GPS
+        val validOffers = offers.filter {
+            it.value > 0.0 && it.distanceKm > 0.05 && it.distanceKm.isFinite() && it.hasValidCoordinates()
+        }
+        if (validOffers.size < offers.size) {
+            Log.d(TAG, "Ignoradas ${offers.size - validOffers.size} ofertas de $appName sem coordenadas geográficas reais.")
+        }
+        if (validOffers.isEmpty()) return
+
         currentList.addAll(validOffers)
         _scannedPoolOffers.value = currentList.distinctBy { "${it.appName}_${it.restaurantName}_${it.category.id}_${it.value}" }
         _lastScanTimestamp.value = System.currentTimeMillis()
@@ -302,7 +324,8 @@ class DeepOrderPoolMergingEngine private constructor(private val context: Contex
             return
         }
 
-        CoroutineScope(Dispatchers.Default).launch {
+        recalcJob?.cancel()
+        recalcJob = engineScope.launch {
             val fuelPrice = FuelManager.currentFuelPrice.coerceAtLeast(1.0)
             val kmPerLiter = max(FuelManager.getEffectiveKmPerLiter(), 10.0)
             val costPerKm = (fuelPrice / kmPerLiter).coerceAtLeast(0.01)
@@ -391,9 +414,14 @@ class DeepOrderPoolMergingEngine private constructor(private val context: Contex
         costPerKm: Double,
         currentLoc: LocationSpeedState
     ): MergedDeliveryCombo? {
+        if (!o1.hasValidCoordinates() || !o2.hasValidCoordinates()) {
+            return null
+        }
         val grossRev = o1.value + o2.value
-        val driverLat = if (currentLoc.latitude != 0.0) currentLoc.latitude else -23.561684
-        val driverLng = if (currentLoc.longitude != 0.0) currentLoc.longitude else -46.655981
+        val hasDriverGps = currentLoc.latitude.isFinite() && currentLoc.longitude.isFinite() &&
+            (currentLoc.latitude != 0.0 || currentLoc.longitude != 0.0)
+        val driverLat = if (hasDriverGps) currentLoc.latitude else o1.pickupLat
+        val driverLng = if (hasDriverGps) currentLoc.longitude else o1.pickupLng
         val driverSpeed = currentLoc.calculatedSpeedKmh
 
         // 1. Distância geodésica preliminar entre pontos de coleta, entrega e encadeamento

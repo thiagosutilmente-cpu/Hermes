@@ -26,6 +26,8 @@ object JarvisVpsApiClient {
             .ifBlank { DEFAULT_SERVER_URL }
     }
 
+    private val checkoutTokensById = java.util.concurrent.ConcurrentHashMap<String, String>()
+
     data class PixResponse(
         val success: Boolean,
         val valor: String,
@@ -34,6 +36,7 @@ object JarvisVpsApiClient {
         val paymentId: String = "",
         val encodedImage: String = "",
         val invoiceUrl: String = "",
+        val statusToken: String = "",
         val isRecurrentPix: Boolean = true,
         val recurrenceInterval: String = "WEEKLY",
         val errorMessage: String? = null
@@ -95,14 +98,22 @@ object JarvisVpsApiClient {
             if (responseCode in 200..299) {
                 val json = JSONObject(responseText)
                 val pixCode = json.optString("pixCopiaECola", "")
+                val paymentIdVal = json.optString("paymentId", "")
+                val subIdVal = json.optString("subscriptionId", paymentIdVal)
+                val statusTok = json.optString("statusToken", "")
+                if (statusTok.isNotBlank()) {
+                    if (paymentIdVal.isNotBlank()) checkoutTokensById[paymentIdVal] = statusTok
+                    if (subIdVal.isNotBlank()) checkoutTokensById[subIdVal] = statusTok
+                }
                 PixResponse(
                     success = pixCode.isNotBlank(),
                     valor = json.optString("valor", valueFormatted),
                     pixCopiaECola = pixCode,
-                    subscriptionId = json.optString("subscriptionId", json.optString("paymentId", "")),
-                    paymentId = json.optString("paymentId", ""),
+                    subscriptionId = subIdVal,
+                    paymentId = paymentIdVal,
                     encodedImage = json.optString("encodedImage", ""),
                     invoiceUrl = json.optString("invoiceUrl", ""),
+                    statusToken = statusTok,
                     isRecurrentPix = true,
                     recurrenceInterval = recurrenceType,
                     errorMessage = if (pixCode.isBlank()) "Código PIX não retornado pelo servidor." else null
@@ -147,10 +158,15 @@ object JarvisVpsApiClient {
      */
     suspend fun checkSubscriptionStatus(phone: String): SubscriptionCheckResponse = withContext(Dispatchers.IO) {
         try {
-            val url = URL("${serverUrl()}/api/check-subscription?phone=$phone")
+            val encodedPhone = java.net.URLEncoder.encode(phone, "UTF-8")
+            val url = URL("${serverUrl()}/api/check-subscription?phone=$encodedPhone")
             val conn = (url.openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
                 setRequestProperty("Accept", "application/json")
+                val bearer = SubscriptionManager.getAuthToken() ?: AdminSecurityManager.currentToken()
+                if (!bearer.isNullOrBlank()) {
+                    setRequestProperty("Authorization", "Bearer $bearer")
+                }
                 connectTimeout = 6000
                 readTimeout = 6000
             }
@@ -186,18 +202,33 @@ object JarvisVpsApiClient {
         val isConfirmed: Boolean,
         val status: String,
         val message: String,
-        val activationKey: String = ""
+        val activationKey: String = "",
+        val authToken: String = ""
     )
 
     /**
      * Consulta o status em tempo real de liquidação do Pix no gateway / VPS
      */
-    suspend fun checkPixStatus(subscriptionId: String): PixStatusResponse = withContext(Dispatchers.IO) {
+    suspend fun checkPixStatus(subscriptionId: String, statusToken: String = ""): PixStatusResponse = withContext(Dispatchers.IO) {
         try {
-            val url = URL("${serverUrl()}/api/check-pix-status?id=$subscriptionId")
+            val resolvedToken = statusToken.ifBlank { checkoutTokensById[subscriptionId] ?: "" }
+            val encodedId = java.net.URLEncoder.encode(subscriptionId, "UTF-8")
+            val tokenParam = if (resolvedToken.isNotBlank()) {
+                "&token=${java.net.URLEncoder.encode(resolvedToken, "UTF-8")}"
+            } else {
+                ""
+            }
+            val url = URL("${serverUrl()}/api/check-pix-status?id=$encodedId$tokenParam")
             val conn = (url.openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
                 setRequestProperty("Accept", "application/json")
+                if (resolvedToken.isNotBlank()) {
+                    setRequestProperty("X-Checkout-Token", resolvedToken)
+                }
+                val bearer = SubscriptionManager.getAuthToken()
+                if (!bearer.isNullOrBlank()) {
+                    setRequestProperty("Authorization", "Bearer $bearer")
+                }
                 connectTimeout = 3000
                 readTimeout = 3000
             }
@@ -208,7 +239,8 @@ object JarvisVpsApiClient {
                     isConfirmed = json.optBoolean("confirmed", false),
                     status = json.optString("status", "PENDING"),
                     message = json.optString("message", "Aguardando pagamento no banco..."),
-                    activationKey = json.optString("activationKey", "")
+                    activationKey = json.optString("activationKey", ""),
+                    authToken = json.optString("authToken", "")
                 )
             } else {
                 PixStatusResponse(false, "PENDING", "Aguardando autorização bancária...")

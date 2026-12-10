@@ -118,8 +118,9 @@ fun StartupFintechCheckoutScreen(
             delay(4000)
             val statusRes = JarvisVpsApiClient.checkPixStatus(activeTransactionId)
             if (statusRes.isConfirmed) {
-                if (statusRes.activationKey.isNotBlank()) {
-                    SubscriptionManager.setAuthToken(statusRes.activationKey)
+                val resolvedTok = statusRes.authToken.ifBlank { statusRes.activationKey }
+                if (resolvedTok.isNotBlank()) {
+                    SubscriptionManager.setAuthToken(resolvedTok)
                 }
                 when (selectedPlan) {
                     ProPlanTier.SEMANAL -> SubscriptionManager.activateWeeklySubscription()

@@ -22,8 +22,36 @@ object RetrofitClient {
     private var currentBaseUrl = DEFAULT_BASE_URL
     private var cachedService: HostingerVpsApiService? = null
 
-    private val loggingInterceptor = HttpLoggingInterceptor().apply {
-        level = HttpLoggingInterceptor.Level.BODY
+    private val loggingInterceptor = HttpLoggingInterceptor { message ->
+        Log.d("OkHttp_Jarvis", message)
+    }.apply {
+        level = HttpLoggingInterceptor.Level.BASIC
+        redactHeader("Authorization")
+        redactHeader("X-Admin-Token")
+        redactHeader("X-Admin-Key")
+        redactHeader("X-Checkout-Token")
+    }
+
+    private val authInterceptor = okhttp3.Interceptor { chain ->
+        val req = chain.request()
+        val path = req.url.encodedPath
+        val needsAdminAuth = path.startsWith("/api/admin/") ||
+            path.startsWith("/api/meta-ads/") ||
+            path.startsWith("/api/meta-organic/") ||
+            path.startsWith("/api/marketing/") ||
+            path.startsWith("/api/singularidade/") ||
+            path.startsWith("/api/v1/financial/split/audit")
+        val chosenTok = if (needsAdminAuth) {
+            com.example.AdminSecurityManager.currentToken()
+        } else {
+            com.example.SubscriptionManager.getAuthToken()
+        }
+        val finalReq = if (!chosenTok.isNullOrBlank() && req.header("Authorization").isNullOrBlank()) {
+            req.newBuilder().header("Authorization", "Bearer $chosenTok").build()
+        } else {
+            req
+        }
+        chain.proceed(finalReq)
     }
 
     private val latencyInterceptor = LatencyInterceptor(thresholdMs = 500L)
@@ -31,6 +59,7 @@ object RetrofitClient {
 
     private val okHttpClient: OkHttpClient by lazy {
         OkHttpClient.Builder()
+            .addInterceptor(authInterceptor)
             .addInterceptor(retryInterceptor)
             .addInterceptor(latencyInterceptor)
             .addInterceptor(loggingInterceptor)

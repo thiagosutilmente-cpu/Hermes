@@ -51,7 +51,7 @@ object NetworkModule {
         }
     }
 
-    // Interceptador que injeta o token de sessão admin em memória apenas nas rotas administrativas
+    // Interceptador que injeta o token de sessão admin em rotas administrativas e authToken em rotas do usuário
     private val adminAuthInterceptor: okhttp3.Interceptor by lazy {
         okhttp3.Interceptor { chain ->
             val req = chain.request()
@@ -63,10 +63,13 @@ object NetworkModule {
                 path.startsWith("/api/singularidade/") ||
                 path.startsWith("/api/v1/financial/split/audit")
 
-            val token = com.example.AdminSecurityManager.currentToken()
-            val finalReq = if (needsAdminAuth && !token.isNullOrBlank() && req.header("Authorization").isNullOrBlank()) {
+            val adminTok = com.example.AdminSecurityManager.currentToken()
+            val userTok = com.example.SubscriptionManager.getAuthToken()
+            val chosenTok = if (needsAdminAuth) adminTok else userTok
+
+            val finalReq = if (!chosenTok.isNullOrBlank() && req.header("Authorization").isNullOrBlank()) {
                 req.newBuilder()
-                    .header("Authorization", "Bearer $token")
+                    .header("Authorization", "Bearer $chosenTok")
                     .build()
             } else {
                 req
