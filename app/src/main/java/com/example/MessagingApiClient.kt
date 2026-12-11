@@ -35,7 +35,15 @@ object MessagingApiClient {
         stage: String
     ): SendResult = withContext(Dispatchers.IO) {
         val cleanPhone = phone.replace("[^0-9]".toRegex(), "")
-        val targetPhone = if (cleanPhone.length >= 10) cleanPhone else "5511999999999"
+        if (cleanPhone.length < 10) {
+            return@withContext SendResult(
+                success = false,
+                messageId = null,
+                details = "Informe um WhatsApp válido com DDD antes de enviar.",
+                isSimulated = false
+            )
+        }
+        val targetPhone = cleanPhone
 
         try {
             val url = URL(VPS_MESSAGING_ENDPOINT)
@@ -64,7 +72,7 @@ object MessagingApiClient {
 
             val responseCode = conn.responseCode
             val stream = if (responseCode in 200..299) conn.inputStream else conn.errorStream
-            val responseBody = BufferedReader(InputStreamReader(stream)).use { it.readText() }
+            val responseBody = if (stream != null) BufferedReader(InputStreamReader(stream)).use { it.readText() } else ""
 
             if (responseCode in 200..299) {
                 SendResult(
@@ -74,21 +82,19 @@ object MessagingApiClient {
                     isSimulated = false
                 )
             } else {
-                // Fallback de contingência para modo simulado se a VPS não responder
                 SendResult(
-                    success = true,
-                    messageId = "SIM_${System.currentTimeMillis()}",
-                    details = "Disparo simulado localmente (VPS HTTP $responseCode)",
-                    isSimulated = true
+                    success = false,
+                    messageId = null,
+                    details = "Falha no servidor (HTTP $responseCode)",
+                    isSimulated = false
                 )
             }
         } catch (e: Exception) {
-            // Em caso de falha de conexão na pista, simula sucesso para não interromper a esteira do piloto
             SendResult(
-                success = true,
-                messageId = "LOCAL_${System.currentTimeMillis()}",
-                details = "Simulação local offline: ${e.message}",
-                isSimulated = true
+                success = false,
+                messageId = null,
+                details = "Falha de conexão ao enviar mensagem: ${e.message}",
+                isSimulated = false
             )
         }
     }

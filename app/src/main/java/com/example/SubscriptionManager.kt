@@ -10,6 +10,8 @@ import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
+import org.json.JSONObject
 
 /**
  * Planos de Acesso do Radar Coordinator
@@ -397,7 +399,14 @@ object SubscriptionManager {
                     Result.failure(Exception("Chave inativa ou recusada pelo servidor."))
                 }
             } else {
-                Result.failure(Exception("Erro no servidor: código HTTP ${response.code()}"))
+                val rawErr = try { response.errorBody()?.string().orEmpty() } catch (_: Exception) { "" }
+                val detail = try {
+                    val json = JSONObject(rawErr)
+                    json.optString("detail").ifBlank { json.optString("message") }
+                } catch (_: Exception) {
+                    ""
+                }.ifBlank { "Erro no servidor: código HTTP ${response.code()}" }
+                Result.failure(Exception(detail))
             }
         } catch (e: Exception) {
             Result.failure(e)
@@ -411,11 +420,21 @@ object SubscriptionManager {
 
     private fun parseExpiryToMs(expiresAt: String?): Long {
         if (expiresAt.isNullOrBlank()) return System.currentTimeMillis() + 7L * 24 * 60 * 60 * 1000
-        return try {
-            val sdf = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)
-            sdf.parse(expiresAt)?.time ?: (System.currentTimeMillis() + 7L * 24 * 60 * 60 * 1000)
-        } catch (_: Exception) {
-            System.currentTimeMillis() + 7L * 24 * 60 * 60 * 1000
+        val clean = expiresAt.trim()
+        val formats = listOf(
+            "yyyy-MM-dd HH:mm:ss",
+            "yyyy-MM-dd'T'HH:mm:ss'Z'",
+            "yyyy-MM-dd'T'HH:mm:ss"
+        )
+        for (pattern in formats) {
+            try {
+                val sdf = SimpleDateFormat(pattern, Locale.US).apply {
+                    timeZone = TimeZone.getTimeZone("UTC")
+                }
+                val parsed = sdf.parse(clean)
+                if (parsed != null) return parsed.time
+            } catch (_: Exception) {}
         }
+        return System.currentTimeMillis() + 7L * 24 * 60 * 60 * 1000
     }
 }

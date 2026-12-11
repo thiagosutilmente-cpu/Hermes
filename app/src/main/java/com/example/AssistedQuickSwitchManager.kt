@@ -78,26 +78,43 @@ object AssistedQuickSwitchManager {
         secondaryPackage: String
     ) {
         val ctx = cachedContext ?: return
-        val targetPkg = secondaryPackage.ifBlank { primaryPackage }
-        switchToSecondaryApp(ctx, targetPkg)
+        val coordinator = SplitScreenDualRadarCoordinator.getInstance(ctx)
+        coordinator.launchSplitScreenPair(
+            ctx,
+            SplitScreenAppPair(
+                id = "quick_switch_combo",
+                title = "$primaryApp + $secondaryApp",
+                topPackage = primaryPackage,
+                topAppName = primaryApp,
+                bottomPackage = secondaryPackage,
+                bottomAppName = secondaryApp,
+                description = "Combo acionado em tela dividida"
+            )
+        )
     }
 
     /**
      * Alterna instantaneamente para o segundo aplicativo e aciona feedback tátil
      */
     fun switchToSecondaryApp(context: Context, targetPackage: String) {
-        // 1. Vibração tática de confirmação (dois pulsos curtos e firmes no guidão)
         vibrateTacticalConfirmation(context)
 
-        // 2. Disparo do Intent nativo do Android para o segundo app
         try {
-            val launchIntent = context.packageManager.getLaunchIntentForPackage(targetPackage)?.apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
-                addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
-            }
+            val launchIntent = SplitScreenDualRadarCoordinator.getInstance(context)
+                .findLaunchIntent(targetPackage)
+                ?.apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+                    addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                }
             if (launchIntent != null) {
                 context.startActivity(launchIntent)
+            } else {
+                android.widget.Toast.makeText(
+                    context,
+                    "Aplicativo de entrega não encontrado neste aparelho.",
+                    android.widget.Toast.LENGTH_SHORT
+                ).show()
             }
         } catch (e: Exception) {
             e.printStackTrace()

@@ -7,5 +7,5 @@
     android:canPerformGestures="false"
     android:description="@string/accessibility_service_description"
     android:notificationTimeout="250"
-    android:packageNames="br.com.brainweb.ifood.entregador,com.ifood.entregador,br.com.ifood.driver,com.ifood.driver,com.ubercab.driver,com.taxis99.driver,com.taxis99,com.didiglobal.driver,com.rappi.courier,com.grability.rappi,com.lalamove.driver,com.tapps.driver" />
+    android:packageNames="br.com.brainweb.ifood.entregador,com.ifood.entregador,br.com.ifood.driver,com.ifood.driver,com.ubercab.driver,com.taxis99.driver,com.taxis99,com.didiglobal.driver,com.rappi.courier,com.grability.rappi.entregador,com.grability.rappi,com.rappi.driver,com.lalamove.driver,com.lalamove.global.driver,hk.easyvan.app.driver,com.loggi.driver,com.borzodelivery.driver,com.tapps.driver" />
 

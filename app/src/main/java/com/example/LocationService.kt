@@ -408,44 +408,44 @@ class LocationService : Service(), TextToSpeech.OnInitListener {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_STOP_LOCATION_TRACKING) {
+            stopLocationUpdates()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                stopForeground(STOP_FOREGROUND_REMOVE)
+            } else {
+                @Suppress("DEPRECATION")
+                stopForeground(true)
+            }
+            stopSelf()
+            return START_NOT_STICKY
+        }
+
+        val hasLocation = ContextCompat.checkSelfPermission(
+            this, Manifest.permission.ACCESS_FINE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED || ContextCompat.checkSelfPermission(
+            this, Manifest.permission.ACCESS_COARSE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && !hasLocation) {
+            Log.w(TAG, "Permissão de localização ausente no Android 10+; encerrando LocationService com segurança.")
+            stopSelf()
+            return START_NOT_STICKY
+        }
+
         val notification = buildForegroundNotification(_globalLocationState.value)
         try {
-            val hasLocation = ContextCompat.checkSelfPermission(
-                this, Manifest.permission.ACCESS_FINE_LOCATION
-            ) == PackageManager.PERMISSION_GRANTED || ContextCompat.checkSelfPermission(
-                this, Manifest.permission.ACCESS_COARSE_LOCATION
-            ) == PackageManager.PERMISSION_GRANTED
-
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && hasLocation) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
             } else {
                 startForeground(NOTIFICATION_ID, notification)
             }
         } catch (e: Exception) {
             Log.e(TAG, "Falha segura ao iniciar startForeground no LocationService: ${e.message}")
-            try {
-                startForeground(NOTIFICATION_ID, notification)
-            } catch (_: Exception) {}
+            stopSelf()
+            return START_NOT_STICKY
         }
 
-        when (intent?.action) {
-            ACTION_START_LOCATION_TRACKING -> {
-                startLocationUpdates()
-            }
-            ACTION_STOP_LOCATION_TRACKING -> {
-                stopLocationUpdates()
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                    stopForeground(STOP_FOREGROUND_REMOVE)
-                } else {
-                    @Suppress("DEPRECATION")
-                    stopForeground(true)
-                }
-                stopSelf()
-            }
-            else -> {
-                startLocationUpdates()
-            }
-        }
+        startLocationUpdates()
         return START_STICKY
     }
 

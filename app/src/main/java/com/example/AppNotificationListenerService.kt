@@ -38,12 +38,18 @@ class AppNotificationListenerService : NotificationListenerService() {
             "com.ifood.driver",
             "com.ubercab.driver",
             "com.rappi.courier",
+            "com.grability.rappi.entregador",
             "com.grability.rappi",
+            "com.rappi.driver",
             "com.tapps.driver",
             "com.taxis99.driver",
             "com.taxis99",
             "com.didiglobal.driver",
-            "com.lalamove.driver"
+            "com.lalamove.driver",
+            "com.lalamove.global.driver",
+            "hk.easyvan.app.driver",
+            "com.loggi.driver",
+            "com.borzodelivery.driver"
         )
 
         // Última oferta interceptada das notificações

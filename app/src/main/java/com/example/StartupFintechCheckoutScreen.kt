@@ -560,8 +560,9 @@ fun StartupFintechCheckoutScreen(
                                         val statusRes = JarvisVpsApiClient.checkPixStatus(activeTransactionId)
                                         isCheckingStatus = false
                                         if (statusRes.isConfirmed) {
-                                            if (statusRes.activationKey.isNotBlank()) {
-                                                SubscriptionManager.setAuthToken(statusRes.activationKey)
+                                            val resolvedTok = statusRes.authToken.ifBlank { statusRes.activationKey }
+                                            if (resolvedTok.isNotBlank()) {
+                                                SubscriptionManager.setAuthToken(resolvedTok)
                                             }
                                             when (selectedPlan) {
                                                 ProPlanTier.SEMANAL -> SubscriptionManager.activateWeeklySubscription()
@@ -611,7 +612,7 @@ fun StartupFintechCheckoutScreen(
                             border = BorderStroke(palette.borderWidth, palette.border),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(46.dp)
+                                .defaultMinSize(minHeight = 48.dp)
                                 .testTag("asaas_card_checkout_button")
                         ) {
                             Icon(imageVector = Icons.Default.OpenInNew, contentDescription = null, modifier = Modifier.size(15.dp), tint = palette.textSecondary)

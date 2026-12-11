@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -1339,7 +1340,7 @@ fun RealtimePixCheckoutModal(
                 paymentStatus = "APPROVED"
                 statusMessage = "🎉 Pagamento Pix Aprovado pelo Banco Central!"
                 delay(1200)
-                onPaymentApproved(statusRes.activationKey)
+                onPaymentApproved(statusRes.authToken.ifBlank { statusRes.activationKey })
                 break
             }
         }
@@ -1381,7 +1382,7 @@ fun RealtimePixCheckoutModal(
                         )
                     }
 
-                    IconButton(onClick = onDismiss, modifier = Modifier.size(24.dp)) {
+                    IconButton(onClick = onDismiss, modifier = Modifier.size(48.dp)) {
                         Icon(imageVector = Icons.Default.Close, contentDescription = "Fechar", tint = FintechTextLight)
                     }
                 }
@@ -1580,7 +1581,7 @@ fun RealtimePixCheckoutModal(
                     },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(40.dp)
+                        .defaultMinSize(minHeight = 48.dp)
                         .testTag("btn_open_bank_app"),
                     shape = RoundedCornerShape(10.dp),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.LightGray)
@@ -1614,7 +1615,7 @@ fun RealtimePixCheckoutModal(
                     },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(38.dp)
+                        .defaultMinSize(minHeight = 48.dp)
                         .testTag("btn_modal_open_asaas_web"),
                     shape = RoundedCornerShape(10.dp),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = FintechCyan),
@@ -1640,7 +1641,7 @@ fun RealtimePixCheckoutModal(
                                 paymentStatus = "APPROVED"
                                 statusMessage = "🎉 Pagamento Confirmado com Sucesso!"
                                 delay(800)
-                                onPaymentApproved(statusRes.activationKey)
+                                onPaymentApproved(statusRes.authToken.ifBlank { statusRes.activationKey })
                             } else {
                                 paymentStatus = "PENDING"
                                 statusMessage = statusRes.message.ifBlank { "Aguardando compensação do Pix..." }

@@ -507,7 +507,9 @@ class JarvisAccessibilityService : AccessibilityService() {
          * Verifica se o serviço de acessibilidade está habilitado no sistema
          */
         fun isAccessibilityEnabled(context: Context): Boolean {
-            val serviceName = "${context.packageName}/${JarvisAccessibilityService::class.java.canonicalName}"
+            if (instance != null) return true
+            val fullName = "${context.packageName}/${JarvisAccessibilityService::class.java.canonicalName}"
+            val shortName = "${context.packageName}/.JarvisAccessibilityService"
             val accessibilityEnabled = try {
                 Settings.Secure.getInt(context.contentResolver, Settings.Secure.ACCESSIBILITY_ENABLED)
             } catch (e: Exception) {
@@ -523,7 +525,10 @@ class JarvisAccessibilityService : AccessibilityService() {
                 colonSplitter.setString(settingValue)
                 while (colonSplitter.hasNext()) {
                     val componentName = colonSplitter.next()
-                    if (componentName.equals(serviceName, ignoreCase = true)) {
+                    if (componentName.equals(fullName, ignoreCase = true) ||
+                        componentName.equals(shortName, ignoreCase = true) ||
+                        componentName.contains(JarvisAccessibilityService::class.java.simpleName, ignoreCase = true)
+                    ) {
                         return true
                     }
                 }
@@ -552,8 +557,14 @@ class JarvisAccessibilityService : AccessibilityService() {
                 AssistedQuickSwitchManager.PACKAGE_99_DRIVER,
                 "com.didiglobal.driver",
                 AssistedQuickSwitchManager.PACKAGE_RAPPI,
+                "com.grability.rappi.entregador",
                 "com.rappi.courier",
+                "com.rappi.driver",
                 "com.lalamove.driver",
+                "com.lalamove.global.driver",
+                "hk.easyvan.app.driver",
+                "com.loggi.driver",
+                "com.borzodelivery.driver",
                 "com.tapps.driver"
             )
         }
@@ -569,8 +580,14 @@ class JarvisAccessibilityService : AccessibilityService() {
                 AssistedQuickSwitchManager.PACKAGE_99_DRIVER,
                 "com.didiglobal.driver" -> "99"
                 AssistedQuickSwitchManager.PACKAGE_RAPPI,
-                "com.rappi.courier" -> "Rappi"
-                "com.lalamove.driver" -> "Lalamove"
+                "com.grability.rappi.entregador",
+                "com.rappi.courier",
+                "com.rappi.driver" -> "Rappi"
+                "com.lalamove.driver",
+                "com.lalamove.global.driver",
+                "hk.easyvan.app.driver" -> "Lalamove"
+                "com.loggi.driver" -> "Loggi"
+                "com.borzodelivery.driver" -> "Borzo"
                 "com.tapps.driver" -> "Tapps"
                 else -> "App de Entrega"
             }

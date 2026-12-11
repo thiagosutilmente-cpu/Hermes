@@ -18,6 +18,7 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -25,6 +26,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -171,6 +173,14 @@ fun JarvisWebViewCockpit(
     var webTitle by remember { mutableStateOf("Jarvis Neural Cockpit") }
     var loadError by remember { mutableStateOf<String?>(null) }
 
+    BackHandler {
+        if (webViewInstance?.canGoBack() == true) {
+            webViewInstance?.goBack()
+        } else {
+            onCloseWebView()
+        }
+    }
+
     // Injeta telemetria em tempo real no contexto da página web via evaluateJavascript
     LaunchedEffect(telemetry) {
         webViewInstance?.let { wv ->
@@ -237,10 +247,10 @@ fun JarvisWebViewCockpit(
                             webViewInstance?.reload()
                         },
                         shape = RoundedCornerShape(8.dp),
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                        modifier = Modifier.height(30.dp)
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                        modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                     ) {
-                        Text("↻ Recarregar", fontSize = 10.sp, color = TextLight)
+                        Text("↻ Recarregar", fontSize = 11.sp, color = TextLight)
                     }
 
                     // Botão Voltar para HUD Nativo
@@ -251,10 +261,12 @@ fun JarvisWebViewCockpit(
                             contentColor = NeonGreen
                         ),
                         shape = RoundedCornerShape(8.dp),
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                        modifier = Modifier.height(30.dp).border(1.dp, NeonGreen.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                        modifier = Modifier
+                            .defaultMinSize(minHeight = 48.dp)
+                            .border(1.dp, NeonGreen.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
                     ) {
-                        Text("✕ Voltar ao HUD", fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text("✕ Voltar ao HUD", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -510,11 +522,9 @@ private fun getEmbeddedFallbackHtml(isNight: Boolean): String {
             </div>
 
             <div class="hud-card">
-                <div class="title">💰 MELHOR OFERTA RADAR (iFood / Rappi)</div>
-                <div style="font-size: 18px; font-weight: bold; margin-top: 6px;">Madero Prime • R$ 38,50</div>
-                <div style="font-size: 12px; color: #00FF88; font-weight: bold;">R$ 7,70 / km (Excepcional)</div>
-                <button class="btn" onclick="acceptCurrent()">✅ ACEITAR CORRIDA VIA BRIDGE</button>
-                <button class="btn btn-decline" onclick="declineCurrent()">❌ RECUSAR CORRIDA</button>
+                <div class="title">📡 MONITORAMENTO OFFLINE / CONTINGÊNCIA</div>
+                <div style="font-size: 15px; font-weight: bold; margin-top: 6px;">Aguardando chamadas dos apps de entrega</div>
+                <div style="font-size: 12px; opacity: 0.85; margin-top: 4px;">A ponte nativa está conectada. Use o HUD nativo para acompanhar o turno em tempo real.</div>
             </div>
 
             <script>

@@ -251,8 +251,10 @@ class MainActivity : ComponentActivity() {
         // Inicializa o detector de gestos de Shake para silenciamento de emergência e re-processamento
         ShakeEmergencyManager.initialize(this)
 
-        // Inicializa os links de checkout do Asaas
+        // Inicializa os links de checkout do Asaas, assinaturas e SOS
         AsaasCheckoutManager.initialize(this)
+        SubscriptionManager.initialize(this)
+        EmergencySosManager.initialize(this)
 
         setContent {
             val context = LocalContext.current
@@ -307,7 +309,12 @@ class MainActivity : ComponentActivity() {
                         StartupDeliveryCockpitScreen(
                             voiceManager = vm,
                             onOpenEmergencyDialog = {
-                                Toast.makeText(context, "SOS de Emergência Acionado!", Toast.LENGTH_SHORT).show()
+                                EmergencySosManager.triggerSosImmediately(context)
+                                Toast.makeText(
+                                    context,
+                                    "🚨 SOS disparado com sua localização atual!",
+                                    Toast.LENGTH_LONG
+                                ).show()
                             },
                             isNightMode = isNightMode,
                             onToggleNightMode = {
@@ -949,25 +956,32 @@ fun RadarDeliveryDashboard(
             val app1 = intent.getStringExtra("EXTRA_APP1") ?: "iFood"
             val app2 = intent.getStringExtra("EXTRA_APP2") ?: "99"
             val pkg1 = intent.getStringExtra("EXTRA_PKG1") ?: when (app1.lowercase()) {
-                "ifood" -> AssistedQuickSwitchManager.PACKAGE_IFOOD
-                "99", "99food", "99 moto" -> AssistedQuickSwitchManager.PACKAGE_99
-                "rappi" -> AssistedQuickSwitchManager.PACKAGE_RAPPI
-                else -> AssistedQuickSwitchManager.PACKAGE_UBER
+                "ifood" -> "com.ifood.entregador"
+                "99", "99food", "99 moto" -> "com.didiglobal.driver"
+                "rappi" -> "com.grability.rappi.entregador"
+                "lalamove" -> "com.lalamove.driver"
+                else -> "com.ubercab.driver"
             }
             val pkg2 = intent.getStringExtra("EXTRA_PKG2") ?: when (app2.lowercase()) {
-                "ifood" -> AssistedQuickSwitchManager.PACKAGE_IFOOD
-                "99", "99food", "99 moto" -> AssistedQuickSwitchManager.PACKAGE_99
-                "rappi" -> AssistedQuickSwitchManager.PACKAGE_RAPPI
-                else -> AssistedQuickSwitchManager.PACKAGE_UBER
+                "ifood" -> "com.ifood.entregador"
+                "99", "99food", "99 moto" -> "com.didiglobal.driver"
+                "rappi" -> "com.grability.rappi.entregador"
+                "lalamove" -> "com.lalamove.driver"
+                else -> "com.ubercab.driver"
             }
-            AssistedQuickSwitchManager.getInstance(context).executeComboQuickSwitch(
-                primaryApp = app1,
-                primaryPackage = pkg1,
-                secondaryApp = app2,
-                secondaryPackage = pkg2
+            SplitScreenDualRadarCoordinator.getInstance(context).launchSplitScreenPair(
+                context,
+                SplitScreenAppPair(
+                    id = "fcm_combo",
+                    title = "$app1 + $app2",
+                    topPackage = pkg1,
+                    topAppName = app1,
+                    bottomPackage = pkg2,
+                    bottomAppName = app2,
+                    description = "Combo recebido via notificação"
+                )
             )
             RadarFirebaseMessagingService.clearLatestCombo()
-            Toast.makeText(context, "💎 Combo Aceito via Notificação Push! Dividindo tela...", Toast.LENGTH_LONG).show()
         }
 
         // Tratamento de Reconhecimento de Alerta de Blitz via Notificação

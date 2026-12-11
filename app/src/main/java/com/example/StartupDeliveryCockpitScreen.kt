@@ -1,11 +1,13 @@
 package com.example
 
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -32,6 +34,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import java.util.Locale
 
 // -----------------------------------------------------------------------------
@@ -137,15 +142,52 @@ fun StartupDeliveryCockpitScreen(
         var isDriverOnline by remember { mutableStateOf(true) }
         var isVoiceActive by remember { mutableStateOf(voiceManager?.isMuted != true) }
 
+        BackHandler(enabled = selectedTab != StartupTab.COCKPIT) {
+            selectedTab = StartupTab.COCKPIT
+        }
+
         // Modais ergonômicos
         var showFilterSheet by remember { mutableStateOf(false) }
         var showSosConfirmDialog by remember { mutableStateOf(false) }
+        var showGlobalCheckoutModal by remember { mutableStateOf(false) }
+        var showResetShiftDialog by remember { mutableStateOf(false) }
 
-        // Métricas financeiras em tempo real
-        var todayEarnings by remember { mutableDoubleStateOf(284.50) }
-        var completedTrips by remember { mutableIntStateOf(18) }
-        val onlineHours by remember { mutableStateOf("6h 40m") }
-        val currentRatePerKm by remember { mutableDoubleStateOf(5.85) }
+        // OTA Auto-Update e validação de assinatura na inicialização
+        val coroutineScope = rememberCoroutineScope()
+        var availableUpdate by remember { mutableStateOf<AutoUpdateManager.UpdateInfo?>(null) }
+        var isDownloadingUpdate by remember { mutableStateOf(false) }
+        var downloadProgress by remember { mutableFloatStateOf(0f) }
+
+        LaunchedEffect(Unit) {
+            SubscriptionManager.initialize(context)
+            SubscriptionManager.verifySubscriptionWithServer(context)
+            availableUpdate = AutoUpdateManager.checkForUpdate(context)
+        }
+        val subscriptionState by SubscriptionManager.subscriptionState.collectAsStateWithLifecycle()
+
+        // Métricas financeiras reais persistidas por data do turno
+        var shiftData by remember { mutableStateOf(StartupShiftStorage.loadTodayShift(context)) }
+
+        LaunchedEffect(isDriverOnline) {
+            while (isActive && isDriverOnline) {
+                delay(1000L)
+                val updatedSec = shiftData.onlineSeconds + 1L
+                shiftData = shiftData.copy(onlineSeconds = updatedSec)
+                if (updatedSec % 15L == 0L) {
+                    StartupShiftStorage.persistOnlineSeconds(context, updatedSec)
+                }
+            }
+        }
+        DisposableEffect(Unit) {
+            onDispose {
+                StartupShiftStorage.persistOnlineSeconds(context, shiftData.onlineSeconds)
+            }
+        }
+
+        val todayEarnings = shiftData.earningsBrl
+        val completedTrips = shiftData.tripsCount
+        val onlineHours = StartupShiftStorage.formatOnlineDuration(shiftData.onlineSeconds)
+        val currentRatePerKm = shiftData.averageRatePerKm
 
         // Critérios ativos de filtro de R$/km (sincronizados com Firestore quando autenticado)
         var minGainPerKm by remember { mutableFloatStateOf(4.50f) }
@@ -163,54 +205,8 @@ fun StartupDeliveryCockpitScreen(
             }
         }
 
-        // Lista de ofertas ativas
-        val activeOffers = remember {
-            mutableStateListOf(
-                StartupOffer(
-                    id = "off_1",
-                    appName = "iFood",
-                    appColor = IFoodRed,
-                    restaurant = "Madero Container - Faria Lima",
-                    pickupAddress = "Av. Brig. Faria Lima, 2000",
-                    destinationAddress = "Rua Haddock Lobo, 850 (Jardins)",
-                    payout = 33.50,
-                    distanceKm = 5.2,
-                    estimatedMinutes = 16,
-                    ratePerKm = 6.44,
-                    isChained = true,
-                    chainedBonus = 18.00,
-                    surgeActive = true
-                ),
-                StartupOffer(
-                    id = "off_2",
-                    appName = "99 Moto",
-                    appColor = NinetyNineYellow,
-                    restaurant = "Burger King - Av. Paulista",
-                    pickupAddress = "Av. Paulista, 1000",
-                    destinationAddress = "Rua Augusta, 1400 (Consolação)",
-                    payout = 21.00,
-                    distanceKm = 3.1,
-                    estimatedMinutes = 11,
-                    ratePerKm = 6.77,
-                    isChained = false,
-                    surgeActive = false
-                ),
-                StartupOffer(
-                    id = "off_3",
-                    appName = "Uber Flash",
-                    appColor = Color(0xFF0F172A),
-                    restaurant = "Drogasil Farmácia - Moema",
-                    pickupAddress = "Av. Ibirapuera, 3103",
-                    destinationAddress = "Alameda dos Arapanés, 420",
-                    payout = 19.50,
-                    distanceKm = 2.4,
-                    estimatedMinutes = 9,
-                    ratePerKm = 8.12,
-                    isChained = false,
-                    surgeActive = true
-                )
-            )
-        }
+        // Lista real de ofertas interceptadas pelo Radar (vazia no início até chegar chamada ou simular)
+        val activeOffers = remember { mutableStateListOf<StartupOffer>() }
 
         val backgroundOffers by BackgroundOfferDispatcher.latestOffers.collectAsState()
         LaunchedEffect(backgroundOffers) {
@@ -230,7 +226,7 @@ fun StartupDeliveryCockpitScreen(
                             appColor = appColor,
                             restaurant = radarOffer.restaurant,
                             pickupAddress = radarOffer.pickupAddress.ifEmpty {
-                                "${radarOffer.restaurant}, São Paulo"
+                                "${radarOffer.restaurant}"
                             },
                             destinationAddress = "Destino do Cliente",
                             payout = radarOffer.value,
@@ -273,8 +269,7 @@ fun StartupDeliveryCockpitScreen(
             } else {
                 HapticFeedbackHelper.vibrateAccept(context)
                 activeOffers.remove(offer)
-                todayEarnings += offer.payout
-                completedTrips += 1
+                shiftData = StartupShiftStorage.recordAcceptedTrip(context, offer)
                 try {
                     DailyGoalTrackerManager.getInstance(context)
                         .recordDeliveryEarnings(offer.payout, offer.distanceKm * 0.17)
@@ -289,13 +284,114 @@ fun StartupDeliveryCockpitScreen(
                 )
                 Toast.makeText(
                     context,
-                    "Corrida aceita no ${offer.appName} (+R$ ${String.format(Locale("pt", "BR"), "%.2f", offer.payout)})",
+                    "Corrida registrada no ${offer.appName} (+R$ ${String.format(Locale("pt", "BR"), "%.2f", offer.payout)})",
                     Toast.LENGTH_LONG
                 ).show()
                 if (isVoiceActive) {
                     voiceManager?.speak("Corrida aceita. Navegando para ${offer.restaurant}.")
                 }
             }
+        }
+
+        availableUpdate?.let { update ->
+            AutoUpdateDialog(
+                updateInfo = update,
+                onDismiss = { availableUpdate = null },
+                onConfirmUpdate = {
+                    coroutineScope.launch {
+                        isDownloadingUpdate = true
+                        AutoUpdateManager.downloadAndInstallApk(
+                            context = context,
+                            apkUrl = update.apkUrl,
+                            onProgress = { downloadProgress = it },
+                            onComplete = {
+                                isDownloadingUpdate = false
+                                availableUpdate = null
+                            },
+                            onError = { msg ->
+                                isDownloadingUpdate = false
+                                Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                            }
+                        )
+                    }
+                },
+                isDownloading = isDownloadingUpdate,
+                downloadProgress = downloadProgress
+            )
+        }
+
+        if (showResetShiftDialog) {
+            AlertDialog(
+                onDismissRequest = { showResetShiftDialog = false },
+                containerColor = palette.surface,
+                title = {
+                    Text(
+                        text = "Zerar turno de hoje?",
+                        color = palette.textPrimary,
+                        fontWeight = FontWeight.Black,
+                        fontSize = 17.sp
+                    )
+                },
+                text = {
+                    Text(
+                        text = "Isso limpa o ganho, contagem de viagens, tempo online e histórico local do dia atual.",
+                        color = palette.textSecondary,
+                        fontSize = 13.sp
+                    )
+                },
+                dismissButton = {
+                    OutlinedButton(
+                        onClick = { showResetShiftDialog = false },
+                        modifier = Modifier.height(48.dp)
+                    ) {
+                        Text("Cancelar", color = palette.textPrimary)
+                    }
+                },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            showResetShiftDialog = false
+                            shiftData = StartupShiftStorage.resetTodayShift(context)
+                            Toast.makeText(context, "Turno zerado.", Toast.LENGTH_SHORT).show()
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = palette.danger),
+                        modifier = Modifier.height(48.dp)
+                    ) {
+                        Text("Zerar Turno", color = Color.White, fontWeight = FontWeight.Black)
+                    }
+                }
+            )
+        }
+
+        if (showGlobalCheckoutModal) {
+            AlertDialog(
+                onDismissRequest = { showGlobalCheckoutModal = false },
+                confirmButton = {},
+                dismissButton = {
+                    TextButton(
+                        onClick = { showGlobalCheckoutModal = false },
+                        modifier = Modifier.height(48.dp)
+                    ) {
+                        Text("Fechar", color = palette.textSecondary, fontWeight = FontWeight.Bold)
+                    }
+                },
+                containerColor = palette.surface,
+                title = {
+                    Text(
+                        text = "👑 Assinatura PRO",
+                        color = palette.textPrimary,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                },
+                text = {
+                    Box(modifier = Modifier.heightIn(max = 460.dp)) {
+                        StartupFintechCheckoutScreen(
+                            onPaymentSuccess = { showGlobalCheckoutModal = false }
+                        )
+                    }
+                }
+            )
         }
 
         // Diálogo de confirmação SOS (evita disparo acidental com luva/trepidação)
@@ -412,6 +508,8 @@ fun StartupDeliveryCockpitScreen(
                         onToggleNightMode()
                     },
                     onOpenEmergency = { showSosConfirmDialog = true },
+                    subscriptionState = subscriptionState,
+                    onOpenProPlan = { showGlobalCheckoutModal = true },
                     userEmail = userEmail,
                     onSignOut = onSignOut
                 )
@@ -509,7 +607,11 @@ fun StartupDeliveryCockpitScreen(
                     StartupTab.FINANCE -> {
                         StartupFinanceAndProTab(
                             todayEarnings = todayEarnings,
-                            completedTrips = completedTrips
+                            completedTrips = completedTrips,
+                            historyItems = shiftData.history,
+                            subscriptionState = subscriptionState,
+                            onResetShift = { showResetShiftDialog = true },
+                            onOpenCheckout = { showGlobalCheckoutModal = true }
                         )
                     }
                 }
@@ -530,6 +632,8 @@ private fun StartupTopHeader(
     isNightMode: Boolean,
     onToggleNightMode: () -> Unit,
     onOpenEmergency: () -> Unit,
+    subscriptionState: SubscriptionState,
+    onOpenProPlan: () -> Unit,
     userEmail: String? = null,
     onSignOut: (() -> Unit)? = null
 ) {
@@ -581,39 +685,58 @@ private fun StartupTopHeader(
 
                     Spacer(modifier = Modifier.width(10.dp))
 
-                    Column {
+                    Column(
+                        modifier = Modifier
+                            .clickable(onClick = onOpenProPlan)
+                    ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                text = "Radar Piloto",
+                                text = "Radar",
                                 color = palette.textPrimary,
-                                fontSize = 16.sp,
+                                fontSize = 15.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 maxLines = 1
                             )
-                            Spacer(modifier = Modifier.width(6.dp))
+                            Spacer(modifier = Modifier.width(5.dp))
+                            val badgeLabel = when {
+                                subscriptionState.isActive && !subscriptionState.isTrialActive -> "PRO"
+                                subscriptionState.isTrialActive -> "TESTE ${subscriptionState.trialDaysRemaining}D"
+                                else -> "GRÁTIS"
+                            }
+                            val badgeBg = when {
+                                subscriptionState.isActive && !subscriptionState.isTrialActive -> palette.emeraldTint
+                                subscriptionState.isTrialActive -> palette.amberTint
+                                else -> palette.cardSurface
+                            }
+                            val badgeFg = when {
+                                subscriptionState.isActive && !subscriptionState.isTrialActive -> palette.emerald
+                                subscriptionState.isTrialActive -> palette.amber
+                                else -> palette.textSecondary
+                            }
                             Surface(
-                                color = palette.emeraldTint,
+                                color = badgeBg,
                                 shape = RoundedCornerShape(6.dp)
                             ) {
                                 Text(
-                                    text = "PRO",
-                                    color = palette.emerald,
-                                    fontSize = 10.sp,
+                                    text = badgeLabel,
+                                    color = badgeFg,
+                                    fontSize = 9.5.sp,
                                     fontWeight = FontWeight.Black,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    maxLines = 1,
+                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
                                 )
                             }
                         }
 
                         val locState by LocationService.globalLocationState.collectAsState()
                         val gpsSubtitle = if (!isOnline) {
-                            "Em Espera • Modo Pausado"
+                            "Modo Pausado"
                         } else if (locState.isSafetyLockActive) {
-                            "🚨 Trava Velocidade (${String.format(Locale("pt", "BR"), "%.0f", locState.currentSpeedKmh)} km/h)"
+                            "🚨 Trava ${String.format(Locale("pt", "BR"), "%.0f", locState.currentSpeedKmh)} km/h"
                         } else if (locState.isTracking) {
-                            "GPS ±${String.format(Locale("pt", "BR"), "%.1f", locState.accuracyMeters.coerceAtLeast(1.0f))}m • 4 Apps"
+                            "GPS ±${String.format(Locale("pt", "BR"), "%.0f", locState.accuracyMeters.coerceAtLeast(1.0f))}m • 4 Apps"
                         } else {
-                            "GPS Pronto • 4 Apps Conectados"
+                            "GPS Pronto • 4 Apps"
                         }
                         Text(
                             text = gpsSubtitle,
@@ -808,6 +931,11 @@ private fun StartupCockpitTab(
             StartupMultiAppStatusBar()
         }
 
+        // 2.5 Assistente Rápido de Permissões Essenciais (auto-oculta quando todas estiverem ativas)
+        item {
+            StartupPermissionsReadinessCard()
+        }
+
         // 3. Cabeçalho de Chamadas + Filtro Ativo + Simulador Discreto
         item {
             Row(
@@ -960,6 +1088,7 @@ private fun StartupDailySummaryCard(
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 1.sp
                 )
+                val goalPct = ((todayEarnings / 350.0) * 100.0).toInt().coerceIn(0, 999)
                 Surface(
                     color = palette.emeraldTint,
                     shape = RoundedCornerShape(8.dp)
@@ -976,7 +1105,7 @@ private fun StartupDailySummaryCard(
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            text = "+18% vs ontem",
+                            text = if (completedTrips == 0) "Turno Zerado" else "Meta $goalPct%",
                             color = palette.emerald,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.ExtraBold
@@ -1676,41 +1805,14 @@ private fun StartupCombosTab() {
 @Composable
 private fun StartupFinanceAndProTab(
     todayEarnings: Double,
-    completedTrips: Int
+    completedTrips: Int,
+    historyItems: List<HistoryItem>,
+    subscriptionState: SubscriptionState,
+    onResetShift: () -> Unit,
+    onOpenCheckout: () -> Unit
 ) {
     val palette = LocalCockpitPalette.current
-    var showCheckoutModal by remember { mutableStateOf(false) }
-
-    if (showCheckoutModal) {
-        AlertDialog(
-            onDismissRequest = { showCheckoutModal = false },
-            confirmButton = {},
-            dismissButton = {
-                TextButton(
-                    onClick = { showCheckoutModal = false },
-                    modifier = Modifier.height(48.dp)
-                ) {
-                    Text("Fechar", color = palette.textSecondary, fontWeight = FontWeight.Bold)
-                }
-            },
-            containerColor = palette.surface,
-            title = {
-                Text(
-                    text = "👑 Assinatura PRO",
-                    color = palette.textPrimary,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold
-                )
-            },
-            text = {
-                Box(modifier = Modifier.heightIn(max = 460.dp)) {
-                    StartupFintechCheckoutScreen(
-                        onPaymentSuccess = { showCheckoutModal = false }
-                    )
-                }
-            }
-        )
-    }
+    val context = LocalContext.current
 
     LazyColumn(
         modifier = Modifier
@@ -1720,7 +1822,14 @@ private fun StartupFinanceAndProTab(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
-            StartupProFeatureBanner(onUpgrade = { showCheckoutModal = true })
+            StartupProFeatureBanner(
+                subscriptionState = subscriptionState,
+                onUpgrade = onOpenCheckout,
+                onStartTrial = {
+                    SubscriptionManager.startSevenDayTrial(context)
+                    Toast.makeText(context, "Teste grátis de 7 dias ativado!", Toast.LENGTH_LONG).show()
+                }
+            )
         }
 
         item {
@@ -1731,13 +1840,30 @@ private fun StartupFinanceAndProTab(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(20.dp)) {
-                    Text(
-                        text = "FATURAMENTO & LUCRO REAL",
-                        color = palette.textSecondary,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "FATURAMENTO & LUCRO REAL",
+                            color = palette.textSecondary,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        TextButton(
+                            onClick = onResetShift,
+                            modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+                        ) {
+                            Text(
+                                text = "Zerar Turno",
+                                color = palette.danger,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = String.format(Locale("pt", "BR"), "R$ %.2f", todayEarnings),
                         color = palette.textPrimary,
@@ -1800,72 +1926,122 @@ private fun StartupFinanceAndProTab(
 
         item {
             Text(
-                text = "Histórico de Corridas Recentes",
+                text = "Histórico de Corridas de Hoje (${historyItems.size})",
                 color = palette.textPrimary,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold
             )
         }
 
-        items(
-            listOf(
-                HistoryItem("iFood", IFoodRed, "Madero Prime Faria Lima", 38.50, "13:42", "5.1 km"),
-                HistoryItem("99 Moto", NinetyNineYellow, "McDonald's Rebouças", 22.00, "13:05", "3.2 km"),
-                HistoryItem("iFood", IFoodRed, "Habib's Teodoro", 17.50, "12:28", "2.4 km"),
-                HistoryItem("Uber Flash", Color(0xFF0F172A), "Droga Raia Jardins", 26.00, "11:50", "3.8 km"),
-                HistoryItem("Rappi", RappiOrange, "Starbucks Frei Caneca", 29.50, "11:15", "4.0 km")
-            )
-        ) { item ->
-            StartupHistoryDeliveryRow(item)
+        if (historyItems.isEmpty()) {
+            item {
+                Surface(
+                    color = palette.surface,
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(palette.borderWidth, palette.border),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = "Nenhuma corrida aceita hoje ainda. Aceite chamadas na aba Radar para acompanhar lucro líquido e histórico.",
+                        color = palette.textSecondary,
+                        fontSize = 12.sp,
+                        modifier = Modifier.padding(16.dp)
+                    )
+                }
+            }
+        } else {
+            items(historyItems) { item ->
+                StartupHistoryDeliveryRow(item)
+            }
         }
     }
 }
 
 @Composable
-private fun StartupProFeatureBanner(onUpgrade: () -> Unit) {
+private fun StartupProFeatureBanner(
+    subscriptionState: SubscriptionState,
+    onUpgrade: () -> Unit,
+    onStartTrial: () -> Unit
+) {
     val palette = LocalCockpitPalette.current
+    val context = LocalContext.current
+    val canStartTrial = !subscriptionState.isActive && !SubscriptionManager.hasUsedTrial(context)
 
     Surface(
         onClick = onUpgrade,
         color = palette.cardSurface,
         shape = RoundedCornerShape(16.dp),
-        border = BorderStroke(1.5.dp, palette.pixTeal.copy(alpha = 0.7f)),
+        border = BorderStroke(
+            1.5.dp,
+            if (subscriptionState.isActive) palette.emerald.copy(alpha = 0.7f) else palette.pixTeal.copy(alpha = 0.7f)
+        ),
         modifier = Modifier
             .fillMaxWidth()
             .testTag("upgrade_pro_banner")
     ) {
-        Row(
-            modifier = Modifier.padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(CircleShape)
-                    .background(palette.pixTeal.copy(alpha = 0.2f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Text("👑", fontSize = 22.sp)
-            }
-            Spacer(modifier = Modifier.width(14.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "Acesso Ilimitado ao Plano PRO",
-                    color = palette.textPrimary,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (subscriptionState.isActive) palette.emeraldTint else palette.pixTeal.copy(alpha = 0.2f)
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(if (subscriptionState.isActive) "✅" else "👑", fontSize = 22.sp)
+                }
+                Spacer(modifier = Modifier.width(14.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = when {
+                            subscriptionState.isActive && !subscriptionState.isTrialActive ->
+                                "${subscriptionState.tier.title} Ativo"
+                            subscriptionState.isTrialActive ->
+                                "Teste Grátis PRO (${subscriptionState.trialDaysRemaining}d restantes)"
+                            else -> "Acesso Ilimitado ao Plano PRO"
+                        },
+                        color = palette.textPrimary,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = when {
+                            subscriptionState.isActive && !subscriptionState.isTrialActive ->
+                                "Válido até ${subscriptionState.expiryDateFormatted} • Toque para gerenciar"
+                            subscriptionState.isTrialActive ->
+                                "Todos os recursos liberados. Toque para assinar e não perder o acesso."
+                            else -> "Rotas duplas, voz no capacete e filtro de R$/km."
+                        },
+                        color = palette.textSecondary,
+                        fontSize = 11.sp
+                    )
+                }
+                Icon(
+                    imageVector = Icons.Default.ChevronRight,
+                    contentDescription = "Abrir Planos PRO",
+                    tint = if (subscriptionState.isActive) palette.emerald else palette.pixTeal
                 )
-                Text(
-                    text = "Rotas duplas, cálculo automático no fone e filtros de R$/km.",
-                    color = palette.textSecondary,
-                    fontSize = 11.sp
-                )
             }
-            Icon(
-                imageVector = Icons.Default.ChevronRight,
-                contentDescription = "Abrir Planos PRO",
-                tint = palette.pixTeal
-            )
+            if (canStartTrial) {
+                Spacer(modifier = Modifier.height(10.dp))
+                OutlinedButton(
+                    onClick = onStartTrial,
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, palette.emerald),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 48.dp)
+                ) {
+                    Text(
+                        text = "Ativar 7 Dias Grátis Agora",
+                        color = palette.emerald,
+                        fontWeight = FontWeight.Black,
+                        fontSize = 12.sp
+                    )
+                }
+            }
         }
     }
 }

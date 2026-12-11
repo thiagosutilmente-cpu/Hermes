@@ -300,6 +300,9 @@ class SplitScreenDualRadarCoordinator private constructor(private val context: C
         }
     }
 
+    fun findLaunchIntent(primaryPackage: String, appName: String = ""): Intent? =
+        resolveLaunchIntent(context.packageManager, primaryPackage, appName)
+
     /**
      * Resolve o Intent de abertura considerando pacotes alternativos no Brasil (iFood, 99, Rappi, Lalamove, etc.).
      */

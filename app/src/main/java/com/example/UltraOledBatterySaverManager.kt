@@ -86,7 +86,12 @@ class UltraOledBatterySaverManager private constructor(private val context: Cont
                     intent?.let { updateFromBatteryIntent(it) }
                 }
             }
-            context.registerReceiver(receiver, filter)
+            androidx.core.content.ContextCompat.registerReceiver(
+                context,
+                receiver,
+                filter,
+                androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED
+            )
         } catch (e: Exception) {
             Log.w(TAG, "Falha ao registrar receiver de bateria: ${e.message}")
         }

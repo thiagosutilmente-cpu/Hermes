@@ -64,21 +64,33 @@ class VoiceCommandService : Service() {
         val voiceState: StateFlow<VoiceCommandState> = _voiceState.asStateFlow()
 
         fun startService(context: Context) {
+            val hasRecordAudio = androidx.core.content.ContextCompat.checkSelfPermission(
+                context, android.Manifest.permission.RECORD_AUDIO
+            ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && !hasRecordAudio) {
+                Log.w(TAG, "Permissão RECORD_AUDIO ausente; VoiceCommandService não iniciado no Android 14+.")
+                return
+            }
             val intent = Intent(context, VoiceCommandService::class.java).apply {
                 action = ACTION_START
             }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                context.startForegroundService(intent)
-            } else {
-                context.startService(intent)
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    context.startForegroundService(intent)
+                } else {
+                    context.startService(intent)
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "Falha ao iniciar VoiceCommandService: ${e.message}")
             }
         }
 
         fun stopService(context: Context) {
-            val intent = Intent(context, VoiceCommandService::class.java).apply {
-                action = ACTION_STOP
+            try {
+                context.stopService(Intent(context, VoiceCommandService::class.java))
+            } catch (e: Exception) {
+                Log.w(TAG, "Falha ao encerrar VoiceCommandService: ${e.message}")
             }
-            context.startService(intent)
         }
     }
 
@@ -132,7 +144,11 @@ class VoiceCommandService : Service() {
 
         when (action) {
             ACTION_START -> {
-                startForegroundServiceWithNotification("Ouvindo comandos viva-voz...")
+                if (!startForegroundServiceWithNotification("Ouvindo comandos viva-voz...")) {
+                    _isServiceRunning.value = false
+                    stopSelf()
+                    return START_NOT_STICKY
+                }
                 startListening()
                 _isServiceRunning.value = true
             }
@@ -288,17 +304,21 @@ class VoiceCommandService : Service() {
     // CONFIGURAÇÃO DA NOTIFICAÇÃO EM PRIMEIRO PLANO
     // =========================================================================
 
-    private fun startForegroundServiceWithNotification(initialText: String) {
+    private fun startForegroundServiceWithNotification(initialText: String): Boolean {
         createNotificationChannel()
 
         val notification = buildForegroundNotification(initialText)
 
-        try {
+        return try {
             val hasRecordAudio = androidx.core.content.ContextCompat.checkSelfPermission(
                 this, android.Manifest.permission.RECORD_AUDIO
             ) == android.content.pm.PackageManager.PERMISSION_GRANTED
 
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && hasRecordAudio) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                if (!hasRecordAudio) {
+                    Log.w(TAG, "Abortando startForeground MICROPHONE sem permissão RECORD_AUDIO.")
+                    return false
+                }
                 startForeground(
                     NOTIFICATION_ID,
                     notification,
@@ -307,11 +327,10 @@ class VoiceCommandService : Service() {
             } else {
                 startForeground(NOTIFICATION_ID, notification)
             }
+            true
         } catch (e: Exception) {
             Log.e(TAG, "Falha segura ao iniciar startForeground no VoiceCommandService: ${e.message}")
-            try {
-                startForeground(NOTIFICATION_ID, notification)
-            } catch (_: Exception) {}
+            false
         }
     }
 
