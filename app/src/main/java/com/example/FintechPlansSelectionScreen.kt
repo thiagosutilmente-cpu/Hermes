@@ -219,6 +219,7 @@ fun FintechPlansSelectionScreen(
     // Ativação manual de chave recebida no site / WhatsApp
     var activationKeyInput by remember { mutableStateOf("") }
     var isActivatingKey by remember { mutableStateOf(false) }
+    var isStartingTrial by remember { mutableStateOf(false) }
     var activationKeyError by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
@@ -323,15 +324,26 @@ fun FintechPlansSelectionScreen(
                 Spacer(modifier = Modifier.height(12.dp))
                 OutlinedButton(
                     onClick = {
-                        SubscriptionManager.startSevenDayTrial(context)
-                        HapticFeedbackHelper.vibrateSuccess(context)
-                        Toast.makeText(
-                            context,
-                            "🎁 Teste Grátis de 7 dias ativado! Recursos PRO liberados.",
-                            Toast.LENGTH_LONG
-                        ).show()
-                        onDismiss()
+                        if (isStartingTrial) return@OutlinedButton
+                        isStartingTrial = true
+                        coroutineScope.launch {
+                            val result = SubscriptionManager.startSevenDayTrialWithServer(context)
+                            isStartingTrial = false
+                            result.onSuccess { okMsg ->
+                                HapticFeedbackHelper.vibrateSuccess(context)
+                                Toast.makeText(context, okMsg, Toast.LENGTH_LONG).show()
+                                onDismiss()
+                            }.onFailure { err ->
+                                HapticFeedbackHelper.vibrateDecline(context)
+                                Toast.makeText(
+                                    context,
+                                    err.message ?: "Teste grátis já utilizado neste aparelho.",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
+                        }
                     },
+                    enabled = !isStartingTrial,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(50.dp)
@@ -341,7 +353,11 @@ fun FintechPlansSelectionScreen(
                     border = androidx.compose.foundation.BorderStroke(1.5.dp, FintechEmerald)
                 ) {
                     Text(
-                        text = "🎁 ATIVAR 7 DIAS GRÁTIS (SEM CARTÃO)",
+                        text = if (isStartingTrial) {
+                            "VALIDANDO APARELHO NO SERVIDOR..."
+                        } else {
+                            "🎁 ATIVAR 7 DIAS GRÁTIS (SEM CARTÃO)"
+                        },
                         fontWeight = FontWeight.Black,
                         fontSize = 12.sp
                     )

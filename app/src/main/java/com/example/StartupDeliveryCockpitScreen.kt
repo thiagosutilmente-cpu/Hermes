@@ -1813,6 +1813,8 @@ private fun StartupFinanceAndProTab(
 ) {
     val palette = LocalCockpitPalette.current
     val context = LocalContext.current
+    val tabCoroutineScope = rememberCoroutineScope()
+    var isStartingTrial by remember { mutableStateOf(false) }
 
     LazyColumn(
         modifier = Modifier
@@ -1826,8 +1828,23 @@ private fun StartupFinanceAndProTab(
                 subscriptionState = subscriptionState,
                 onUpgrade = onOpenCheckout,
                 onStartTrial = {
-                    SubscriptionManager.startSevenDayTrial(context)
-                    Toast.makeText(context, "Teste grátis de 7 dias ativado!", Toast.LENGTH_LONG).show()
+                    if (isStartingTrial) return@StartupProFeatureBanner
+                    isStartingTrial = true
+                    tabCoroutineScope.launch {
+                        val result = SubscriptionManager.startSevenDayTrialWithServer(context)
+                        isStartingTrial = false
+                        result.onSuccess { okMsg ->
+                            HapticFeedbackHelper.vibrateSuccess(context)
+                            Toast.makeText(context, okMsg, Toast.LENGTH_LONG).show()
+                        }.onFailure { err ->
+                            HapticFeedbackHelper.vibrateDecline(context)
+                            Toast.makeText(
+                                context,
+                                err.message ?: "Este aparelho ou conta já utilizou o teste grátis.",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
+                    }
                 }
             )
         }

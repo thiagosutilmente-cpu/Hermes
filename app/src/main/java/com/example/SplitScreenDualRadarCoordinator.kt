@@ -157,7 +157,7 @@ class SplitScreenDualRadarCoordinator private constructor(private val context: C
         val isDualActive = appWindows.size >= 2
         _isSplitScreenActive.value = isDualActive
 
-        val screenBounds = Rect()
+        val screenMidY = (context.resources.displayMetrics.heightPixels / 2).coerceAtLeast(400)
         val windowList = mutableListOf<SplitWindowTelemetry>()
 
         for (window in appWindows) {
@@ -168,11 +168,11 @@ class SplitScreenDualRadarCoordinator private constructor(private val context: C
             val pkg = root.packageName?.toString() ?: ""
             val appName = resolveAppName(pkg)
 
-            // Classifica pela posição vertical (Y central)
+            // Classifica pela posição vertical usando a metade real da tela
             val centerY = bounds.centerY()
             val position = when {
                 !isDualActive -> WindowVerticalPosition.FULL_SCREEN
-                centerY < 1000 -> WindowVerticalPosition.TOP
+                centerY < screenMidY -> WindowVerticalPosition.TOP
                 else -> WindowVerticalPosition.BOTTOM
             }
 
@@ -198,6 +198,18 @@ class SplitScreenDualRadarCoordinator private constructor(private val context: C
 
         _topWindowTelemetry.value = top
         _bottomWindowTelemetry.value = bottom
+
+        val dividerY = if (isDualActive && top != null && bottom != null) {
+            (top.bounds.bottom + bottom.bounds.top) / 2
+        } else if (isDualActive && top != null) {
+            top.bounds.bottom
+        } else {
+            screenMidY
+        }
+
+        if (OverlayWindowManager.canDrawOverlays(context)) {
+            OverlayWindowManager.getInstance(context).setSplitScreenMode(isDualActive, dividerY)
+        }
 
         // Se ambas as metades possuem ofertas capturadas, alimenta o DeepOrderPoolMergingEngine imediatamente
         if (top?.latestOffer != null && bottom?.latestOffer != null) {
@@ -409,9 +421,21 @@ class SplitScreenDualRadarCoordinator private constructor(private val context: C
                 "Abrindo ${pair.topAppName} no topo e ${pair.bottomAppName} na base."
             )
 
+            // Recolhe o HUD flutuante para a pílula discreta na borda da divisória antes de dividir a tela
+            if (OverlayWindowManager.canDrawOverlays(context)) {
+                OverlayWindowManager.getInstance(context).enterSplitScreenCompactMode()
+            }
+
+            // Garante que o Radar Coordinator saia da frente para não ocupar metade da tela dividida
+            findHostActivity(context)?.let { hostActivity ->
+                try {
+                    hostActivity.moveTaskToBack(true)
+                } catch (_: Exception) {}
+            }
+
             // 1) Abre o primeiro app em primeiro plano
-            topIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            context.startActivity(topIntent)
+            topIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            context.applicationContext.startActivity(topIntent)
 
             val mainHandler = Handler(Looper.getMainLooper())
             // 2) Aguarda o app superior assumir foco antes de acionar a divisão de tela
@@ -430,7 +454,7 @@ class SplitScreenDualRadarCoordinator private constructor(private val context: C
                         bottomIntent.addFlags(
                             Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT or
                                 Intent.FLAG_ACTIVITY_NEW_TASK or
-                                Intent.FLAG_ACTIVITY_MULTIPLE_TASK
+                                Intent.FLAG_ACTIVITY_CLEAR_TOP
                         )
                         context.startActivity(bottomIntent)
                     } catch (e: Exception) {
@@ -450,6 +474,14 @@ class SplitScreenDualRadarCoordinator private constructor(private val context: C
             Log.e(TAG, "Erro ao lançar par de tela dividida: ${e.message}")
             Toast.makeText(context, "Falha ao abrir apps: ${e.message}", Toast.LENGTH_SHORT).show()
             false
+        }
+    }
+
+    private tailrec fun findHostActivity(ctx: Context?): android.app.Activity? {
+        return when (ctx) {
+            is android.app.Activity -> ctx
+            is android.content.ContextWrapper -> findHostActivity(ctx.baseContext)
+            else -> null
         }
     }
 

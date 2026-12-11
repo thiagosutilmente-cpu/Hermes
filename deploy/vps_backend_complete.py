@@ -118,6 +118,17 @@ app.add_middleware(
     allow_headers=["Authorization", "Content-Type", "X-Admin-Token", "X-Admin-Key", "X-Checkout-Token", "X-Requested-With"],
 )
 
+@app.middleware("http")
+async def add_security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "no-referrer")
+    response.headers.setdefault("Permissions-Policy", "geolocation=(), microphone=(), camera=()")
+    if request.url.path.startswith("/api/"):
+        response.headers.setdefault("Cache-Control", "no-store")
+    return response
+
 # ---------------------------------------------------------
 # SEGURANÇA E CHAVES CRIPTOGRÁFICAS DO SERVIDOR
 # ---------------------------------------------------------
@@ -365,17 +376,51 @@ def init_db():
             updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
     ''')
+    cursor.execute('''
+        CREATE TABLE IF NOT EXISTS auth_lockouts (
+            lock_key TEXT PRIMARY KEY,
+            failures INTEGER DEFAULT 0,
+            first_failure_ts REAL DEFAULT 0,
+            locked_until_ts REAL DEFAULT 0
+        )
+    ''')
+    cursor.execute('''
+        CREATE TABLE IF NOT EXISTS trial_grants (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            device_hash TEXT NOT NULL,
+            user_uid TEXT DEFAULT '',
+            email_hash TEXT DEFAULT '',
+            started_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            expires_at TEXT NOT NULL
+        )
+    ''')
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_trial_device ON trial_grants (device_hash)")
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_trial_uid ON trial_grants (user_uid)")
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_trial_email ON trial_grants (email_hash)")
     conn.commit()
     conn.close()
 
 init_db()
 
 # ---------------------------------------------------------
-# RATE LIMITER EM MEMÓRIA (ANTI-ABUSO / BRUTE-FORCE) E COTAS
+# RATE LIMITER EM MEMÓRIA, IP REAL ATRÁS DE PROXY & BLOQUEIO BRUTE-FORCE
 # ---------------------------------------------------------
 import threading
 _RATE_LIMIT_LOCK = threading.Lock()
 _RATE_LIMIT_BUCKETS: Dict[str, List[float]] = {}
+
+def get_client_ip(request: Request) -> str:
+    peer_host = request.client.host if request.client else "unknown"
+    if peer_host in ("127.0.0.1", "::1", "localhost"):
+        x_real = (request.headers.get("X-Real-IP") or "").strip()
+        if x_real:
+            return x_real[:64]
+        x_fwd = (request.headers.get("X-Forwarded-For") or "").strip()
+        if x_fwd:
+            first_ip = x_fwd.split(",")[0].strip()
+            if first_ip:
+                return first_ip[:64]
+    return peer_host
 
 def check_rate_limit(bucket_key: str, max_requests: int, window_seconds: int) -> None:
     now = time.time()
@@ -389,6 +434,59 @@ def check_rate_limit(bucket_key: str, max_requests: int, window_seconds: int) ->
             )
         timestamps.append(now)
         _RATE_LIMIT_BUCKETS[bucket_key] = timestamps
+
+def check_bruteforce_lock(lock_key: str) -> None:
+    now = time.time()
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("SELECT locked_until_ts FROM auth_lockouts WHERE lock_key = ? LIMIT 1", (lock_key,))
+    row = cursor.fetchone()
+    conn.close()
+    if row and float(row[0] or 0) > now:
+        remaining_min = max(1, int((float(row[0]) - now + 59) // 60))
+        raise HTTPException(
+            status_code=429,
+            detail=f"Muitas tentativas incorretas. Acesso bloqueado temporariamente por {remaining_min} minuto(s)."
+        )
+
+def register_auth_failure(
+    lock_key: str,
+    max_failures: int = 5,
+    window_seconds: int = 900,
+    lockout_seconds: int = 900,
+) -> None:
+    now = time.time()
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute(
+        "SELECT failures, first_failure_ts, locked_until_ts FROM auth_lockouts WHERE lock_key = ? LIMIT 1",
+        (lock_key,)
+    )
+    row = cursor.fetchone()
+    if row and (now - float(row[1] or 0)) <= window_seconds:
+        failures = int(row[0] or 0) + 1
+        first_ts = float(row[1] or now)
+    else:
+        failures = 1
+        first_ts = now
+    locked_until = (now + lockout_seconds) if failures >= max_failures else 0.0
+    cursor.execute('''
+        INSERT INTO auth_lockouts (lock_key, failures, first_failure_ts, locked_until_ts)
+        VALUES (?, ?, ?, ?)
+        ON CONFLICT(lock_key) DO UPDATE SET
+            failures = excluded.failures,
+            first_failure_ts = excluded.first_failure_ts,
+            locked_until_ts = excluded.locked_until_ts
+    ''', (lock_key, failures, first_ts, locked_until))
+    conn.commit()
+    conn.close()
+
+def clear_auth_failures(lock_key: str) -> None:
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("DELETE FROM auth_lockouts WHERE lock_key = ?", (lock_key,))
+    conn.commit()
+    conn.close()
 
 def enforce_ai_quota_and_log(
     user_id: str,
@@ -1111,9 +1209,20 @@ async def upload_signed_apk(request: Request):
             except OSError:
                 pass
 
+class CrashTelemetryPayload(BaseModel):
+    timestamp: Optional[str] = ""
+    device: Optional[str] = ""
+    thread: Optional[str] = ""
+    error_type: Optional[str] = ""
+    message: Optional[str] = ""
+    stack_trace: Optional[str] = ""
+    app_version: Optional[str] = "3.1.0"
+
 @app.post("/api/telemetry/crash")
-def record_crash_telemetry(payload: dict):
-    """Registra falhas e exceções reportadas pelo app Android."""
+def record_crash_telemetry(payload: CrashTelemetryPayload, request: Request):
+    """Registra falhas e exceções reportadas pelo app Android com limite de taxa e tamanho."""
+    client_ip = get_client_ip(request)
+    check_rate_limit(f"crash:{client_ip}", max_requests=15, window_seconds=60)
     try:
         conn = get_db()
         cursor = conn.cursor()
@@ -1121,18 +1230,22 @@ def record_crash_telemetry(payload: dict):
             INSERT INTO crash_reports (timestamp, device, thread, error_type, message, stack_trace, app_version)
             VALUES (?, ?, ?, ?, ?, ?, ?)
         ''', (
-            payload.get("timestamp", ""),
-            payload.get("device", ""),
-            payload.get("thread", ""),
-            payload.get("error_type", ""),
-            payload.get("message", ""),
-            payload.get("stack_trace", ""),
-            payload.get("app_version", "3.1.0")
+            (payload.timestamp or "")[:64],
+            (payload.device or "")[:120],
+            (payload.thread or "")[:120],
+            (payload.error_type or "")[:120],
+            (payload.message or "")[:500],
+            (payload.stack_trace or "")[:4000],
+            (payload.app_version or "3.1.0")[:32]
         ))
+        # Mantém apenas os 2.000 registros mais recentes para evitar crescimento ilimitado em disco
+        cursor.execute('''
+            DELETE FROM crash_reports WHERE id NOT IN (
+                SELECT id FROM crash_reports ORDER BY id DESC LIMIT 2000
+            )
+        ''')
         conn.commit()
         conn.close()
-        with open("crash_reports.log", "a", encoding="utf-8") as f:
-            f.write(f"[{payload.get('timestamp')}] {payload.get('device')} | {payload.get('message')}\n{payload.get('stack_trace')}\n\n")
         return {"status": "ok", "message": "Crash registrado com sucesso"}
     except Exception as e:
         return {"status": "error", "detail": str(e)}
@@ -1151,11 +1264,13 @@ async def admin_bootstrap_status():
     return {"configured": is_admin_configured()}
 
 @app.post("/api/admin/bootstrap")
-async def admin_bootstrap(data: AdminBootstrapRequest):
+async def admin_bootstrap(data: AdminBootstrapRequest, request: Request):
     """
     Reivindicação única (First-Run Setup) quando nenhuma credencial administrativa foi
     configurada via .env ainda. Armazena hash scrypt no SQLite e trava após o primeiro uso.
     """
+    client_ip = get_client_ip(request)
+    check_rate_limit(f"admin_boot:{client_ip}", max_requests=5, window_seconds=3600)
     if is_admin_configured():
         raise HTTPException(status_code=403, detail="Credencial administrativa já configurada.")
 
@@ -1196,9 +1311,12 @@ async def admin_bootstrap(data: AdminBootstrapRequest):
 async def admin_login(data: AdminLoginRequest, request: Request):
     """
     Autentica o painel ou app administrativo contra o segredo de ambiente ou hash scrypt do servidor.
+    Aplica trava progressiva após 5 tentativas incorretas consecutivas (anti brute-force).
     """
-    client_ip = request.client.host if request.client else "unknown"
-    check_rate_limit(f"admin_login:{client_ip}", max_requests=10, window_seconds=60)
+    client_ip = get_client_ip(request)
+    lock_key = f"admin_login:{client_ip}"
+    check_bruteforce_lock(lock_key)
+    check_rate_limit(lock_key, max_requests=10, window_seconds=60)
     if not is_admin_configured():
         raise HTTPException(
             status_code=412,
@@ -1228,8 +1346,10 @@ async def admin_login(data: AdminLoginRequest, request: Request):
                 is_valid = True
 
     if not is_valid:
+        register_auth_failure(lock_key, max_failures=5, window_seconds=900, lockout_seconds=900)
         raise HTTPException(status_code=401, detail="Credencial administrativa incorreta.")
 
+    clear_auth_failures(lock_key)
     admin_token = f"adm_{secrets.token_hex(24)}"
     conn = get_db()
     cursor = conn.cursor()
@@ -1516,7 +1636,7 @@ async def save_offer_decision(payload: OfferDecisionPayload, request: Request):
     """
     Registra decisão de oferta do entregador (Aceita/Recusada) no SQLite.
     """
-    client_ip = request.client.host if request.client else "unknown"
+    client_ip = get_client_ip(request)
     check_rate_limit(f"offer_decision:{client_ip}", max_requests=90, window_seconds=60)
     caller = resolve_bearer_user_or_admin(request, required=False)
     if request.headers.get("Authorization") and not caller["authenticated"]:
@@ -1569,7 +1689,7 @@ class VoiceCommandPayload(BaseModel):
 
 @app.post("/api/voice/command")
 async def record_voice_command(payload: VoiceCommandPayload, request: Request):
-    client_ip = request.client.host if request.client else "unknown"
+    client_ip = get_client_ip(request)
     check_rate_limit(f"voice_cmd:{client_ip}", max_requests=90, window_seconds=60)
     caller = resolve_bearer_user_or_admin(request, required=False)
     if request.headers.get("Authorization") and not caller["authenticated"]:
@@ -1608,7 +1728,7 @@ class FcmTokenPayload(BaseModel):
 
 @app.post("/api/fcm/token")
 async def register_fcm(payload: FcmTokenPayload, request: Request):
-    client_ip = request.client.host if request.client else "unknown"
+    client_ip = get_client_ip(request)
     check_rate_limit(f"fcm_reg:{client_ip}", max_requests=30, window_seconds=60)
     caller = resolve_bearer_user_or_admin(request, required=False)
     if request.headers.get("Authorization") and not caller["authenticated"]:
@@ -2055,7 +2175,7 @@ async def create_real_pix(data: CreatePixCheckoutRequest, request: Request):
     """
     Cria cobrança/assinatura PIX real no Asaas e devolve Copia-e-Cola + QR Code oficial do Bacen.
     """
-    client_ip = request.client.host if request.client else "unknown"
+    client_ip = get_client_ip(request)
     check_rate_limit(f"create_pix:{client_ip}", max_requests=12, window_seconds=60)
     return _execute_real_asaas_pix_checkout(data)
 
@@ -2064,7 +2184,7 @@ async def create_subscription(data: CreatePixCheckoutRequest, request: Request):
     """
     Alias unificado para criação de assinatura/cobrança PIX real no Asaas com split configurável.
     """
-    client_ip = request.client.host if request.client else "unknown"
+    client_ip = get_client_ip(request)
     check_rate_limit(f"create_pix:{client_ip}", max_requests=12, window_seconds=60)
     return _execute_real_asaas_pix_checkout(data)
 
@@ -2075,7 +2195,7 @@ def check_pix_status(id: str, request: Request, token: Optional[str] = None):
     Só retorna activationKey/authToken para quem detém o statusToken da sessão de checkout,
     auth_token do titular ou token Admin.
     """
-    client_ip = request.client.host if request.client else "unknown"
+    client_ip = get_client_ip(request)
     check_rate_limit(f"pix_status:{client_ip}", max_requests=60, window_seconds=60)
 
     clean_id = (id or "").strip()
@@ -2195,7 +2315,7 @@ def get_subscription_status(customer_id: str, request: Request):
 @app.get("/api/check-subscription")
 def check_subscription_by_phone(phone: str, request: Request):
     """Consulta assinatura ativa vinculada ao telefone (requer token de usuário titular ou Admin)."""
-    client_ip = request.client.host if request.client else "unknown"
+    client_ip = get_client_ip(request)
     check_rate_limit(f"check_sub:{client_ip}", max_requests=30, window_seconds=60)
     caller = resolve_bearer_user_or_admin(request, required=True)
 
@@ -2256,7 +2376,7 @@ async def verify_subscription_token(request: Request, body: Optional[TokenVerify
     Valida token de assinatura Pro autenticado (auth_token ou activation_key) com assinatura HMAC do servidor.
     Nunca aceita customer_id público como credencial de autenticação.
     """
-    client_ip = request.client.host if request.client else "unknown"
+    client_ip = get_client_ip(request)
     check_rate_limit(f"verify_token:{client_ip}", max_requests=30, window_seconds=60)
 
     token = ""
@@ -2340,12 +2460,15 @@ async def activate_license_key(data: KeyActivationRequest, request: Request):
     """
     Ativa uma chave de licença exclusiva gerada após confirmação no Asaas,
     vinculando o dispositivo e gerando um auth_token autenticado.
-    Nunca aceita customer_id como substituto da chave de ativação.
+    Trava temporariamente após 5 chaves incorretas para bloquear força bruta.
     """
-    client_ip = request.client.host if request.client else "unknown"
-    check_rate_limit(f"activate_key:{client_ip}", max_requests=10, window_seconds=60)
+    client_ip = get_client_ip(request)
+    lock_key = f"activate_key:{client_ip}"
+    check_bruteforce_lock(lock_key)
+    check_rate_limit(lock_key, max_requests=10, window_seconds=60)
     clean_key = data.activationKey.strip().upper()
     if len(clean_key) < 8:
+        register_auth_failure(lock_key, max_failures=5, window_seconds=900, lockout_seconds=900)
         raise HTTPException(status_code=400, detail="Chave de ativação inválida.")
 
     conn = get_db()
@@ -2360,6 +2483,7 @@ async def activate_license_key(data: KeyActivationRequest, request: Request):
 
     if not row:
         conn.close()
+        register_auth_failure(lock_key, max_failures=5, window_seconds=900, lockout_seconds=900)
         raise HTTPException(status_code=404, detail="Chave de ativação não encontrada no servidor.")
 
     customer_id, status, plan_type, expires_at, auth_token = row
@@ -2372,6 +2496,7 @@ async def activate_license_key(data: KeyActivationRequest, request: Request):
         conn.close()
         raise HTTPException(status_code=403, detail="Chave de ativação expirada ou inativa no Asaas.")
 
+    clear_auth_failures(lock_key)
     if not auth_token:
         auth_token = f"jrv_tok_{secrets.token_hex(16)}"
         cursor.execute("UPDATE users SET auth_token = ?, device_id = ? WHERE customer_id = ?", 
@@ -2399,6 +2524,127 @@ async def activate_license_key(data: KeyActivationRequest, request: Request):
         "isActive": True,
         "serverSignature": server_sig,
         "serverTime": int(time.time() * 1000)
+    }
+
+# ---------------------------------------------------------
+# CONTROLE ANTI-ABUSO DE TESTE GRÁTIS (1 TRIAL POR APARELHO / CONTA)
+# ---------------------------------------------------------
+class TrialStartRequest(BaseModel):
+    deviceId: str
+    userUid: Optional[str] = ""
+    email: Optional[str] = ""
+
+def _hash_trial_identifier(prefix: str, raw_value: str) -> str:
+    clean = (raw_value or "").strip().lower()
+    if not clean:
+        return ""
+    return hmac.new(
+        get_server_signing_key().encode("utf-8"),
+        f"{prefix}:{clean}".encode("utf-8"),
+        hashlib.sha256
+    ).hexdigest()
+
+@app.get("/api/v1/trial/status")
+def get_trial_status(request: Request, deviceId: str = "", userUid: str = "", email: str = ""):
+    client_ip = get_client_ip(request)
+    check_rate_limit(f"trial_status:{client_ip}", max_requests=30, window_seconds=60)
+    dev_hash = _hash_trial_identifier("dev", deviceId)
+    uid_clean = (userUid or "").strip()[:128]
+    email_hash = _hash_trial_identifier("email", email)
+    if not dev_hash and not uid_clean and not email_hash:
+        return {"alreadyUsed": False, "isTrialActive": False, "expiresAt": None}
+
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute(
+        """
+        SELECT expires_at, (datetime(expires_at) > datetime('now')) as is_active
+        FROM trial_grants
+        WHERE (device_hash != '' AND device_hash = ?)
+           OR (user_uid != '' AND user_uid = ?)
+           OR (email_hash != '' AND email_hash = ?)
+        ORDER BY id DESC LIMIT 1
+        """,
+        (dev_hash, uid_clean, email_hash)
+    )
+    row = cursor.fetchone()
+    conn.close()
+    if not row:
+        return {"alreadyUsed": False, "isTrialActive": False, "expiresAt": None}
+    return {
+        "alreadyUsed": True,
+        "isTrialActive": bool(row[1]),
+        "expiresAt": row[0],
+    }
+
+@app.post("/api/v1/trial/start")
+def start_free_trial(data: TrialStartRequest, request: Request):
+    """
+    Garante que um mesmo aparelho ou conta não crie contas novas para ganhar teste grátis todo dia.
+    """
+    client_ip = get_client_ip(request)
+    check_rate_limit(f"trial_start:{client_ip}", max_requests=10, window_seconds=3600)
+
+    clean_device = (data.deviceId or "").strip()
+    if len(clean_device) < 8:
+        raise HTTPException(status_code=400, detail="Identificador do aparelho inválido para liberar o teste.")
+
+    dev_hash = _hash_trial_identifier("dev", clean_device)
+    uid_clean = (data.userUid or "").strip()[:128]
+    email_hash = _hash_trial_identifier("email", data.email or "")
+
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute(
+        """
+        SELECT id, expires_at, (datetime(expires_at) > datetime('now')) as is_active
+        FROM trial_grants
+        WHERE device_hash = ?
+           OR (user_uid != '' AND user_uid = ?)
+           OR (email_hash != '' AND email_hash = ?)
+        ORDER BY id DESC LIMIT 1
+        """,
+        (dev_hash, uid_clean, email_hash)
+    )
+    existing = cursor.fetchone()
+    if existing:
+        existing_expires = existing[1]
+        is_active = bool(existing[2])
+        conn.close()
+        if is_active:
+            return {
+                "success": True,
+                "granted": False,
+                "alreadyUsed": True,
+                "isTrialActive": True,
+                "expiresAt": existing_expires,
+                "message": "Teste grátis já iniciado neste aparelho. Dias restantes preservados.",
+            }
+        raise HTTPException(
+            status_code=403,
+            detail="Este aparelho ou conta já utilizou o teste grátis de 7 dias."
+        )
+
+    cursor.execute(
+        """
+        INSERT INTO trial_grants (device_hash, user_uid, email_hash, expires_at)
+        VALUES (?, ?, ?, datetime('now', '+7 days'))
+        """,
+        (dev_hash, uid_clean, email_hash)
+    )
+    row_id = cursor.lastrowid
+    cursor.execute("SELECT expires_at FROM trial_grants WHERE id = ?", (row_id,))
+    exp_row = cursor.fetchone()
+    conn.commit()
+    conn.close()
+
+    return {
+        "success": True,
+        "granted": True,
+        "alreadyUsed": False,
+        "isTrialActive": True,
+        "expiresAt": exp_row[0] if exp_row else "",
+        "message": "Teste grátis de 7 dias ativado com sucesso!",
     }
 
 @app.get("/api/v1/financial/split/audit")
@@ -2444,7 +2690,7 @@ async def delete_user_account_data(data: AccountDeletionRequest, request: Reques
     """
     Conformidade LGPD & Google Play: remove registros vinculados apenas mediante autenticação do próprio titular ou Admin.
     """
-    client_ip = request.client.host if request.client else "unknown"
+    client_ip = get_client_ip(request)
     check_rate_limit(f"account_delete:{client_ip}", max_requests=5, window_seconds=60)
 
     auth_header = request.headers.get("Authorization", "")
@@ -2518,15 +2764,13 @@ async def delete_user_account_data(data: AccountDeletionRequest, request: Reques
     conn.close()
     return {"success": True, "deleted_records": deleted_count}
 
-# Endpoint 1: Análise de Corrida em Tempo Real (Para o App Android)
+# Endpoint 1: Análise de Corrida em Tempo Real (Requer Token Bearer de Assinante ou Admin)
 @app.post("/api/v1/analyze-ride")
 async def analyze_ride(data: RideAnalysisRequest, request: Request):
-    client_ip = request.client.host if request.client else "unknown"
+    client_ip = get_client_ip(request)
     check_rate_limit(f"analyze_ride:{client_ip}", max_requests=30, window_seconds=60)
-    caller = resolve_bearer_user_or_admin(request, required=False)
-    if request.headers.get("Authorization") and not caller["authenticated"]:
-        raise HTTPException(status_code=401, detail="Token de autenticação inválido para análise de corrida.")
-    quota_uid = caller["customer_id"] if caller["authenticated"] else f"anon:{client_ip}"
+    caller = resolve_bearer_user_or_admin(request, required=True)
+    quota_uid = caller["customer_id"] or f"user:{client_ip}"
     plan_tier = enforce_ai_quota_and_log(
         quota_uid,
         "analyze_ride",
@@ -2789,7 +3033,7 @@ async def handle_whatsapp_lead_webhook(request: Request):
     1) Aceita payload direto: {"phone": "...", "message": "..."}
     2) Aceita eventos oficiais da Evolution API v2 (event: "messages.upsert").
     """
-    client_ip = request.client.host if request.client else "unknown"
+    client_ip = get_client_ip(request)
     check_rate_limit(f"wa_webhook:{client_ip}", max_requests=120, window_seconds=60)
     try:
         payload = await request.json()

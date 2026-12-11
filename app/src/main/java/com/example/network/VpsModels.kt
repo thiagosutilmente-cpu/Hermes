@@ -1053,5 +1053,36 @@ data class MetaOrganicSimulateResponse(
     val dmMessage: String = ""
 )
 
+data class TrialStartRequest(
+    @SerializedName("deviceId")
+    val deviceId: String,
 
+    @SerializedName("userUid")
+    val userUid: String = "",
 
+    @SerializedName("email")
+    val email: String = ""
+)
+
+data class TrialStatusResponse(
+    @SerializedName("success")
+    val success: Boolean = false,
+
+    @SerializedName("granted")
+    val granted: Boolean = false,
+
+    @SerializedName("alreadyUsed")
+    val alreadyUsed: Boolean = false,
+
+    @SerializedName("isTrialActive")
+    val isTrialActive: Boolean = false,
+
+    @SerializedName("expiresAt")
+    val expiresAt: String? = null,
+
+    @SerializedName("message")
+    val message: String? = null,
+
+    @SerializedName("detail")
+    val detail: String? = null
+)

@@ -105,6 +105,27 @@ interface ApiService {
     ): Response<Map<String, Any>>
 
     /**
+     * Inicia ou sincroniza o período de teste grátis de 7 dias no servidor (anti-abuso por aparelho/conta).
+     * Endpoint: POST /api/v1/trial/start
+     */
+    @Headers("Content-Type: application/json")
+    @POST("/api/v1/trial/start")
+    suspend fun startFreeTrial(
+        @Body request: TrialStartRequest
+    ): Response<TrialStatusResponse>
+
+    /**
+     * Consulta no servidor se o aparelho ou conta já utilizou o período de teste grátis.
+     * Endpoint: GET /api/v1/trial/status
+     */
+    @GET("/api/v1/trial/status")
+    suspend fun getFreeTrialStatus(
+        @Query("deviceId") deviceId: String,
+        @Query("userUid") userUid: String = "",
+        @Query("email") email: String = ""
+    ): Response<TrialStatusResponse>
+
+    /**
      * Ping de verificação de integridade e conectividade com o FastAPI.
      * Endpoint: GET /api/ping ou GET /
      */

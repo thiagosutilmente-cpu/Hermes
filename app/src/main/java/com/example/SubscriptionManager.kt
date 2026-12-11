@@ -1,17 +1,23 @@
 package com.example
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.SharedPreferences
+import android.provider.Settings
+import com.google.firebase.Firebase
+import com.google.firebase.auth.auth
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.security.MessageDigest
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
-import org.json.JSONObject
+import java.util.UUID
 
 /**
  * Planos de Acesso do Radar Coordinator
@@ -54,51 +60,132 @@ data class SubscriptionState(
 
 /**
  * Gerenciador de Assinaturas e Paywall do Radar Coordinator
- * Permite persistência local, simulação de pagamento PIX e ativação de teste de 7 dias.
+ * Valida assinaturas e período de teste grátis diretamente no servidor VPS,
+ * evitando fraude de conta nova / reset diário de trial.
  */
 object SubscriptionManager {
 
     private const val PREFS_NAME = "radar_subscription_prefs"
+    private const val DEVICE_ANCHOR_PREFS_NAME = "radar_device_security_anchor"
+
     private const val KEY_TIER = "sub_tier"
     private const val KEY_EXPIRY_MS = "sub_expiry_ms"
     private const val KEY_TRIAL_START_MS = "sub_trial_start_ms"
+    private const val KEY_TRIAL_EXPIRY_MS = "sub_trial_expiry_ms"
+    private const val KEY_TRIAL_BLOCKED_ON_DEVICE = "sub_trial_blocked"
+    private const val KEY_REFERRAL_BONUS_CLAIMED = "sub_referral_bonus_claimed"
     private const val KEY_SCANS_USED = "sub_scans_used"
     private const val KEY_LAST_SCAN_DATE = "sub_last_scan_date"
+    private const val KEY_DEVICE_FALLBACK_UUID = "device_anchor_uuid"
 
     private lateinit var prefs: SharedPreferences
+    private lateinit var anchorPrefs: SharedPreferences
 
     private val _subscriptionState = MutableStateFlow(SubscriptionState())
     val subscriptionState: StateFlow<SubscriptionState> = _subscriptionState.asStateFlow()
 
     fun initialize(context: Context) {
-        prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val appCtx = context.applicationContext
+        prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        anchorPrefs = appCtx.getSharedPreferences(DEVICE_ANCHOR_PREFS_NAME, Context.MODE_PRIVATE)
         loadSavedState()
+    }
+
+    private fun ensurePrefs(context: Context?) {
+        if ((!::prefs.isInitialized || !::anchorPrefs.isInitialized) && context != null) {
+            val appCtx = context.applicationContext
+            prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            anchorPrefs = appCtx.getSharedPreferences(DEVICE_ANCHOR_PREFS_NAME, Context.MODE_PRIVATE)
+        }
     }
 
     private const val TRIAL_DURATION_MS = 7L * 24 * 60 * 60 * 1000
 
-    fun hasUsedTrial(context: Context? = null): Boolean {
-        if (!::prefs.isInitialized && context != null) {
-            prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    /**
+     * Gera identificador estável do aparelho (SHA-256 do ANDROID_ID, que sobrevive reinstalação
+     * com a mesma assinatura e limpeza de dados do app) para impedir múltiplas contas grátis no mesmo celular.
+     */
+    @SuppressLint("HardwareIds")
+    fun getStableDeviceFingerprint(context: Context): String {
+        ensurePrefs(context)
+        val androidId = try {
+            Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID)
+        } catch (_: Exception) {
+            null
+        }?.trim().orEmpty()
+
+        val rawSource = if (androidId.length >= 8 && androidId != "9774d56d682e549c") {
+            "aid:$androidId"
+        } else {
+            val saved = if (::anchorPrefs.isInitialized) {
+                anchorPrefs.getString(KEY_DEVICE_FALLBACK_UUID, null)
+            } else {
+                null
+            }
+            val uuid = saved ?: UUID.randomUUID().toString().also { generated ->
+                if (::anchorPrefs.isInitialized) {
+                    anchorPrefs.edit().putString(KEY_DEVICE_FALLBACK_UUID, generated).apply()
+                }
+            }
+            "uuid:$uuid"
         }
+
+        return try {
+            val digest = MessageDigest.getInstance("SHA-256").digest(rawSource.toByteArray(Charsets.UTF_8))
+            digest.joinToString("") { "%02x".format(it) }.take(32)
+        } catch (_: Exception) {
+            rawSource.take(32)
+        }
+    }
+
+    fun hasUsedTrial(context: Context? = null): Boolean {
+        ensurePrefs(context)
         if (!::prefs.isInitialized) return false
-        return prefs.getLong(KEY_TRIAL_START_MS, 0L) > 0L
+        val blockedInPrefs = prefs.getBoolean(KEY_TRIAL_BLOCKED_ON_DEVICE, false)
+        val blockedInAnchor = ::anchorPrefs.isInitialized && anchorPrefs.getBoolean(KEY_TRIAL_BLOCKED_ON_DEVICE, false)
+        val hasStart = prefs.getLong(KEY_TRIAL_START_MS, 0L) > 0L
+        val hasExpiry = prefs.getLong(KEY_TRIAL_EXPIRY_MS, 0L) > 0L ||
+            (::anchorPrefs.isInitialized && anchorPrefs.getLong(KEY_TRIAL_EXPIRY_MS, 0L) > 0L)
+        return blockedInPrefs || blockedInAnchor || hasStart || hasExpiry
+    }
+
+    private fun markTrialUsed(expiryMs: Long) {
+        if (::prefs.isInitialized) {
+            prefs.edit()
+                .putBoolean(KEY_TRIAL_BLOCKED_ON_DEVICE, true)
+                .putLong(KEY_TRIAL_EXPIRY_MS, expiryMs)
+                .apply()
+        }
+        if (::anchorPrefs.isInitialized) {
+            anchorPrefs.edit()
+                .putBoolean(KEY_TRIAL_BLOCKED_ON_DEVICE, true)
+                .putLong(KEY_TRIAL_EXPIRY_MS, expiryMs)
+                .apply()
+        }
     }
 
     private fun loadSavedState() {
         if (!::prefs.isInitialized) return
 
         val tierName = prefs.getString(KEY_TIER, SubscriptionTier.FREE.name) ?: SubscriptionTier.FREE.name
-        val tier = try { SubscriptionTier.valueOf(tierName) } catch (e: Exception) { SubscriptionTier.FREE }
+        val tier = try { SubscriptionTier.valueOf(tierName) } catch (_: Exception) { SubscriptionTier.FREE }
         val expiryMs = prefs.getLong(KEY_EXPIRY_MS, 0L)
         val trialStartMs = prefs.getLong(KEY_TRIAL_START_MS, 0L)
+        val serverTrialExpiryMs = maxOf(
+            prefs.getLong(KEY_TRIAL_EXPIRY_MS, 0L),
+            if (::anchorPrefs.isInitialized) anchorPrefs.getLong(KEY_TRIAL_EXPIRY_MS, 0L) else 0L
+        )
         val now = System.currentTimeMillis()
 
         // Verifica plano pago ativo
         val isPaidActive = tier.isPaid && expiryMs > now
 
-        // Verifica período de teste grátis de 7 dias
-        val trialEndMs = if (trialStartMs > 0L) trialStartMs + TRIAL_DURATION_MS else 0L
+        // Verifica período de teste grátis de 7 dias controlado pelo servidor
+        val trialEndMs = when {
+            serverTrialExpiryMs > 0L -> serverTrialExpiryMs
+            trialStartMs > 0L -> trialStartMs + TRIAL_DURATION_MS
+            else -> 0L
+        }
         val isTrialActive = !isPaidActive && trialEndMs > now
         val trialDaysRemaining = if (isTrialActive) {
             (((trialEndMs - now) / (24L * 60 * 60 * 1000)) + 1L).toInt().coerceIn(1, 7)
@@ -151,49 +238,165 @@ object SubscriptionManager {
     }
 
     /**
-     * Ativa o teste grátis de 7 dias do Plano Pro e agenda o funil de WorkManager
+     * Solicita e valida a liberação única do teste grátis de 7 dias diretamente no servidor VPS.
+     * Impede fraude de criar novas contas todo dia ou limpar dados do app no mesmo aparelho.
      */
-    fun startSevenDayTrial(context: Context? = null) {
-        if (!::prefs.isInitialized) return
-        val now = System.currentTimeMillis()
-        prefs.edit()
-            .putLong(KEY_TRIAL_START_MS, now)
-            .putString(KEY_TIER, SubscriptionTier.PRO_MONTHLY.name)
-            .apply()
-        loadSavedState()
+    suspend fun startSevenDayTrialWithServer(context: Context): Result<String> = withContext(Dispatchers.IO) {
+        ensurePrefs(context)
+        val deviceId = getStableDeviceFingerprint(context)
+        val currentUser = try { Firebase.auth.currentUser } catch (_: Exception) { null }
+        val userUid = currentUser?.uid.orEmpty()
+        val email = currentUser?.email.orEmpty()
+        val apiService = com.example.network.NetworkModule.provideApiService()
 
-        FirebaseAnalyticsManager.logTrialStarted(days = 7, source = "subscription_manager")
+        try {
+            val response = apiService.startFreeTrial(
+                com.example.network.TrialStartRequest(
+                    deviceId = deviceId,
+                    userUid = userUid,
+                    email = email
+                )
+            )
 
-        // O funil de marketing e réguas de 7 dias são processados 100% externamente pela VPS / N8N / Claude,
-        // mantendo o aplicativo do motorista leve e sem tarefas de segundo plano invasivas.
+            if (response.isSuccessful && response.body() != null) {
+                val body = response.body()!!
+                val expiresMs = if (!body.expiresAt.isNullOrBlank()) {
+                    parseExpiryToMs(body.expiresAt)
+                } else {
+                    System.currentTimeMillis() + TRIAL_DURATION_MS
+                }
+
+                if (body.isTrialActive) {
+                    val now = System.currentTimeMillis()
+                    prefs.edit()
+                        .putLong(KEY_TRIAL_START_MS, now)
+                        .putLong(KEY_TRIAL_EXPIRY_MS, expiresMs)
+                        .putBoolean(KEY_TRIAL_BLOCKED_ON_DEVICE, true)
+                        .putString(KEY_TIER, SubscriptionTier.PRO_MONTHLY.name)
+                        .apply()
+                    markTrialUsed(expiresMs)
+
+                    withContext(Dispatchers.Main) {
+                        loadSavedState()
+                    }
+                    if (body.granted) {
+                        FirebaseAnalyticsManager.logTrialStarted(days = 7, source = "vps_trial_guard")
+                    }
+                    val okMsg = body.message?.takeIf { it.isNotBlank() }
+                        ?: "🎁 Teste Grátis de 7 dias ativado! Recursos PRO liberados."
+                    return@withContext Result.success(okMsg)
+                } else {
+                    markTrialUsed(1L)
+                    withContext(Dispatchers.Main) {
+                        loadSavedState()
+                    }
+                    val deniedMsg = body.detail ?: body.message
+                        ?: "Este aparelho ou conta já utilizou o teste grátis de 7 dias."
+                    return@withContext Result.failure(Exception(deniedMsg))
+                }
+            } else {
+                val rawErr = try { response.errorBody()?.string().orEmpty() } catch (_: Exception) { "" }
+                val detail = try {
+                    val json = JSONObject(rawErr)
+                    json.optString("detail").ifBlank { json.optString("message") }
+                } catch (_: Exception) {
+                    ""
+                }.ifBlank {
+                    if (response.code() == 403) {
+                        "Este aparelho ou conta já utilizou o teste grátis de 7 dias."
+                    } else {
+                        "Não foi possível liberar o teste grátis (código ${response.code()})."
+                    }
+                }
+
+                if (response.code() == 403) {
+                    markTrialUsed(1L)
+                    withContext(Dispatchers.Main) {
+                        loadSavedState()
+                    }
+                }
+                return@withContext Result.failure(Exception(detail))
+            }
+        } catch (e: Exception) {
+            return@withContext Result.failure(
+                Exception("Conecte-se à internet para validar seu aparelho e liberar o teste grátis.")
+            )
+        }
     }
 
     /**
-     * Adiciona dias bônus de cortesia/indicação viral ao trial ou à assinatura
+     * Consulta o servidor em segundo plano para sincronizar status do trial mesmo após reinstalação/limpeza de dados.
+     */
+    suspend fun syncTrialStatusWithServer(context: Context) = withContext(Dispatchers.IO) {
+        ensurePrefs(context)
+        val deviceId = getStableDeviceFingerprint(context)
+        val currentUser = try { Firebase.auth.currentUser } catch (_: Exception) { null }
+        val userUid = currentUser?.uid.orEmpty()
+        val email = currentUser?.email.orEmpty()
+        val apiService = com.example.network.NetworkModule.provideApiService()
+
+        try {
+            val response = apiService.getFreeTrialStatus(
+                deviceId = deviceId,
+                userUid = userUid,
+                email = email
+            )
+            if (response.isSuccessful && response.body() != null) {
+                val body = response.body()!!
+                if (body.alreadyUsed) {
+                    val expiryMs = if (body.isTrialActive && !body.expiresAt.isNullOrBlank()) {
+                        parseExpiryToMs(body.expiresAt)
+                    } else {
+                        1L
+                    }
+                    markTrialUsed(expiryMs)
+                    if (body.isTrialActive && prefs.getLong(KEY_TRIAL_START_MS, 0L) == 0L) {
+                        prefs.edit()
+                            .putLong(KEY_TRIAL_START_MS, System.currentTimeMillis())
+                            .apply()
+                    }
+                    withContext(Dispatchers.Main) {
+                        loadSavedState()
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            android.util.Log.d("SubscriptionManager", "Sync silencioso de trial adiado: ${e.message}")
+        }
+    }
+
+    /**
+     * Adiciona bônus único de indicação (máximo 1 vez e somente se o plano/trial ainda estiver ativo,
+     * sem ressuscitar teste grátis já expirado).
      */
     fun addBonusTrialDays(days: Int) {
         if (!::prefs.isInitialized) return
-        val currentTrialStart = prefs.getLong(KEY_TRIAL_START_MS, 0L)
+        val safeDays = days.coerceIn(1, 3)
+        if (prefs.getBoolean(KEY_REFERRAL_BONUS_CLAIMED, false)) return
+
         val now = System.currentTimeMillis()
-        val bonusMs = days * 24L * 60 * 60 * 1000
+        val bonusMs = safeDays * 24L * 60 * 60 * 1000
 
-        if (currentTrialStart > 0L) {
-            // Estende a janela de validade do trial adicionando dias
-            val newTrialStart = currentTrialStart + bonusMs
-            prefs.edit().putLong(KEY_TRIAL_START_MS, newTrialStart).apply()
-        } else {
+        val currentPaidExpiry = prefs.getLong(KEY_EXPIRY_MS, 0L)
+        if (currentPaidExpiry > now) {
             prefs.edit()
-                .putLong(KEY_TRIAL_START_MS, now)
-                .putString(KEY_TIER, SubscriptionTier.PRO_MONTHLY.name)
+                .putLong(KEY_EXPIRY_MS, currentPaidExpiry + bonusMs)
+                .putBoolean(KEY_REFERRAL_BONUS_CLAIMED, true)
                 .apply()
+            loadSavedState()
+            return
         }
 
-        val currentExpiry = prefs.getLong(KEY_EXPIRY_MS, 0L)
-        if (currentExpiry > now) {
-            prefs.edit().putLong(KEY_EXPIRY_MS, currentExpiry + bonusMs).apply()
+        val currentTrialExpiry = maxOf(
+            prefs.getLong(KEY_TRIAL_EXPIRY_MS, 0L),
+            if (::anchorPrefs.isInitialized) anchorPrefs.getLong(KEY_TRIAL_EXPIRY_MS, 0L) else 0L
+        )
+        if (currentTrialExpiry > now) {
+            val updatedExpiry = (currentTrialExpiry + bonusMs).coerceAtMost(now + 10L * 24 * 60 * 60 * 1000)
+            markTrialUsed(updatedExpiry)
+            prefs.edit().putBoolean(KEY_REFERRAL_BONUS_CLAIMED, true).apply()
+            loadSavedState()
         }
-
-        loadSavedState()
     }
 
     /**
@@ -258,11 +461,17 @@ object SubscriptionManager {
     }
 
     /**
-     * Reseta a assinatura para Free (modo de teste)
+     * Reseta a assinatura paga para Free sem apagar o histórico anti-abuso de trial do dispositivo.
      */
     fun resetToFree() {
         if (!::prefs.isInitialized) return
-        prefs.edit().clear().apply()
+        prefs.edit()
+            .remove(KEY_TIER)
+            .remove(KEY_EXPIRY_MS)
+            .remove(KEY_AUTH_TOKEN)
+            .remove(KEY_CUSTOMER_ID)
+            .remove(KEY_SERVER_SIGNATURE)
+            .apply()
         loadSavedState()
     }
 
@@ -291,12 +500,12 @@ object SubscriptionManager {
     }
 
     /**
-     * Validação de assinatura Pro autenticada diretamente com o servidor via HTTPS.
-     * Consulta o endpoint /api/v1/subscription/verify-token transmitindo o token/chave do motoboy.
-     * Atualiza o estado PRO de acordo com a validação criptografada do servidor backend.
+     * Validação de assinatura Pro e sincronização de trial diretamente com o servidor via HTTPS.
      */
     suspend fun verifySubscriptionWithServer(context: Context): Boolean = withContext(Dispatchers.IO) {
         if (!::prefs.isInitialized) initialize(context)
+        syncTrialStatusWithServer(context)
+
         val authToken = getAuthToken()?.trim()
         val custId = getCustomerId()
         if (authToken.isNullOrBlank()) {
@@ -310,7 +519,7 @@ object SubscriptionManager {
             val response = apiService.verifySubscriptionToken(
                 com.example.network.TokenVerifyRequest(
                     token = token,
-                    deviceId = android.os.Build.MODEL
+                    deviceId = getStableDeviceFingerprint(context)
                 )
             )
 
@@ -338,7 +547,7 @@ object SubscriptionManager {
                     return@withContext true
                 } else {
                     android.util.Log.w("SubscriptionManager", "⚠️ Servidor informou licença inativa/expirada: ${data.status}")
-                    // Limpa apenas credenciais pagas sem apagar eventual trial local ativo
+                    // Limpa apenas credenciais pagas sem apagar eventual trial ativo
                     prefs.edit()
                         .remove(KEY_EXPIRY_MS)
                         .remove(KEY_AUTH_TOKEN)
@@ -370,7 +579,7 @@ object SubscriptionManager {
             val response = apiService.activateLicenseKey(
                 com.example.network.KeyActivationRequest(
                     activationKey = key,
-                    deviceId = android.os.Build.MODEL
+                    deviceId = getStableDeviceFingerprint(context)
                 )
             )
 
@@ -419,7 +628,7 @@ object SubscriptionManager {
     }
 
     private fun parseExpiryToMs(expiresAt: String?): Long {
-        if (expiresAt.isNullOrBlank()) return System.currentTimeMillis() + 7L * 24 * 60 * 60 * 1000
+        if (expiresAt.isNullOrBlank()) return System.currentTimeMillis() + TRIAL_DURATION_MS
         val clean = expiresAt.trim()
         val formats = listOf(
             "yyyy-MM-dd HH:mm:ss",
@@ -435,6 +644,7 @@ object SubscriptionManager {
                 if (parsed != null) return parsed.time
             } catch (_: Exception) {}
         }
-        return System.currentTimeMillis() + 7L * 24 * 60 * 60 * 1000
+        return System.currentTimeMillis() + TRIAL_DURATION_MS
     }
 }
+
