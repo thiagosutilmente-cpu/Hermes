@@ -7,6 +7,7 @@ Instagram Business Account ID, salva no /root/jarvis_backend/.env e testa a publ
 
 import json
 import os
+import re
 import subprocess
 import sys
 from urllib import error as urllib_error
@@ -15,6 +16,12 @@ from urllib import request as urllib_request
 
 ENV_PATH = "/root/jarvis_backend/.env"
 GRAPH_BASE = "https://graph.facebook.com/v21.0"
+
+
+def sanitize_token(raw: str) -> str:
+    no_ansi = re.sub(r"\x1b\[[0-9;?]*[ -/]*[@-~]", "", raw or "")
+    cleaned = re.sub(r"[^A-Za-z0-9|_-]", "", no_ansi)
+    return cleaned.strip()
 
 
 def graph_get(path: str, params: dict) -> tuple[int, dict]:
@@ -64,7 +71,7 @@ def update_env_file(updates: dict[str, str]) -> None:
 
 def main() -> int:
     print("\n=== CONEXÃO AUTOMÁTICA META (INSTAGRAM + FACEBOOK) ===")
-    raw_token = input("Cole o Token copiado do Explorador e aperte Enter: ").strip()
+    raw_token = sanitize_token(input("Cole o Token copiado do Explorador e aperte Enter: "))
     if not raw_token:
         print("❌ Nenhum token colado. Tente novamente.")
         return 1
