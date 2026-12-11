@@ -313,14 +313,42 @@ fun StartupPermissionsReadinessCard(
                 )
             },
             text = {
-                Text(
-                    text = "O Radar Coordinator usa a Acessibilidade apenas para ler o valor em R$, a distância em km das chamadas na tela e abrir apps em tela dividida.\n\n" +
-                        "Nenhum clique ou toque automático é feito nos apps de entrega.\n\n" +
-                        "Dica Android 13+: se a opção aparecer cinza ('Configuração restrita'), abra Configurações > Aplicativos > Radar Coordinator > toque nos 3 pontinhos (canto superior) > Permitir configurações restritas.",
-                    color = palette.textSecondary,
-                    fontSize = 12.5.sp,
-                    lineHeight = 18.sp
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "O Radar Coordinator usa a Acessibilidade apenas para ler o valor em R$, a distância em km das chamadas na tela e abrir apps em tela dividida.\n\n" +
+                            "Nenhum clique ou toque automático é feito nos apps de entrega.\n\n" +
+                            "No Android 13+: se a opção aparecer bloqueada ('Configuração restrita'), toque abaixo em 'Abrir Info do App', toque nos 3 pontinhos (⋮) > Permitir configurações restritas e depois volte para ativar.",
+                        color = palette.textSecondary,
+                        fontSize = 12.5.sp,
+                        lineHeight = 18.sp
+                    )
+                    OutlinedButton(
+                        onClick = {
+                            try {
+                                val appInfoIntent = Intent(
+                                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                    Uri.fromParts("package", context.packageName, null)
+                                ).apply {
+                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                }
+                                context.startActivity(appInfoIntent)
+                            } catch (_: Exception) {
+                                Toast.makeText(context, "Abra Configurações > Aplicativos > Radar Coordinator.", Toast.LENGTH_LONG).show()
+                            }
+                        },
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 48.dp)
+                    ) {
+                        Text(
+                            text = "Abrir Info do App (⋮ Permitir Restritas)",
+                            color = palette.amber,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp
+                        )
+                    }
+                }
             },
             dismissButton = {
                 OutlinedButton(

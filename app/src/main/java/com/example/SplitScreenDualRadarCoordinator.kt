@@ -119,8 +119,24 @@ class SplitScreenDualRadarCoordinator private constructor(private val context: C
     private val _selectedPair = MutableStateFlow(PRECONFIGURED_PAIRS[0])
     val selectedPair: StateFlow<SplitScreenAppPair> = _selectedPair.asStateFlow()
 
+    @Volatile
+    private var pendingPair: SplitScreenAppPair? = null
+    @Volatile
+    private var pendingPairTimestampMs: Long = 0L
+
     fun selectPair(pair: SplitScreenAppPair) {
         _selectedPair.value = pair
+    }
+
+    fun resumePendingSplitScreenIfAny(appContext: Context): Boolean {
+        val pair = pendingPair ?: return false
+        val isFresh = (System.currentTimeMillis() - pendingPairTimestampMs) <= 3 * 60_000L
+        if (!isFresh || JarvisAccessibilityService.instance == null) {
+            if (!isFresh) pendingPair = null
+            return false
+        }
+        pendingPair = null
+        return launchSplitScreenPair(appContext, pair)
     }
 
     /**
@@ -370,13 +386,15 @@ class SplitScreenDualRadarCoordinator private constructor(private val context: C
 
             val service = JarvisAccessibilityService.instance
             if (service == null) {
+                pendingPair = pair
+                pendingPairTimestampMs = System.currentTimeMillis()
                 Toast.makeText(
                     context,
-                    "Ative a Acessibilidade do Radar Coordinator para dividir a tela automaticamente.",
+                    "Ative 'Radar Copiloto' em Acessibilidade (ou libere 'Permitir configurações restritas' em Info do App). Depois a tela dividida abre automático!",
                     Toast.LENGTH_LONG
                 ).show()
                 TextToSpeechManager.getInstance(context).speakVoiceAlert(
-                    "Ative a Acessibilidade do Radar Coordinator nas configurações para liberar a tela dividida automática."
+                    "Ative a Acessibilidade do Radar Copiloto para abrir a tela dividida automaticamente."
                 )
                 JarvisAccessibilityService.openAccessibilitySettings(context)
                 return false

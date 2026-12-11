@@ -431,6 +431,14 @@ class JarvisAccessibilityService : AccessibilityService() {
         if (OverlayWindowManager.canDrawOverlays(this)) {
             OverlayWindowManager.getInstance(this).show()
         }
+
+        // Se o usuário clicou em Aceitar Combo antes de ativar a Acessibilidade, abre a tela dividida automaticamente
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+            try {
+                SplitScreenDualRadarCoordinator.getInstance(applicationContext)
+                    .resumePendingSplitScreenIfAny(applicationContext)
+            } catch (_: Exception) {}
+        }, 450L)
     }
 
     override fun onUnbind(intent: Intent?): Boolean {
