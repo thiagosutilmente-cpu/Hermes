@@ -647,6 +647,7 @@ private fun StartupTopHeader(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .statusBarsPadding()
                 .padding(horizontal = 16.dp, vertical = 10.dp)
         ) {
             Row(

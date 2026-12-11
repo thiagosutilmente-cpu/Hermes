@@ -342,11 +342,14 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        OverlayWindowManager.isHostAppInForeground = true
+        OverlayWindowManager.getInstance(this).collapseIfExpanded()
         ShakeEmergencyManager.resume()
     }
 
     override fun onPause() {
         super.onPause()
+        OverlayWindowManager.isHostAppInForeground = false
         ShakeEmergencyManager.pause()
     }
 

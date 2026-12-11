@@ -144,7 +144,7 @@ class OverlayWindowManager private constructor(private val context: Context) {
     private var touchStartTime: Long = 0
     private var currentSnapAnimator: ValueAnimator? = null
     private val autoCollapseRunnable = Runnable {
-        if (isSplitScreenMode && isExpanded) {
+        if (isExpanded && !isDragging) {
             setExpandedState(false)
         }
     }
@@ -155,6 +155,9 @@ class OverlayWindowManager private constructor(private val context: Context) {
         @SuppressLint("StaticFieldLeak")
         @Volatile
         private var INSTANCE: OverlayWindowManager? = null
+
+        @Volatile
+        var isHostAppInForeground: Boolean = false
 
         fun getInstance(context: Context): OverlayWindowManager {
             return INSTANCE ?: synchronized(this) {
@@ -272,24 +275,43 @@ class OverlayWindowManager private constructor(private val context: Context) {
     }
 
     /**
+     * Recolhe o card expandido para a bolha discreta (ex: ao voltar para o app Radar Coordinator).
+     */
+    fun collapseIfExpanded() {
+        mainHandler.post {
+            if (isExpanded) {
+                setExpandedState(false)
+            }
+        }
+    }
+
+    /**
      * Dispara o Card Flutuante Compacto de Inspeção de Corrida com cálculo de R$/km e Rota Dupla
      */
-    fun showTacticalOffer(offer: FloatingTacticalOffer) {
+    fun showTacticalOffer(offer: FloatingTacticalOffer, forceExpand: Boolean = false) {
         this.currentOffer = offer
         mainHandler.post {
             mainHandler.removeCallbacks(autoCollapseRunnable)
-            if (!isShowing || overlayRootView == null) {
-                show()
-            }
-            // No modo tela dividida usa barra compacta e não cobre o centro dos dois apps
-            setExpandedState(true)
-            applyOfferToViews(offer)
-            if (isSplitScreenMode) {
-                applyCompactSplitLayoutState()
-                positionCompactHudSafely()
-                mainHandler.postDelayed(autoCollapseRunnable, 9_000L)
+            currentSnapAnimator?.cancel()
+            currentSnapAnimator = null
+
+            val root = overlayRootView
+            if (!isShowing || root == null || !root.isAttachedToWindow) {
+                if (!canDrawOverlays(context)) return@post
+                createAndAttachOverlayView(autoCollapseToEdge = false)
             } else {
-                restoreNormalHudLayoutState()
+                root.visibility = View.VISIBLE
+            }
+
+            applyOfferToViews(offer)
+
+            // Não expande card grande sobre o próprio Radar Coordinator (atualiza só a bolha discreta)
+            if (isHostAppInForeground && !forceExpand) {
+                setExpandedState(false)
+            } else {
+                setExpandedState(true)
+                val collapseDelay = if (isSplitScreenMode) 9_000L else 12_000L
+                mainHandler.postDelayed(autoCollapseRunnable, collapseDelay)
             }
 
             // Resposta tátil e sonora
@@ -375,7 +397,7 @@ class OverlayWindowManager private constructor(private val context: Context) {
     // =========================================================================
 
     @SuppressLint("ClickableViewAccessibility")
-    private fun createAndAttachOverlayView() {
+    private fun createAndAttachOverlayView(autoCollapseToEdge: Boolean = true) {
         val windowType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
         } else {
@@ -385,15 +407,14 @@ class OverlayWindowManager private constructor(private val context: Context) {
 
         val displayMetrics = context.resources.displayMetrics
         val screenWidth = displayMetrics.widthPixels
-        val startX = screenWidth - dpToPx(76)
+        val startX = (screenWidth - dpToPx(64)).coerceAtLeast(dpToPx(8))
         val startY = dpToPx(160)
 
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.WRAP_CONTENT,
             windowType,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                    WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
@@ -426,7 +447,12 @@ class OverlayWindowManager private constructor(private val context: Context) {
             windowManager.addView(root, params)
             isShowing = true
             isExpanded = false
-            setExpandedState(false)
+            if (autoCollapseToEdge) {
+                setExpandedState(false)
+            } else {
+                bubbleContainer?.visibility = View.VISIBLE
+                hudContainer?.visibility = View.GONE
+            }
             applyStatusToViews()
         } catch (e: Exception) {
             e.printStackTrace()
@@ -435,10 +461,50 @@ class OverlayWindowManager private constructor(private val context: Context) {
     }
 
     /**
+     * Container arrastável para o HUD expandido: permite mover a janela segurando em QUALQUER
+     * parte do card, mantendo cliques normais nos botões (Aceitar, Rota, Dispensar, Fechar).
+     */
+    private inner class DraggableHudContainer(ctx: Context) : LinearLayout(ctx) {
+        override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
+            val params = this@OverlayWindowManager.layoutParams ?: return super.onInterceptTouchEvent(ev)
+            when (ev.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    currentSnapAnimator?.cancel()
+                    mainHandler.removeCallbacks(autoCollapseRunnable)
+                    initialX = params.x
+                    initialY = params.y
+                    initialTouchX = ev.rawX
+                    initialTouchY = ev.rawY
+                    touchStartTime = System.currentTimeMillis()
+                    isDragging = false
+                    return false
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val deltaX = (ev.rawX - initialTouchX).toInt()
+                    val deltaY = (ev.rawY - initialTouchY).toInt()
+                    if (hypot(deltaX.toDouble(), deltaY.toDouble()) > touchSlop) {
+                        isDragging = true
+                        return true
+                    }
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    isDragging = false
+                }
+            }
+            return super.onInterceptTouchEvent(ev)
+        }
+
+        @SuppressLint("ClickableViewAccessibility")
+        override fun onTouchEvent(ev: MotionEvent): Boolean {
+            return handleHudHeaderTouch(ev) || super.onTouchEvent(ev)
+        }
+    }
+
+    /**
      * Monta a bolha circular compacta
      */
     private fun buildBubbleView(): FrameLayout {
-        val bubbleSize = dpToPx(62)
+        val bubbleSize = dpToPx(52)
 
         val container = FrameLayout(context).apply {
             layoutParams = FrameLayout.LayoutParams(bubbleSize, bubbleSize)
@@ -509,24 +575,38 @@ class OverlayWindowManager private constructor(private val context: Context) {
      */
     private fun buildHudView(): LinearLayout {
         val screenWidth = context.resources.displayMetrics.widthPixels
-        val hudWidth = minOf(dpToPx(300), (screenWidth - dpToPx(24)).coerceAtLeast(dpToPx(240)))
+        val hudWidth = minOf(dpToPx(256), (screenWidth - dpToPx(24)).coerceAtLeast(dpToPx(216)))
 
-        val container = LinearLayout(context).apply {
+        val container = DraggableHudContainer(context).apply {
             layoutParams = FrameLayout.LayoutParams(
                 hudWidth,
                 FrameLayout.LayoutParams.WRAP_CONTENT
             )
             orientation = LinearLayout.VERTICAL
             visibility = View.GONE
-            setPadding(dpToPx(14), dpToPx(12), dpToPx(14), dpToPx(12))
+            setPadding(dpToPx(10), dpToPx(8), dpToPx(10), dpToPx(8))
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
-                cornerRadius = dpToPx(18).toFloat()
-                setColor(Color.parseColor("#EB0A0D14"))
+                cornerRadius = dpToPx(16).toFloat()
+                setColor(Color.parseColor("#E60A0D14"))
                 setStroke(dpToPx(1.5f), Color.parseColor("#00E676"))
             }
-            elevation = dpToPx(14).toFloat()
+            elevation = dpToPx(12).toFloat()
         }
+
+        // Alça visual de arraste no topo
+        val dragPill = View(context).apply {
+            layoutParams = LinearLayout.LayoutParams(dpToPx(36), dpToPx(4)).apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+                bottomMargin = dpToPx(6)
+            }
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dpToPx(4).toFloat()
+                setColor(Color.parseColor("#546E7A"))
+            }
+        }
+        container.addView(dragPill)
 
         // Cabeçalho: Título (arrastável) + Botões
         val headerRow = LinearLayout(context).apply {
@@ -536,15 +616,15 @@ class OverlayWindowManager private constructor(private val context: Context) {
             )
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setOnTouchListener { _, event -> handleHudHeaderTouch(event) }
         }
 
         val tvTitle = TextView(context).apply {
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-            text = "HUD TÁTICO COCKPIT"
+            text = "⚡ JARVIS HUD"
             setTextColor(Color.WHITE)
-            textSize = 13.spToSp()
+            textSize = 12f
             typeface = Typeface.DEFAULT_BOLD
+            maxLines = 1
         }
         this.tvHudTitle = tvTitle
         headerRow.addView(tvTitle)
@@ -872,20 +952,20 @@ class OverlayWindowManager private constructor(private val context: Context) {
             orientation = LinearLayout.HORIZONTAL
         }
 
-        // Botão Gigante 1: ACEITAR CORRIDA 🟢
+        // Botão Compacto 1: ACEITAR 🟢
         val btnAccept = TextView(context).apply {
-            layoutParams = LinearLayout.LayoutParams(0, dpToPx(48), 1.2f).apply {
-                rightMargin = dpToPx(6)
+            layoutParams = LinearLayout.LayoutParams(0, dpToPx(40), 1.2f).apply {
+                rightMargin = dpToPx(4)
             }
             gravity = Gravity.CENTER
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
-                cornerRadius = dpToPx(12).toFloat()
+                cornerRadius = dpToPx(10).toFloat()
                 setColor(Color.parseColor("#00E676"))
             }
-            text = "ACEITAR 🟢"
+            text = "ACEITAR"
             setTextColor(Color.parseColor("#0A0E14"))
-            textSize = 13f
+            textSize = 11.5f
             typeface = Typeface.DEFAULT_BOLD
             setOnClickListener {
                 handleAcceptCurrentOffer()
@@ -894,22 +974,22 @@ class OverlayWindowManager private constructor(private val context: Context) {
         this.btnAcceptRide = btnAccept
         oneTouchActionsRow.addView(btnAccept)
 
-        // Botão Tático: ROTA 🗺️ (Waze / Google Maps em 1 toque)
+        // Botão Compacto: ROTA 🗺️
         val btnRoute = TextView(context).apply {
-            layoutParams = LinearLayout.LayoutParams(0, dpToPx(48), 0.9f).apply {
-                leftMargin = dpToPx(4)
-                rightMargin = dpToPx(4)
+            layoutParams = LinearLayout.LayoutParams(0, dpToPx(40), 0.85f).apply {
+                leftMargin = dpToPx(3)
+                rightMargin = dpToPx(3)
             }
             gravity = Gravity.CENTER
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
-                cornerRadius = dpToPx(12).toFloat()
+                cornerRadius = dpToPx(10).toFloat()
                 setColor(Color.parseColor("#0C2030"))
                 setStroke(dpToPx(1.2f), Color.parseColor("#00E5FF"))
             }
-            text = "ROTA 🗺️"
+            text = "ROTA"
             setTextColor(Color.parseColor("#00E5FF"))
-            textSize = 12f
+            textSize = 11f
             typeface = Typeface.DEFAULT_BOLD
             setOnClickListener {
                 val offer = currentOffer
@@ -925,21 +1005,21 @@ class OverlayWindowManager private constructor(private val context: Context) {
         }
         oneTouchActionsRow.addView(btnRoute)
 
-        // Botão Gigante 2: DISPENSAR 🔴
+        // Botão Compacto 2: RECUSAR 🔴
         val btnDecline = TextView(context).apply {
-            layoutParams = LinearLayout.LayoutParams(0, dpToPx(48), 1f).apply {
+            layoutParams = LinearLayout.LayoutParams(0, dpToPx(40), 1f).apply {
                 leftMargin = dpToPx(4)
             }
             gravity = Gravity.CENTER
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
-                cornerRadius = dpToPx(12).toFloat()
+                cornerRadius = dpToPx(10).toFloat()
                 setColor(Color.parseColor("#2A1218"))
                 setStroke(dpToPx(1.2f), Color.parseColor("#FF3366"))
             }
-            text = "DISPENSAR 🔴"
+            text = "RECUSAR"
             setTextColor(Color.parseColor("#FF5252"))
-            textSize = 12f
+            textSize = 11f
             typeface = Typeface.DEFAULT_BOLD
             setOnClickListener {
                 handleDeclineCurrentOffer()
@@ -1231,11 +1311,16 @@ class OverlayWindowManager private constructor(private val context: Context) {
     private fun handleHudHeaderTouch(event: MotionEvent): Boolean {
         val params = layoutParams ?: return false
         val displayMetrics = context.resources.displayMetrics
-        val maxY = (displayMetrics.heightPixels - dpToPx(120)).coerceAtLeast(0)
-        val maxX = (displayMetrics.widthPixels - dpToPx(180)).coerceAtLeast(0)
+        val hudW = (hudContainer?.width?.takeIf { it > 0 } ?: hudContainer?.layoutParams?.width ?: dpToPx(256))
+        val hudH = (hudContainer?.height?.takeIf { it > 0 } ?: dpToPx(220))
+        val margin = dpToPx(8)
+        val maxX = (displayMetrics.widthPixels - hudW - margin).coerceAtLeast(margin)
+        val maxY = (displayMetrics.heightPixels - hudH - dpToPx(40)).coerceAtLeast(margin)
 
-        when (event.action) {
+        when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                currentSnapAnimator?.cancel()
+                mainHandler.removeCallbacks(autoCollapseRunnable)
                 initialX = params.x
                 initialY = params.y
                 initialTouchX = event.rawX
@@ -1251,13 +1336,13 @@ class OverlayWindowManager private constructor(private val context: Context) {
                     isDragging = true
                 }
                 if (isDragging) {
-                    params.x = (initialX + deltaX).coerceIn(0, maxX)
-                    params.y = (initialY + deltaY).coerceIn(0, maxY)
+                    params.x = (initialX + deltaX).coerceIn(margin, maxX)
+                    params.y = (initialY + deltaY).coerceIn(margin, maxY)
                     updateLayoutSafe(params)
                 }
                 return true
             }
-            MotionEvent.ACTION_UP -> {
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 isDragging = false
                 return true
             }
@@ -1268,10 +1353,13 @@ class OverlayWindowManager private constructor(private val context: Context) {
     private fun handleBubbleTouch(event: MotionEvent): Boolean {
         val params = layoutParams ?: return false
         val displayMetrics = context.resources.displayMetrics
-        val maxY = (displayMetrics.heightPixels - dpToPx(72)).coerceAtLeast(dpToPx(40))
+        val bubbleSize = if (isSplitScreenMode) dpToPx(42) else dpToPx(52)
+        val maxX = (displayMetrics.widthPixels - bubbleSize - dpToPx(4)).coerceAtLeast(dpToPx(4))
+        val maxY = (displayMetrics.heightPixels - bubbleSize - dpToPx(48)).coerceAtLeast(dpToPx(24))
 
-        when (event.action) {
+        when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                currentSnapAnimator?.cancel()
                 initialX = params.x
                 initialY = params.y
                 initialTouchX = event.rawX
@@ -1290,14 +1378,14 @@ class OverlayWindowManager private constructor(private val context: Context) {
                 }
 
                 if (isDragging) {
-                    params.x = (initialX + deltaX).coerceIn(0, (displayMetrics.widthPixels - dpToPx(40)).coerceAtLeast(0))
-                    params.y = (initialY + deltaY).coerceIn(dpToPx(24), maxY)
+                    params.x = (initialX + deltaX).coerceIn(dpToPx(4), maxX)
+                    params.y = (initialY + deltaY).coerceIn(dpToPx(16), maxY)
                     updateLayoutSafe(params)
                 }
                 return true
             }
 
-            MotionEvent.ACTION_UP -> {
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 val duration = System.currentTimeMillis() - touchStartTime
                 val deltaX = (event.rawX - initialTouchX).toInt()
                 val deltaY = (event.rawY - initialTouchY).toInt()
@@ -1322,6 +1410,9 @@ class OverlayWindowManager private constructor(private val context: Context) {
     private fun setExpandedState(expanded: Boolean) {
         this.isExpanded = expanded
         mainHandler.post {
+            // Cancela qualquer animação pendente da bolha para nunca arrastar o HUD expandido para fora da tela
+            currentSnapAnimator?.cancel()
+            currentSnapAnimator = null
             if (expanded) {
                 bubbleContainer?.visibility = View.GONE
                 hudContainer?.visibility = View.VISIBLE
@@ -1329,9 +1420,10 @@ class OverlayWindowManager private constructor(private val context: Context) {
                     applyCompactSplitLayoutState()
                     positionCompactHudSafely()
                 } else {
-                    restoreNormalHudLayoutState()
-                    keepExpandedHudInsideScreen()
+                    applyCompactHudLayoutState()
+                    centerAndClampExpandedHud()
                 }
+                hudContainer?.post { keepExpandedHudInsideScreen() }
             } else {
                 mainHandler.removeCallbacks(autoCollapseRunnable)
                 hudContainer?.visibility = View.GONE
@@ -1346,79 +1438,85 @@ class OverlayWindowManager private constructor(private val context: Context) {
 
     private fun applyBubbleSplitAppearance() {
         val bubble = bubbleContainer ?: return
-        val sizePx = if (isSplitScreenMode) dpToPx(44) else dpToPx(62)
+        val sizePx = if (isSplitScreenMode) dpToPx(42) else dpToPx(52)
         val lp = bubble.layoutParams as? FrameLayout.LayoutParams ?: FrameLayout.LayoutParams(sizePx, sizePx)
         lp.width = sizePx
         lp.height = sizePx
         bubble.layoutParams = lp
-        bubble.alpha = if (isSplitScreenMode) 0.85f else 1.0f
-        tvBubbleIcon?.textSize = if (isSplitScreenMode) 17f else 24f
+        bubble.alpha = if (isSplitScreenMode) 0.85f else 0.94f
+        tvBubbleIcon?.textSize = if (isSplitScreenMode) 16f else 20f
         tvBubbleBadge?.visibility = if (isSplitScreenMode && currentOffer == null) View.GONE else View.VISIBLE
     }
 
-    private fun applyCompactSplitLayoutState() {
+    private fun applyCompactHudLayoutState() {
         val hud = hudContainer ?: return
         val screenWidth = context.resources.displayMetrics.widthPixels
-        val compactW = minOf(dpToPx(292), (screenWidth - dpToPx(20)).coerceAtLeast(dpToPx(220)))
+        val compactW = minOf(dpToPx(256), (screenWidth - dpToPx(24)).coerceAtLeast(dpToPx(216)))
         val lp = hud.layoutParams as? FrameLayout.LayoutParams
         if (lp != null) {
             lp.width = compactW
             hud.layoutParams = lp
         }
         hud.setPadding(dpToPx(10), dpToPx(8), dpToPx(10), dpToPx(8))
-        hud.alpha = 0.94f
+        hud.alpha = if (isSplitScreenMode) 0.93f else 0.96f
+        // Mantém o card flutuante enxuto e leve (sem empilhar blocos enormes sobre a tela)
         tvHudSubstatus?.visibility = View.GONE
         tvOfferAddresses?.visibility = View.GONE
-        dualRouteBox?.visibility = View.GONE
         haversineBox?.visibility = View.GONE
         offerVoiceRow?.visibility = View.GONE
         btnSplitOffer?.visibility = View.GONE
     }
 
+    private fun applyCompactSplitLayoutState() {
+        applyCompactHudLayoutState()
+        dualRouteBox?.visibility = View.GONE
+    }
+
     private fun restoreNormalHudLayoutState() {
-        val hud = hudContainer ?: return
-        val screenWidth = context.resources.displayMetrics.widthPixels
-        val normalW = minOf(dpToPx(300), (screenWidth - dpToPx(24)).coerceAtLeast(dpToPx(240)))
-        val lp = hud.layoutParams as? FrameLayout.LayoutParams
-        if (lp != null) {
-            lp.width = normalW
-            hud.layoutParams = lp
-        }
-        hud.setPadding(dpToPx(14), dpToPx(12), dpToPx(14), dpToPx(12))
-        hud.alpha = 1.0f
-        tvHudSubstatus?.visibility = View.VISIBLE
-        tvOfferAddresses?.visibility = View.VISIBLE
-        offerVoiceRow?.visibility = View.VISIBLE
-        btnSplitOffer?.visibility = View.VISIBLE
+        applyCompactHudLayoutState()
+    }
+
+    private fun centerAndClampExpandedHud() {
+        val params = layoutParams ?: return
+        val metrics = context.resources.displayMetrics
+        val hudW = hudContainer?.layoutParams?.width ?: dpToPx(256)
+        val margin = dpToPx(10)
+        params.x = ((metrics.widthPixels - hudW) / 2).coerceAtLeast(margin)
+        params.y = params.y.coerceIn(dpToPx(32), (metrics.heightPixels - dpToPx(280)).coerceAtLeast(dpToPx(32)))
+        updateLayoutSafe(params)
     }
 
     private fun positionCompactHudSafely() {
         val params = layoutParams ?: return
         val metrics = context.resources.displayMetrics
-        val hudW = hudContainer?.layoutParams?.width ?: dpToPx(292)
+        val hudW = hudContainer?.layoutParams?.width ?: dpToPx(256)
         params.x = ((metrics.widthPixels - hudW) / 2).coerceAtLeast(dpToPx(10))
-        // Em tela dividida, ancora no topo discreto perto da barra de status ou na divisória para não cobrir o mapa/botões centrais
-        val safeTopY = dpToPx(38)
-        val dividerAnchorY = (splitDividerY ?: (metrics.heightPixels / 2)) - dpToPx(72)
-        params.y = dividerAnchorY.coerceIn(safeTopY, (metrics.heightPixels - dpToPx(180)).coerceAtLeast(safeTopY))
+        val safeTopY = dpToPx(28)
+        val dividerAnchorY = (splitDividerY ?: (metrics.heightPixels / 2)) - dpToPx(76)
+        params.y = dividerAnchorY.coerceIn(safeTopY, (metrics.heightPixels - dpToPx(220)).coerceAtLeast(safeTopY))
         updateLayoutSafe(params)
     }
 
     private fun keepExpandedHudInsideScreen() {
+        if (!isExpanded) return
         val params = layoutParams ?: return
         val metrics = context.resources.displayMetrics
-        val hudW = hudContainer?.layoutParams?.width ?: dpToPx(300)
-        params.x = params.x.coerceIn(dpToPx(8), (metrics.widthPixels - hudW - dpToPx(8)).coerceAtLeast(dpToPx(8)))
-        params.y = params.y.coerceIn(dpToPx(36), (metrics.heightPixels - dpToPx(260)).coerceAtLeast(dpToPx(36)))
+        val hudW = hudContainer?.width?.takeIf { it > 0 } ?: hudContainer?.layoutParams?.width ?: dpToPx(256)
+        val hudH = hudContainer?.height?.takeIf { it > 0 } ?: dpToPx(220)
+        val margin = dpToPx(8)
+        val maxX = (metrics.widthPixels - hudW - margin).coerceAtLeast(margin)
+        val maxY = (metrics.heightPixels - hudH - dpToPx(40)).coerceAtLeast(margin)
+        params.x = params.x.coerceIn(margin, maxX)
+        params.y = params.y.coerceIn(margin, maxY)
         updateLayoutSafe(params)
     }
 
     private fun dockBubbleForSplit(params: WindowManager.LayoutParams) {
         val metrics = context.resources.displayMetrics
-        val bubbleSize = dpToPx(44)
+        val bubbleSize = dpToPx(42)
         val edgePadding = dpToPx(4)
         val divY = splitDividerY ?: (metrics.heightPixels / 2)
-        params.y = (divY - bubbleSize / 2).coerceIn(dpToPx(48), (metrics.heightPixels - bubbleSize - dpToPx(48)).coerceAtLeast(dpToPx(48)))
+        params.y = (divY - bubbleSize / 2).coerceIn(dpToPx(40), (metrics.heightPixels - bubbleSize - dpToPx(48)).coerceAtLeast(dpToPx(40)))
         val targetX = if (params.x + (bubbleSize / 2) < metrics.widthPixels / 2) {
             edgePadding
         } else {
@@ -1430,10 +1528,11 @@ class OverlayWindowManager private constructor(private val context: Context) {
     }
 
     private fun snapBubbleToEdge(params: WindowManager.LayoutParams) {
+        if (isExpanded) return
         val displayMetrics = context.resources.displayMetrics
         val screenWidth = displayMetrics.widthPixels
-        val bubbleWidth = if (isSplitScreenMode) dpToPx(44) else dpToPx(62)
-        val edgePadding = if (isSplitScreenMode) dpToPx(4) else dpToPx(12)
+        val bubbleWidth = if (isSplitScreenMode) dpToPx(42) else dpToPx(52)
+        val edgePadding = if (isSplitScreenMode) dpToPx(4) else dpToPx(8)
 
         val targetX = if (params.x + (bubbleWidth / 2) < screenWidth / 2) {
             edgePadding
@@ -1443,8 +1542,12 @@ class OverlayWindowManager private constructor(private val context: Context) {
 
         currentSnapAnimator?.cancel()
         val animator = ValueAnimator.ofInt(params.x, targetX)
-        animator.duration = 200
+        animator.duration = 180
         animator.addUpdateListener { va ->
+            if (isExpanded) {
+                va.cancel()
+                return@addUpdateListener
+            }
             params.x = va.animatedValue as Int
             updateLayoutSafe(params)
         }
@@ -1560,57 +1663,27 @@ class OverlayWindowManager private constructor(private val context: Context) {
             setStroke(dpToPx(1.5f), profitColor)
         }
 
-        // 3. Métricas Detalhadas (Tarifa Bruta, Lucro Líquido Real, Distância)
+        // 3. Métricas Compactas (Tarifa Bruta, Lucro Líquido, Distância)
         val estMinutes = (offer.distanceKm * 3.2).toInt().coerceAtLeast(6)
-        tvOfferMetrics?.text = "💰 Tarifa R$ %.2f (Líq: %s) • 📏 %.1f km • ⏱ %d min".format(
+        tvOfferMetrics?.text = "💰 R$ %.2f (Líq %s) • %.1f km • %d min".format(
             offer.value,
             metrics.formattedNetProfit,
             offer.distanceKm,
             estMinutes
         )
-        tvOfferAddresses?.text = "📍 De: ${offer.pickup}\n➔ Para: ${offer.destination}"
+        tvOfferAddresses?.visibility = View.GONE
 
-        // 4. Indicador de Rota Dupla & Desvio Geodésico Haversine
-        if (offer.hasDualRoute) {
+        // 4. Indicador Compacto de Rota Dupla (oculto em tela dividida para não ocupar espaço)
+        if (offer.hasDualRoute && !isSplitScreenMode) {
             dualRouteBox?.visibility = View.VISIBLE
-            val haversineTag = if (offer.haversineDeviationMeters > 0) {
-                " • Desvio Haversine: +%dm (+%.1f min)".format(offer.haversineDeviationMeters, offer.haversineExtraMinutes)
-            } else ""
-            tvDualRouteText?.text = "🔥 ROTA DUPLA DETECTADA! (+R$ %.2f c/ %s)%s".format(offer.dualRouteExtraGain, offer.dualRouteAppName, haversineTag)
+            val devTag = if (offer.haversineDeviationMeters > 0) " • +${offer.haversineDeviationMeters}m" else ""
+            tvDualRouteText?.text = "🔥 +R$ %.2f c/ %s%s".format(offer.dualRouteExtraGain, offer.dualRouteAppName, devTag)
         } else {
             dualRouteBox?.visibility = View.GONE
         }
 
-        // 4.1 Card de Desvio Haversine discriminado com Metros e Minutos Extras
-        if (offer.haversineDeviationMeters > 0 || offer.hasDualRoute) {
-            haversineBox?.visibility = View.VISIBLE
-            val devMeters = if (offer.haversineDeviationMeters > 0) offer.haversineDeviationMeters else 380
-            val extraMin = if (offer.haversineExtraMinutes > 0.0) offer.haversineExtraMinutes else 1.8
-            val statusColor = when {
-                devMeters <= 450 -> Color.parseColor("#10B981") // Verde esmeralda (Seguro/Mínimo)
-                devMeters <= 850 -> Color.parseColor("#F59E0B") // Amarelo âmbar (Moderado)
-                else -> Color.parseColor("#EF4444") // Vermelho alerta (Excessivo)
-            }
-            val statusText = when {
-                devMeters <= 450 -> "[🟢 DESVIO MÍNIMO / SEGURO]"
-                devMeters <= 850 -> "[🟡 DESVIO MODERADO]"
-                else -> "[🔴 DESVIO EXCESSIVO]"
-            }
-
-            tvHaversineTitle?.text = "📍 DESVIO HAVERSINE: +${devMeters}m • +${String.format(Locale.US, "%.1f", extraMin)} min extras"
-            tvHaversineBadge?.apply {
-                text = statusText
-                setTextColor(statusColor)
-            }
-            tvHaversineDetails?.text = if (offer.haversineExplanation.isNotBlank()) {
-                offer.haversineExplanation
-            } else {
-                "Tolerância dinâmica: até 820m (Velocidade e SLA seguros)"
-            }
-            (haversineBox?.background as? GradientDrawable)?.setStroke(dpToPx(1f), statusColor)
-        } else {
-            haversineBox?.visibility = View.GONE
-        }
+        // Mantém o card flutuante sempre compacto sem empilhar bloco extra de Haversine
+        haversineBox?.visibility = View.GONE
 
         // Atualiza a bolha quando minimizada com o threshold exato
         tvBubbleBadge?.apply {
