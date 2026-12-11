@@ -227,9 +227,10 @@ object AngularProximityKitchenMergingOptimizer {
         val hasThermalFood = o1.category.isThermalSensitive || o2.category.isThermalSensitive
         val thermalBagTrap = (transitP1toP2Minutes + wait2).roundToInt()
 
-        // Score de segurança térmica (100 = carga seca ou comida quente; < 50 = perigo de esfriar)
+        // Score de segurança térmica (100 = carga seca ou comida quente até 4 min na bag; < 50 = perigo de esfriar)
         val thermalBagScore = if (hasThermalFood) {
-            (100 - (thermalBagTrap * 4)).coerceIn(5, 100)
+            val excessMinutes = (thermalBagTrap - 4).coerceAtLeast(0)
+            (100 - (excessMinutes * 5)).coerceIn(5, 100)
         } else {
             (100 - wait2).coerceIn(85, 100)
         }

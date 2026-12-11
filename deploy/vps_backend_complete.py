@@ -41,7 +41,7 @@ import tempfile
 import zipfile
 import requests
 import uvicorn
-from fastapi import FastAPI, Request, HTTPException, Depends, Header
+from fastapi import FastAPI, Request, HTTPException, Depends, Header, WebSocket, WebSocketDisconnect
 from fastapi.responses import HTMLResponse, FileResponse
 from fastapi.middleware.cors import CORSMiddleware
 from typing import Optional, List, Dict, Any, Union
@@ -100,7 +100,7 @@ except Exception:
 app = FastAPI(
     title="Jarvis Neural Cockpit - Brain Engine & Asaas Webhooks",
     description="Backend unificado de alta performance com Gemini 2.5 Flash, Webhooks Asaas e Evolution API",
-    version="3.1.0"
+    version="3.2.0"
 )
 
 # Middleware de CORS restrito a origens confiáveis (evita wildcard com credenciais)
@@ -753,10 +753,10 @@ def get_privacy_policy():
 def get_app_version():
     """Retorna versão do app para auto-atualização OTA do Radar Coordinator."""
     return {
-        "versionCode": 30,
-        "versionName": "3.1.0",
+        "versionCode": 31,
+        "versionName": "3.2.0",
         "apkUrl": APK_DOWNLOAD_URL,
-        "changelog": "Radar Coordinator 3.1.0: Modo Real padrão, mesclagens híbridas pacote+passageiro e copiloto de voz R$/km.",
+        "changelog": "Radar Coordinator 3.2.0: HUD flutuante compacto e arrastável, correção visual das Mesclagens, PIX com ativação sincronizada, economia de bateria no GPS/WebSocket e proteção Android 15/16.",
         "forceUpdate": False
     }
 
@@ -769,8 +769,8 @@ def get_public_config():
         else ""
     )
     return {
-        "versionCode": 30,
-        "versionName": "3.1.0",
+        "versionCode": 31,
+        "versionName": "3.2.0",
         "apkUrl": APK_DOWNLOAD_URL,
         "supportWhatsapp": valid_support,
         "asaasReady": _is_asaas_configured()
@@ -1216,7 +1216,7 @@ class CrashTelemetryPayload(BaseModel):
     error_type: Optional[str] = ""
     message: Optional[str] = ""
     stack_trace: Optional[str] = ""
-    app_version: Optional[str] = "3.1.0"
+    app_version: Optional[str] = "3.2.0"
 
 @app.post("/api/telemetry/crash")
 def record_crash_telemetry(payload: CrashTelemetryPayload, request: Request):
@@ -1236,7 +1236,7 @@ def record_crash_telemetry(payload: CrashTelemetryPayload, request: Request):
             (payload.error_type or "")[:120],
             (payload.message or "")[:500],
             (payload.stack_trace or "")[:4000],
-            (payload.app_version or "3.1.0")[:32]
+            (payload.app_version or "3.2.0")[:32]
         ))
         # Mantém apenas os 2.000 registros mais recentes para evitar crescimento ilimitado em disco
         cursor.execute('''
@@ -3417,10 +3417,34 @@ async def simulate_meta_organic_comment(data: MetaOrganicSimulateRequest, reques
     )
 
 
+@app.websocket("/ws/telemetry")
+async def websocket_telemetry(websocket: WebSocket):
+    """Canal WebSocket leve para KeepAlive e heartbeat de telemetria do app Android."""
+    await websocket.accept()
+    try:
+        while True:
+            raw_text = await websocket.receive_text()
+            if len(raw_text) > 4096:
+                await websocket.close(code=1009)
+                break
+            try:
+                msg = json.loads(raw_text)
+            except Exception:
+                msg = {}
+            msg_type = str(msg.get("type") or "")
+            if msg_type == "PING_TELEMETRY":
+                await websocket.send_json({
+                    "type": "PONG_TELEMETRY",
+                    "serverTimeMs": int(time.time() * 1000)
+                })
+    except WebSocketDisconnect:
+        pass
+    except Exception:
+        try:
+            await websocket.close()
+        except Exception:
+            pass
+
+
 if __name__ == "__main__":
     uvicorn.run("main:app", host="0.0.0.0", port=8000, reload=False)
-
-
-
-
-

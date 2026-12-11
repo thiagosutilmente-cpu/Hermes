@@ -340,7 +340,8 @@ class LocationService : Service(), TextToSpeech.OnInitListener {
         try {
             val powerManager = getSystemService(Context.POWER_SERVICE) as? PowerManager
             wakeLock = powerManager?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "RadarCoordinator:LocationWakeLock")
-            wakeLock?.acquire(24 * 60 * 60 * 1000L) // 24 horas max
+            wakeLock?.setReferenceCounted(false)
+            wakeLock?.acquire(6 * 60 * 60 * 1000L) // 6 horas max por sessão contínua
         } catch (e: Exception) {
             Log.e(TAG, "Falha ao adquirir WakeLock", e)
         }

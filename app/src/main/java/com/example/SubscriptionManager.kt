@@ -258,8 +258,8 @@ object SubscriptionManager {
                 )
             )
 
-            if (response.isSuccessful && response.body() != null) {
-                val body = response.body()!!
+            val body = response.body()
+            if (response.isSuccessful && body != null) {
                 val expiresMs = if (!body.expiresAt.isNullOrBlank()) {
                     parseExpiryToMs(body.expiresAt)
                 } else {
@@ -341,8 +341,8 @@ object SubscriptionManager {
                 userUid = userUid,
                 email = email
             )
-            if (response.isSuccessful && response.body() != null) {
-                val body = response.body()!!
+            val body = response.body()
+            if (response.isSuccessful && body != null) {
                 if (body.alreadyUsed) {
                     val expiryMs = if (body.isTrialActive && !body.expiresAt.isNullOrBlank()) {
                         parseExpiryToMs(body.expiresAt)
@@ -523,8 +523,8 @@ object SubscriptionManager {
                 )
             )
 
-            if (response.isSuccessful && response.body() != null) {
-                val data = response.body()!!
+            val data = response.body()
+            if (response.isSuccessful && data != null) {
                 if (data.isValid && data.isActive) {
                     val tier = when (data.planType?.uppercase()) {
                         "PRO_ANNUAL", "PLANO_ANUAL_VIP" -> SubscriptionTier.PRO_ANNUAL
@@ -583,8 +583,8 @@ object SubscriptionManager {
                 )
             )
 
-            if (response.isSuccessful && response.body() != null) {
-                val data = response.body()!!
+            val data = response.body()
+            if (response.isSuccessful && data != null) {
                 if (data.isActive) {
                     val tier = when (data.planType?.uppercase()) {
                         "PRO_ANNUAL", "PLANO_ANUAL_VIP" -> SubscriptionTier.PRO_ANNUAL

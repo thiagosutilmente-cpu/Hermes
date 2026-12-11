@@ -106,10 +106,10 @@ object JarvisGoogleRoutesTrafficEngine {
     private const val TAG = "JarvisRoutesEngine"
     private const val GOOGLE_ROUTES_V2_URL = "https://routes.googleapis.com/directions/v2:computeRoutes"
     private const val GOOGLE_DIRECTIONS_URL = "https://maps.googleapis.com/maps/api/directions/json"
-    private const val API_KEY = "AIzaSyRadarDeliveryCoordinatorGeocoding2026"
+    private const val API_KEY = ""
 
     private fun hasValidGoogleRoutesApiKey(): Boolean {
-        return API_KEY.isNotBlank() && API_KEY != "AIzaSyRadarDeliveryCoordinatorGeocoding2026"
+        return API_KEY.isNotBlank()
     }
 
     private val httpClient: OkHttpClient = OkHttpClient.Builder()
@@ -480,8 +480,6 @@ object JarvisGoogleRoutesTrafficEngine {
     }
 
     private fun calculateGeodeticDistanceKm(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
-        val results = FloatArray(1)
-        Location.distanceBetween(lat1, lon1, lat2, lon2, results)
-        return results[0] / 1000.0
+        return LocationForegroundService.calculateHaversineMeters(lat1, lon1, lat2, lon2) / 1000.0
     }
 }

@@ -507,15 +507,16 @@ class HandsFreeSpeechManager(
         if (t.contains("ler oferta") || t.contains("ler corrida") || t.contains("ler pedido") ||
             t.contains("ouvir oferta") || t.contains("ouvir corrida") || t.contains("detalhes") ||
             t.contains("falar oferta") || t.contains("falar pedido") || t.contains("qual é a oferta") ||
-            t.contains("qual a oferta") || t.contains("o que tem") || t.contains("anunciar")
+            t.contains("qual a oferta") || t.contains("qual o valor") || t.contains("valor da corrida") ||
+            t.contains("o que tem") || t.contains("anunciar")
         ) {
             return VoiceActionCommand.READ_OFFER
         }
 
         // 4. Comandos de Ganhos / Saldo do Dia
         if (t.contains("saldo") || t.contains("ganhos") || t.contains("quanto ganhei") ||
-            t.contains("faturamento") || t.contains("extrato") || t.contains("meu saldo") ||
-            t.contains("total hoje") || t.contains("lucro de hoje")
+            t.contains("quanto faturei") || t.contains("faturamento") || t.contains("extrato") ||
+            t.contains("meu saldo") || t.contains("total hoje") || t.contains("lucro de hoje")
         ) {
             return VoiceActionCommand.READ_EARNINGS
         }
@@ -575,20 +576,20 @@ class HandsFreeSpeechManager(
             return VoiceActionCommand.FILTER_MIN_30
         }
 
-        // Comandos de Modo Foco
-        if (t.contains("modo foco ativar") || t.contains("ativar foco") || t.contains("modo trânsito")) {
-            return VoiceActionCommand.FOCUS_ON
-        }
+        // Comandos de Modo Foco (OFF antes de ON pois 'desativar' contém 'ativar')
         if (t.contains("modo foco desativar") || t.contains("desativar foco") || t.contains("fechar foco")) {
             return VoiceActionCommand.FOCUS_OFF
         }
+        if (t.contains("modo foco ativar") || t.contains("ativar foco") || t.contains("modo trânsito")) {
+            return VoiceActionCommand.FOCUS_ON
+        }
 
         // Comandos de Radar
-        if (t.contains("ativar radar") || t.contains("ligar radar") || t.contains("iniciar radar")) {
-            return VoiceActionCommand.RADAR_ON
-        }
         if (t.contains("pausar radar") || t.contains("desligar radar") || t.contains("parar radar")) {
             return VoiceActionCommand.RADAR_OFF
+        }
+        if (t.contains("ativar radar") || t.contains("ligar radar") || t.contains("iniciar radar")) {
+            return VoiceActionCommand.RADAR_ON
         }
 
         // Comandos de Busca de Entregas Mescladas (Multi-Stack)
@@ -599,19 +600,19 @@ class HandsFreeSpeechManager(
             return VoiceActionCommand.SEARCH_MERGED
         }
 
-        // Comandos de Auto-Aceite Inteligente
+        // Comandos de Auto-Aceite Inteligente (OFF antes de ON pois 'desativar' contém 'ativar')
+        if (t.contains("desativar auto aceite") || t.contains("desligar auto aceite") ||
+            t.contains("desativar auto-aceite") || t.contains("desligar auto-aceite") ||
+            t.contains("parar auto aceite") || t.contains("parar auto-aceite") ||
+            t.contains("desligar aceite automático") || t.contains("desativar aceite automático")
+        ) {
+            return VoiceActionCommand.AUTO_ACCEPT_OFF
+        }
         if (t.contains("ativar auto aceite") || t.contains("ligar auto aceite") ||
             t.contains("ativar auto-aceite") || t.contains("ligar auto-aceite") ||
             t.contains("ligar aceite automático") || t.contains("ativar aceite automático")
         ) {
             return VoiceActionCommand.AUTO_ACCEPT_ON
-        }
-        if (t.contains("desativar auto aceite") || t.contains("desligar auto aceite") ||
-            t.contains("desativar auto-aceite") || t.contains("desligar auto-aceite") ||
-            t.contains("parar auto aceite") || t.contains("parar auto-aceite") ||
-            t.contains("desligar aceite automático")
-        ) {
-            return VoiceActionCommand.AUTO_ACCEPT_OFF
         }
         if (t.contains("auto aceite") || t.contains("auto-aceite") ||
             t.contains("aceite automático") || t.contains("aceite automatico")

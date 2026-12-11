@@ -227,7 +227,7 @@ class UltraProfitAutoAcceptManager private constructor(private val context: Cont
         val startTime = System.currentTimeMillis()
         val intervalMs = 100L
 
-        activeCountdownRunnable = object : Runnable {
+        val runnable = object : Runnable {
             override fun run() {
                 val elapsed = System.currentTimeMillis() - startTime
                 val remaining = (delayMs - elapsed).coerceAtLeast(0L)
@@ -242,7 +242,8 @@ class UltraProfitAutoAcceptManager private constructor(private val context: Cont
                 }
             }
         }
-        mainHandler.post(activeCountdownRunnable!!)
+        activeCountdownRunnable = runnable
+        mainHandler.post(runnable)
     }
 
     /**

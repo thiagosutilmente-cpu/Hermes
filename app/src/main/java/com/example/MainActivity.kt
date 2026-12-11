@@ -3461,9 +3461,10 @@ fun RadarDeliveryDashboard(
 
     // Diálogo Modal Interativo de Cancelamento em Trânsito (Confirmação Manual do Motoboy antes de alterar GPS)
     val conflictEngineState by MultiAppConflictResolutionEngine.engineState.collectAsState()
-    if (conflictEngineState.isAwaitingDriverConfirmation && conflictEngineState.activeIncident != null) {
+    val activeConflictIncident = conflictEngineState.activeIncident
+    if (conflictEngineState.isAwaitingDriverConfirmation && activeConflictIncident != null) {
         InTransitCancellationDialog(
-            incident = conflictEngineState.activeIncident!!,
+            incident = activeConflictIncident,
             onConfirmRecalculation = {
                 MultiAppConflictResolutionEngine.confirmRecalculation(context)
             },

@@ -8,6 +8,7 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.location.Location
 import android.os.Binder
 import android.os.Build
@@ -126,27 +127,57 @@ class LocationForegroundService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        when (intent?.action) {
-            ACTION_START_SERVICE -> {
-                LocationService.start(this)
-                stopSelf()
-            }
-            ACTION_STOP_SERVICE -> {
-                LocationService.stop(this)
-                stopSelf()
-            }
-            else -> {
-                LocationService.start(this)
-                stopSelf()
+        // Caso algum caller antigo inicie este serviço via startForegroundService, promove com segurança antes de delegar
+        val hasLocation = androidx.core.content.ContextCompat.checkSelfPermission(
+            this, android.Manifest.permission.ACCESS_FINE_LOCATION
+        ) == android.content.pm.PackageManager.PERMISSION_GRANTED ||
+            androidx.core.content.ContextCompat.checkSelfPermission(
+                this, android.Manifest.permission.ACCESS_COARSE_LOCATION
+            ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+
+        if (hasLocation) {
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    startForeground(
+                        NOTIFICATION_ID,
+                        buildForegroundNotification(0.0, false),
+                        ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
+                    )
+                } else {
+                    startForeground(NOTIFICATION_ID, buildForegroundNotification(0.0, false))
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "Falha segura ao promover LocationForegroundService: ${e.message}")
             }
         }
+
+        when (intent?.action) {
+            ACTION_STOP_SERVICE -> LocationService.stop(this)
+            else -> LocationService.start(this)
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            stopForeground(STOP_FOREGROUND_REMOVE)
+        } else {
+            @Suppress("DEPRECATION")
+            stopForeground(true)
+        }
+        stopSelf()
         return START_NOT_STICKY
     }
 
     @SuppressLint("MissingPermission")
     private fun startForegroundTracking() {
         try {
-            startForeground(NOTIFICATION_ID, buildForegroundNotification(0.0, false))
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                startForeground(
+                    NOTIFICATION_ID,
+                    buildForegroundNotification(0.0, false),
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
+                )
+            } else {
+                startForeground(NOTIFICATION_ID, buildForegroundNotification(0.0, false))
+            }
         } catch (e: Exception) {
             Log.e(TAG, "Falha segura no startForeground: ${e.message}")
         }

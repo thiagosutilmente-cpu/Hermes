@@ -309,7 +309,7 @@ object JarvisNeuralCockpitEngine {
             decisionAction = "ACCEPT"
             val calculatedScore = 80 + ((ratePerKm - 1.80) * 8.0).toInt() + ((estimatedHourlyRateBrl - 30.0) / 6.0).toInt()
             decisionScore = calculatedScore.coerceIn(80, 99)
-            decisionReason = "Excelente retorno de R$ $rateFmt por km e R$ $hourlyFmt/hora."
+            decisionReason = "Excelente taxa de R$ $rateFmt por km e retorno de R$ $hourlyFmt/hora."
         } else if (ratePerKm < 1.50 || isPickupFar) {
             decisionAction = "REJECT"
             val calculatedScore = (ratePerKm * 15.0).toInt()
@@ -317,7 +317,7 @@ object JarvisNeuralCockpitEngine {
             decisionReason = if (isPickupFar) {
                 "Coleta excessiva superior a 4,0 km sem taxa compensatória."
             } else {
-                "Taxa humilhante de R$ $rateFmt por km. Prejuízo financeiro direto."
+                "Corrida lixo! Taxa humilhante de R$ $rateFmt por km. Prejuízo financeiro direto."
             }
         } else {
             // Faixa intermediária: corte rigoroso
@@ -400,13 +400,13 @@ object JarvisNeuralCockpitEngine {
         return when (style) {
             VoiceAlertStyle.TACTICAL_ANGRY -> {
                 when (action) {
-                    "ACCEPT" -> "Oferta de respeito! R$ $rateFmt o km. Pega rápido antes que suma!"
+                    "ACCEPT" -> "Corrida top parceiro! R$ $rateFmt o km. Pega rápido antes que suma!"
                     "BATCH" -> "Rota dupla patrão! R$ $payoutFmt na mesma viagem. Pega que compensa!"
                     else -> {
                         if (ratePerKm < 1.0) {
-                            "Cinco conto pra rodar oito quilômetros? Tá maluco patrão! Rejeita esse lixo agora!"
+                            "Fora de cogitação irmão! R$ $payoutFmt pra rodar $distFmt km? Rejeita esse lixo agora!"
                         } else {
-                            "Pelo amor de Deus! Quatro conto pra rodar oito km? A plataforma ficou louca, rejeita isso!"
+                            "Fora de cogitação irmão! R$ $payoutFmt por $distFmt km não paga o combustível, rejeita!"
                         }
                     }
                 }

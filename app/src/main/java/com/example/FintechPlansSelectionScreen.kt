@@ -211,6 +211,7 @@ fun FintechPlansSelectionScreen(
 
     // Dados do Pix gerado dinamicamente via VPS/Asaas
     var pixTransactionId by remember { mutableStateOf("") }
+    var pixStatusToken by remember { mutableStateOf("") }
     var pixCopiaEColaCode by remember { mutableStateOf("") }
     var pixEncodedImage by remember { mutableStateOf("") }
     var pixInvoiceUrl by remember { mutableStateOf("") }
@@ -590,6 +591,7 @@ fun FintechPlansSelectionScreen(
                             )
                             isGeneratingPix = false
                             pixTransactionId = res.paymentId.ifBlank { res.subscriptionId }
+                            pixStatusToken = res.statusToken
                             pixFormattedAmount = when (selectedPlan) {
                                 FintechPlanOption.ANNUAL -> "R$ 650,00 (Anual VIP)"
                                 FintechPlanOption.MONTHLY -> "R$ 99,90 (Mensal)"
@@ -813,17 +815,23 @@ fun FintechPlansSelectionScreen(
             amountFormatted = pixFormattedAmount,
             pixCopiaECola = pixCopiaEColaCode,
             transactionId = pixTransactionId,
+            statusToken = pixStatusToken,
             encodedImage = pixEncodedImage,
             invoiceUrl = pixInvoiceUrl,
             onDismiss = { isCheckoutModalVisible = false },
-            onPaymentApproved = { activationKey ->
-                if (activationKey.isNotBlank()) {
-                    SubscriptionManager.setAuthToken(activationKey)
-                }
+            onPaymentApproved = { authToken, activationKey ->
                 when (selectedPlan) {
                     FintechPlanOption.WEEKLY -> SubscriptionManager.activateWeeklySubscription()
                     FintechPlanOption.MONTHLY -> SubscriptionManager.activateMonthlySubscription()
                     FintechPlanOption.ANNUAL -> SubscriptionManager.activateAnnualSubscription()
+                }
+                coroutineScope.launch {
+                    if (authToken.isNotBlank()) {
+                        SubscriptionManager.setAuthToken(authToken)
+                        SubscriptionManager.verifySubscriptionWithServer(context)
+                    } else if (activationKey.isNotBlank()) {
+                        SubscriptionManager.activateKeyWithServer(context, activationKey)
+                    }
                 }
                 HapticFeedbackHelper.vibrateSuccess(context)
                 Toast.makeText(context, "🎉 Pagamento Pix Confirmado com Sucesso! Plano Pro Ativo!", Toast.LENGTH_LONG).show()
@@ -1299,10 +1307,11 @@ fun RealtimePixCheckoutModal(
     amountFormatted: String,
     pixCopiaECola: String,
     transactionId: String,
+    statusToken: String = "",
     encodedImage: String = "",
     invoiceUrl: String = "",
     onDismiss: () -> Unit,
-    onPaymentApproved: (String) -> Unit
+    onPaymentApproved: (String, String) -> Unit
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
@@ -1348,15 +1357,15 @@ fun RealtimePixCheckoutModal(
     }
 
     // Polling contínuo em tempo real para verificar confirmação via VPS
-    LaunchedEffect(transactionId) {
+    LaunchedEffect(transactionId, statusToken) {
         while (isActive && paymentStatus != "APPROVED") {
             delay(3500) // Verifica a cada 3.5 segundos
-            val statusRes = JarvisVpsApiClient.checkPixStatus(transactionId)
+            val statusRes = JarvisVpsApiClient.checkPixStatus(transactionId, statusToken)
             if (statusRes.isConfirmed) {
                 paymentStatus = "APPROVED"
                 statusMessage = "🎉 Pagamento Pix Aprovado pelo Banco Central!"
                 delay(1200)
-                onPaymentApproved(statusRes.authToken.ifBlank { statusRes.activationKey })
+                onPaymentApproved(statusRes.authToken, statusRes.activationKey)
                 break
             }
         }
@@ -1651,13 +1660,13 @@ fun RealtimePixCheckoutModal(
                             isCheckingManual = true
                             paymentStatus = "PROCESSING"
                             statusMessage = "Consultando liquidação real no servidor..."
-                            val statusRes = JarvisVpsApiClient.checkPixStatus(transactionId)
+                            val statusRes = JarvisVpsApiClient.checkPixStatus(transactionId, statusToken)
                             isCheckingManual = false
                             if (statusRes.isConfirmed) {
                                 paymentStatus = "APPROVED"
                                 statusMessage = "🎉 Pagamento Confirmado com Sucesso!"
                                 delay(800)
-                                onPaymentApproved(statusRes.authToken.ifBlank { statusRes.activationKey })
+                                onPaymentApproved(statusRes.authToken, statusRes.activationKey)
                             } else {
                                 paymentStatus = "PENDING"
                                 statusMessage = statusRes.message.ifBlank { "Aguardando compensação do Pix..." }

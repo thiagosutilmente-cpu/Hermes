@@ -106,17 +106,18 @@ class SpeedSafetyLockUtil private constructor(private val context: Context) {
             setWaitForAccurateLocation(false)
         }.build()
 
-        locationCallback = object : LocationCallback() {
+        val callback = object : LocationCallback() {
             override fun onLocationResult(result: LocationResult) {
                 val loc = result.lastLocation ?: return
                 processNewLocation(loc)
             }
         }
+        locationCallback = callback
 
         try {
             fusedLocationClient.requestLocationUpdates(
                 locationRequest,
-                locationCallback!!,
+                callback,
                 Looper.getMainLooper()
             )
             _state.value = _state.value.copy(

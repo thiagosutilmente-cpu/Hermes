@@ -84,8 +84,8 @@ fun MetaAdsControlCard(
             try {
                 val api = ApiClient.getApiService()
                 val response = api.getMetaInsights()
-                if (response.isSuccessful && response.body() != null) {
-                    val data = response.body()!!
+                val data = response.body()
+                if (response.isSuccessful && data != null) {
                     isActive = data.isActive
                     dailyBudget = data.dailyBudgetReais
                     isLiveApi = data.isLiveMetaApi

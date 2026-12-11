@@ -92,8 +92,9 @@ fun SuperAutomationsControlCard(
                 val res = withContext(Dispatchers.IO) {
                     ApiClient.vpsApi.getSuperAutoStatus()
                 }
-                if (res.isSuccessful && res.body()?.data != null) {
-                    statusData = res.body()!!.data!!
+                val fetchedData = res.body()?.data
+                if (res.isSuccessful && fetchedData != null) {
+                    statusData = fetchedData
                 }
             } catch (e: Exception) {
                 // Mantém estado resiliente

@@ -97,8 +97,8 @@ fun WhatsAppPersonalMarketingCard(
             try {
                 val api = ApiClient.getApiService()
                 val response = api.getWhatsAppMarketingStatus()
-                if (response.isSuccessful && response.body() != null) {
-                    val data = response.body()!!
+                val data = response.body()
+                if (response.isSuccessful && data != null) {
                     isConnected = data.status == "CONNECTED"
                     autoReplyActive = data.autoReplyActive
                     connectedPhone = data.connectedPhone
@@ -329,8 +329,9 @@ fun WhatsAppPersonalMarketingCard(
                                     try {
                                         val api = ApiClient.getApiService()
                                         val res = api.toggleWhatsAppAutoReply(WhatsAppToggleAutoReplyRequest(nextState))
-                                        if (res.isSuccessful && res.body() != null) {
-                                            autoReplyActive = res.body()!!.autoReplyActive
+                                        val toggleBody = res.body()
+                                        if (res.isSuccessful && toggleBody != null) {
+                                            autoReplyActive = toggleBody.autoReplyActive
                                         } else {
                                             autoReplyActive = nextState
                                         }

@@ -80,6 +80,8 @@ class WebSocketKeepAliveEngine(private val context: Context) {
     private var webSocket: WebSocket? = null
     private var reconnectAttempt = 0
     private var isUserExplicitDisconnect = false
+    @Volatile
+    private var lastTelemetryPushMs = 0L
 
     private val _connectionState = MutableStateFlow<SocketConnectionState>(SocketConnectionState.Disconnected)
     val connectionState: StateFlow<SocketConnectionState> = _connectionState.asStateFlow()
@@ -158,14 +160,16 @@ class WebSocketKeepAliveEngine(private val context: Context) {
         }
 
         override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-            Log.w(TAG, "❌ Falha na conexão WebSocket: ${t.message} (Resp: ${response?.code})")
+            val statusCode = response?.code
+            Log.w(TAG, "❌ Falha na conexão WebSocket: ${t.message} (Resp: $statusCode)")
             try {
                 response?.close()
             } catch (_: Exception) {}
             stopHeartbeatLoop()
             _connectionState.value = SocketConnectionState.Error(t.message ?: "Falha de rede")
             if (!isUserExplicitDisconnect) {
-                scheduleAutoReconnect()
+                val minDelaySec = if (statusCode == 404 || statusCode == 410) 300L else 0L
+                scheduleAutoReconnect(minDelaySec)
             }
         }
     }
@@ -191,6 +195,9 @@ class WebSocketKeepAliveEngine(private val context: Context) {
     fun sendTelemetryHeartbeat() {
         val socket = webSocket ?: return
         if (_connectionState.value !is SocketConnectionState.Connected) return
+        val now = System.currentTimeMillis()
+        if (now - lastTelemetryPushMs < 5_000L) return
+        lastTelemetryPushMs = now
 
         try {
             val locationState = LocationService.globalLocationState.value
@@ -224,11 +231,12 @@ class WebSocketKeepAliveEngine(private val context: Context) {
         }
     }
 
-    private fun scheduleAutoReconnect() {
+    private fun scheduleAutoReconnect(minDelaySec: Long = 0L) {
         reconnectJob?.cancel()
         reconnectAttempt++
-        // Backoff exponencial: 1s, 2s, 4s, 8s, 16s, 30s
-        val delaySec = min(MAX_RECONNECT_DELAY_SEC, (1L shl min(reconnectAttempt, 5)))
+        // Backoff exponencial: 1s, 2s, 4s, 8s, 16s, 30s (ou 300s em 404/410 para poupar bateria)
+        val expDelaySec = min(MAX_RECONNECT_DELAY_SEC, (1L shl min(reconnectAttempt, 5)))
+        val delaySec = maxOf(expDelaySec, minDelaySec)
         Log.i(TAG, "🔄 Agendando reconexão do WebSocket (tentativa $reconnectAttempt) em $delaySec segundos...")
         _connectionState.value = SocketConnectionState.Reconnecting(reconnectAttempt, delaySec)
 

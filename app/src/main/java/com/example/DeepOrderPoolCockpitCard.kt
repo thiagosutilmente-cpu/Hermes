@@ -614,7 +614,10 @@ private fun ComboItemView(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f).padding(end = 8.dp)
+                ) {
                     if (combo.isDiamondDeal) {
                         Surface(
                             shape = RoundedCornerShape(6.dp),
@@ -650,7 +653,9 @@ private fun ComboItemView(
                         text = "${combo.primaryOffer.appName} + ${combo.secondaryOffer.appName}",
                         color = Color.White,
                         fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                     )
                 }
 
@@ -740,31 +745,37 @@ private fun ComboItemView(
 
             // IDENTIFICAÇÃO DO CORREDOR GEOGRÁFICO (VETOR DE DIREÇÃO & DESVIO)
             Surface(
-                shape = RoundedCornerShape(6.dp),
-                color = Color(0xFF1E293B)
+                shape = RoundedCornerShape(8.dp),
+                color = Color(0xFF1E293B),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                Column(
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.Route,
-                        contentDescription = null,
-                        tint = if (combo.corridorAlignmentDeg <= 30f) Color(0xFF38BDF8) else Color(0xFFFBBF24),
-                        modifier = Modifier.size(13.dp)
-                    )
-                    Spacer(modifier = Modifier.width(5.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Default.Route,
+                            contentDescription = null,
+                            tint = if (combo.corridorAlignmentDeg <= 30f) Color(0xFF38BDF8) else Color(0xFFFBBF24),
+                            modifier = Modifier.size(13.dp)
+                        )
+                        Spacer(modifier = Modifier.width(5.dp))
+                        Text(
+                            text = combo.corridorLabel,
+                            color = Color(0xFFE2E8F0),
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                        )
+                    }
                     Text(
-                        text = combo.corridorLabel,
-                        color = Color(0xFFE2E8F0),
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = "• Coleta +${combo.pickupDeviationMeters}m / Entrega +${combo.dropoffDeviationMeters}m",
+                        text = "Coleta +${combo.pickupDeviationMeters}m • Entrega +${combo.dropoffDeviationMeters}m",
                         color = Color(0xFF94A3B8),
-                        fontSize = 9.sp
+                        fontSize = 9.5.sp,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                     )
                 }
             }

@@ -113,17 +113,25 @@ class RadarKeepAliveForegroundService : Service() {
             val updateIntent = Intent(context, RadarKeepAliveForegroundService::class.java).apply {
                 action = ACTION_UPDATE_NOTIFICATION
             }
-            context.startService(updateIntent)
+            try {
+                context.startService(updateIntent)
+            } catch (e: Exception) {
+                Log.w(TAG, "Ignorando atualização de notificação em segundo plano: ${e.message}")
+            }
         }
     }
 
     private val serviceScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
+    private var socketObserverJob: kotlinx.coroutines.Job? = null
     private lateinit var fusedLocationClient: FusedLocationProviderClient
     private lateinit var locationCallback: LocationCallback
     private lateinit var webSocketEngine: WebSocketKeepAliveEngine
 
     private var wakeLock: PowerManager.WakeLock? = null
     private var lastLocation: Location? = null
+    private var lastNotificationUpdateMs: Long = 0L
+    private var lastNotifiedSpeedKmh: Double = -1.0
+    private var lastWsTelemetryPushMs: Long = 0L
 
     override fun onCreate() {
         super.onCreate()
@@ -158,8 +166,9 @@ class RadarKeepAliveForegroundService : Service() {
                 webSocketEngine.connect()
                 _isServiceRunning.value = true
 
-                // Observa o estado da conexão para atualizar a notificação dinamicamente
-                serviceScope.launch {
+                // Evita duplicação de coletores caso o serviço receba múltiplos ACTION_START
+                socketObserverJob?.cancel()
+                socketObserverJob = serviceScope.launch {
                     webSocketEngine.connectionState.collect {
                         updateNotification()
                     }
@@ -179,8 +188,8 @@ class RadarKeepAliveForegroundService : Service() {
                 "RadarDelivery:KeepAliveWakeLock"
             )?.apply {
                 setReferenceCounted(false)
-                // Timeout máximo de segurança de 12 horas (duração média do turno)
-                acquire(12 * 60 * 60 * 1000L)
+                // Timeout máximo de segurança de 6 horas (alinhado ao limite dataSync do Android 15+)
+                acquire(6 * 60 * 60 * 1000L)
             }
             Log.i(TAG, "🔋 WakeLock parcial de CPU adquirido com sucesso contra Doze Mode.")
         } catch (e: Exception) {
@@ -362,11 +371,19 @@ class RadarKeepAliveForegroundService : Service() {
             Log.w(TAG, "Falha ao sincronizar com LocationService: ${e.message}")
         }
 
-        // Atualiza a notificação de tempos em tempos com a velocidade atual
-        updateNotification()
+        val now = System.currentTimeMillis()
+        // Atualiza a notificação com throttle (máx. 1x a cada 4s ou se velocidade variar >= 3 km/h)
+        if (now - lastNotificationUpdateMs >= 4_000L || kotlin.math.abs(speedKmh - lastNotifiedSpeedKmh) >= 3.0) {
+            lastNotificationUpdateMs = now
+            lastNotifiedSpeedKmh = speedKmh
+            updateNotification()
+        }
 
-        // Envia telemetria no WebSocket caso esteja conectado
-        webSocketEngine.sendTelemetryHeartbeat()
+        // Envia telemetria no WebSocket com throttle (máx. 1x a cada 10s) para preservar bateria
+        if (now - lastWsTelemetryPushMs >= 10_000L) {
+            lastWsTelemetryPushMs = now
+            webSocketEngine.sendTelemetryHeartbeat()
+        }
     }
 
     @SuppressLint("MissingPermission")
@@ -426,8 +443,14 @@ class RadarKeepAliveForegroundService : Service() {
         Log.i(TAG, "RadarKeepAliveForegroundService encerrado.")
     }
 
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        Log.w(TAG, "Limite de tempo do Foreground Service atingido no Android 15+ (fgsType=$fgsType). Encerrando com segurança.")
+        stopForegroundAndSelf()
+    }
+
     override fun onDestroy() {
         super.onDestroy()
+        socketObserverJob?.cancel()
         stopForegroundAndSelf()
         serviceScope.cancel()
     }
