@@ -72,8 +72,8 @@ def _clean_secret(value: Optional[str]) -> str:
 
 
 def _get_public_base_url() -> str:
-    raw = os.getenv("PUBLIC_BASE_URL", "http://187.77.248.73").strip().rstrip("/")
-    return raw or "http://187.77.248.73"
+    raw = os.getenv("PUBLIC_BASE_URL", "https://radar.coreclube333.com").strip().rstrip("/")
+    return raw or "https://radar.coreclube333.com"
 
 
 def _get_apk_download_url() -> str:
@@ -1106,13 +1106,32 @@ class MetaOrganicEngine:
         }
 
     @staticmethod
+    def _pick_next_public_creative_url() -> str:
+        """Seleciona de forma rotativa uma arte HD pública em /assets/social/ (exclui logo)."""
+        base = _get_public_base_url()
+        social_dir = "/var/www/html/assets/social"
+        candidates: List[str] = []
+        if os.path.isdir(social_dir):
+            for fname in sorted(os.listdir(social_dir)):
+                low = fname.lower()
+                if low.endswith((".jpg", ".jpeg", ".png")) and "logo" not in low:
+                    candidates.append(f"{base}/assets/social/{fname}")
+        if not candidates:
+            return f"{base}/assets/social/feed.jpg"
+        idx = int(time.time() // 86400) % len(candidates)
+        return candidates[idx]
+
+    @staticmethod
     def run_scheduled_organic_cycle() -> Dict[str, Any]:
-        """Executado pelo Swarm para gerar conteúdo orgânico diário e publicar se auto-publish estiver ligado."""
+        """Executado pelo Swarm para gerar conteúdo orgânico diário e publicar no Instagram + Facebook."""
         auto_pub = os.getenv("META_ORGANIC_AUTO_PUBLISH", "false").strip().lower() == "true"
+        media_url = MetaOrganicEngine._pick_next_public_creative_url()
         gen = MetaOrganicEngine.generate_organic_post(
             pillar="MESCLAGEM_E_LUCRO",
-            channel="FACEBOOK" if auto_pub else "BOTH",
+            channel="BOTH",
+            media_url=media_url,
             generate_media=False,
+            media_type="image",
             auto_publish=auto_pub,
         )
         status = MetaOrganicEngine.get_status()
@@ -1122,6 +1141,7 @@ class MetaOrganicEngine:
             "ai_provider": gen.get("ai_provider"),
             "generated_post_id": (gen.get("post") or {}).get("id"),
             "auto_publish": auto_pub,
+            "media_url": media_url,
             "auto_dm_triggers": triggers,
             "total_comments_handled": status.get("total_interactions", 0),
             "published_posts": status.get("published_posts", 0),
