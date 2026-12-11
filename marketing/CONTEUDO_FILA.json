@@ -1,0 +1,34 @@
+{
+  "schema_version": "1.0",
+  "updated_at": "2026-12-11",
+  "owner": "CLAUDE_MARKETING",
+  "official_url": "https://radar.coreclube333.com/",
+  "apk_url": "https://radar.coreclube333.com/RadarCoordinator.apk",
+  "dm_triggers": ["MOTO", "LUCRO", "MESCLAGEM", "RADAR"],
+  "campaigns": [
+    {
+      "id": "LANC-01",
+      "status": "READY_TO_RECORD",
+      "channel": ["INSTAGRAM_REELS", "TIKTOK", "META_ADS"],
+      "duration_sec": 18,
+      "title": "Chega de pagar pra trabalhar por R$ 0,80 o km",
+      "hook_0_3s": "Chega de pagar pra trabalhar rodando por R$ 0,80 o km.",
+      "script": "Esse copiloto calcula o lucro real por km antes de voce aceitar no iFood, 99 ou Uber, e ja te avisa no fone sem voce tirar a mao do guidao. Tem 7 dias gratis pra testar na rua. Link aqui embaixo!",
+      "caption": "Chega de aceitar corrida no prejuizo! O Radar Coordinator calcula o R$/km real na hora e avisa no seu fone antes de voce aceitar no iFood, 99 ou Uber.\n\nTesta 7 dias gratis na rua: https://radar.coreclube333.com/\nOu comenta MOTO que eu te mando o link no privado!",
+      "cta_keyword": "MOTO",
+      "target_url": "https://radar.coreclube333.com/"
+    },
+    {
+      "id": "LANC-02",
+      "status": "READY_TO_RECORD",
+      "channel": ["INSTAGRAM_REELS", "TIKTOK", "META_ADS", "WHATSAPP_STATUS"],
+      "duration_sec": 15,
+      "title": "Como filtro corrida boa sem perder 1 segundo no transito",
+      "hook_0_3s": "Olha como eu filtro corrida boa sem perder 1 segundo no transito...",
+      "script": "Tocou oferta, o Radar ja fala no fone quanto da por km e se vale a pena ou e furada. Baixa no radar.coreclube333.com, testa 7 dias gratis e depois e so R$ 25 por semana no PIX.",
+      "caption": "Menos km rodado, mais dinheiro limpo no fim do turno. O Radar Coordinator avisa por voz o ganho real por km antes de voce aceitar.\n\n7 dias gratis + plano semanal de R$ 25 no PIX: https://radar.coreclube333.com/\nComenta LUCRO pra receber o link direto!",
+      "cta_keyword": "LUCRO",
+      "target_url": "https://radar.coreclube333.com/"
+    }
+  ]
+}
