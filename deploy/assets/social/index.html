@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kit Redes Sociais • Radar Coordinator</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: #061311; color: #f8fafc; padding: 20px 16px 48px; max-width: 540px; margin: 0 auto; }
+    h1 { font-size: 22px; color: #00f5a0; margin-bottom: 6px; text-align: center; }
+    p.sub { font-size: 14px; color: #94a3b8; text-align: center; margin-bottom: 24px; }
+    .card { background: #0d1f1c; border: 1px solid #1e3a34; border-radius: 16px; padding: 16px; margin-bottom: 20px; }
+    .card h2 { font-size: 16px; margin-bottom: 10px; color: #e2e8f0; }
+    .card img { width: 100%; border-radius: 12px; display: block; margin-bottom: 12px; border: 1px solid #1e3a34; }
+    .btn { display: block; width: 100%; text-align: center; background: #00f5a0; color: #04130f; font-weight: 800; font-size: 15px; padding: 14px; border-radius: 12px; text-decoration: none; border: none; cursor: pointer; }
+    .caption-box { background: #061311; border: 1px solid #1e3a34; border-radius: 10px; padding: 12px; font-size: 13px; line-height: 1.5; color: #cbd5e1; white-space: pre-wrap; margin-bottom: 10px; }
+  </style>
+</head>
+<body>
+  <h1>📡 Kit Instagram • Radar Coordinator</h1>
+  <p class="sub">Toque em cada botão verde para baixar direto na galeria do celular.</p>
+
+  <div class="card">
+    <h2>1. Foto Oficial do Perfil (Logo)</h2>
+    <img src="logo.jpg" alt="Logo Radar Coordinator" />
+    <a class="btn" href="logo.jpg" download="radar_logo.jpg">⬇️ Baixar Logo na Galeria</a>
+  </div>
+
+  <div class="card">
+    <h2>2. Arte do Feed + Anúncio Meta Ads</h2>
+    <img src="feed.jpg" alt="Anúncio Feed Radar Coordinator" />
+    <a class="btn" href="feed.jpg" download="radar_feed.jpg">⬇️ Baixar Arte do Feed</a>
+  </div>
+
+  <div class="card">
+    <h2>3. Arte dos Stories / Reels (9:16)</h2>
+    <img src="stories.jpg" alt="Anúncio Stories Radar Coordinator" />
+    <a class="btn" href="stories.jpg" download="radar_stories.jpg">⬇️ Baixar Arte dos Stories</a>
+  </div>
+
+  <div class="card">
+    <h2>4. Legenda Pronta pro Feed</h2>
+    <div class="caption-box" id="legenda">Chega de aceitar corrida no prejuízo! 🏍️💨
+
+O Radar Coordinator calcula o R$/km real na hora e avisa no seu fone antes de você aceitar no iFood, 99, Uber ou Rappi.
+
+✅ 7 dias grátis pra testar na rua
+✅ Plano semanal de R$ 25 no PIX (sem cartão)
+
+👇 Baixe agora no link oficial: radar.coreclube333.com
+Ou comenta MOTO que eu te mando no privado!
+
+#motoboy #entregador #ifoodentregador #99moto #uberdriver #entregas</div>
+    <button class="btn" onclick="copiarLegenda()">📋 Copiar Legenda</button>
+  </div>
+
+  <script>
+    function copiarLegenda() {
+      const txt = document.getElementById('legenda').innerText;
+      navigator.clipboard.writeText(txt).then(() => alert('Legenda copiada!'));
+    }
+  </script>
+</body>
+</html>
