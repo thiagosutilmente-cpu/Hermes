@@ -24,13 +24,30 @@
     <uses-permission android:name="com.android.vending.BILLING" />
 
 
-    <!-- Permite que o app descubra e acesse a API de Speech-to-Text do Google no Android 11+ (API 30+) -->
+    <!-- Permite que o app descubra Speech-to-Text e abra os apps de entrega instalados no Android 11+ (API 30+) -->
     <queries>
         <intent>
             <action android:name="android.speech.RecognitionService" />
         </intent>
         <package android:name="com.google.android.googlequicksearchbox" />
         <package android:name="com.google.android.tts" />
+        <package android:name="br.com.brainweb.ifood.entregador" />
+        <package android:name="com.ifood.entregador" />
+        <package android:name="br.com.ifood.driver" />
+        <package android:name="com.ifood.driver" />
+        <package android:name="com.didiglobal.driver" />
+        <package android:name="com.taxis99.driver" />
+        <package android:name="com.taxis99" />
+        <package android:name="com.ubercab.driver" />
+        <package android:name="com.rappi.courier" />
+        <package android:name="com.grability.rappi.entregador" />
+        <package android:name="com.grability.rappi" />
+        <package android:name="com.rappi.driver" />
+        <package android:name="com.lalamove.driver" />
+        <package android:name="com.lalamove.global.driver" />
+        <package android:name="hk.easyvan.app.driver" />
+        <package android:name="com.loggi.driver" />
+        <package android:name="com.borzodelivery.driver" />
     </queries>
 
     <application

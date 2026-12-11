@@ -578,7 +578,6 @@ fun DualSplitWindowSimulatorCard(
                         try {
                             HapticFeedbackHelper.vibrateSuccess(context)
                             coordinator.launchSplitScreenPair(context, pair)
-                            Toast.makeText(context, "📱 Dividindo tela: ${currentScenario.topAppName} (topo) e ${currentScenario.bottomAppName} (base)", Toast.LENGTH_SHORT).show()
                         } catch (e: Exception) {
                             Toast.makeText(context, "Disparando alternância de tela dividida...", Toast.LENGTH_SHORT).show()
                         }

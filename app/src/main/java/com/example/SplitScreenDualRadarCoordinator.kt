@@ -3,10 +3,14 @@ package com.example
 import android.accessibilityservice.AccessibilityService
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Rect
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
+import android.widget.Toast
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -297,28 +301,134 @@ class SplitScreenDualRadarCoordinator private constructor(private val context: C
     }
 
     /**
-     * Lança o par configurado de aplicativos.
-     * Primeiro abre o app superior, aguarda brevemente e aciona a divisão de tela para escolher o inferior.
+     * Resolve o Intent de abertura considerando pacotes alternativos no Brasil (iFood, 99, Rappi, Lalamove, etc.).
      */
-    fun launchSplitScreenPair(context: Context, pair: SplitScreenAppPair) {
-        try {
-            val pm = context.packageManager
-            val topIntent = pm.getLaunchIntentForPackage(pair.topPackage)
-            if (topIntent != null) {
-                topIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                context.startActivity(topIntent)
-            }
-
-            // Solicita a divisão via serviço de acessibilidade se ativo
-            JarvisAccessibilityService.instance?.let { service ->
-                service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_TOGGLE_SPLIT_SCREEN)
-            }
-
-            TextToSpeechManager.getInstance(context).speakVoiceAlert(
-                "Iniciando modo dividido: ${pair.topAppName} no topo e ${pair.bottomAppName} na base. Leitura simultânea ativada."
+    private fun resolveLaunchIntent(pm: PackageManager, primaryPackage: String, appName: String): Intent? {
+        val candidates = linkedSetOf(primaryPackage)
+        val lower = "$primaryPackage $appName".lowercase(Locale.ROOT)
+        when {
+            "ifood" in lower -> candidates.addAll(
+                listOf("br.com.brainweb.ifood.entregador", "com.ifood.entregador", "br.com.ifood.driver", "com.ifood.driver")
             )
+            "99" in lower || "didiglobal" in lower || "taxis99" in lower -> candidates.addAll(
+                listOf("com.didiglobal.driver", "com.taxis99.driver", "com.taxis99")
+            )
+            "uber" in lower -> candidates.add("com.ubercab.driver")
+            "rappi" in lower -> candidates.addAll(
+                listOf("com.rappi.courier", "com.grability.rappi.entregador", "com.grability.rappi", "com.rappi.driver")
+            )
+            "lalamove" in lower || "easyvan" in lower -> candidates.addAll(
+                listOf("com.lalamove.driver", "com.lalamove.global.driver", "hk.easyvan.app.driver")
+            )
+            "loggi" in lower -> candidates.add("com.loggi.driver")
+            "borzo" in lower -> candidates.add("com.borzodelivery.driver")
+        }
+
+        for (pkg in candidates) {
+            if (pkg.isBlank()) continue
+            val intent = pm.getLaunchIntentForPackage(pkg)
+            if (intent != null) return intent
+        }
+        return null
+    }
+
+    /**
+     * Lança o par configurado de aplicativos em tela dividida.
+     * Valida instalação dos apps e permissão de Acessibilidade antes de executar a sequência real.
+     */
+    fun launchSplitScreenPair(context: Context, pair: SplitScreenAppPair): Boolean {
+        return try {
+            val pm = context.packageManager
+            val topIntent = resolveLaunchIntent(pm, pair.topPackage, pair.topAppName)
+            val bottomIntent = resolveLaunchIntent(pm, pair.bottomPackage, pair.bottomAppName)
+
+            if (topIntent == null && bottomIntent == null) {
+                val msg = "${pair.topAppName} e ${pair.bottomAppName} não estão instalados neste aparelho (combo de simulação)."
+                Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                TextToSpeechManager.getInstance(context).speakVoiceAlert(msg)
+                return false
+            }
+
+            // Se apenas 1 dos apps estiver instalado, abre ele diretamente sem enganar o usuário
+            if (topIntent == null || bottomIntent == null) {
+                val availableIntent = (topIntent ?: bottomIntent)!!.apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                val installedName = if (topIntent != null) pair.topAppName else pair.bottomAppName
+                val missingName = if (topIntent == null) pair.topAppName else pair.bottomAppName
+                context.startActivity(availableIntent)
+                Toast.makeText(
+                    context,
+                    "Abrindo $installedName ($missingName não está instalado neste aparelho).",
+                    Toast.LENGTH_LONG
+                ).show()
+                return true
+            }
+
+            val service = JarvisAccessibilityService.instance
+            if (service == null) {
+                Toast.makeText(
+                    context,
+                    "Ative a Acessibilidade do Radar Coordinator para dividir a tela automaticamente.",
+                    Toast.LENGTH_LONG
+                ).show()
+                TextToSpeechManager.getInstance(context).speakVoiceAlert(
+                    "Ative a Acessibilidade do Radar Coordinator nas configurações para liberar a tela dividida automática."
+                )
+                JarvisAccessibilityService.openAccessibilitySettings(context)
+                return false
+            }
+
+            Toast.makeText(
+                context,
+                "📱 Abrindo ${pair.topAppName} + ${pair.bottomAppName} em tela dividida...",
+                Toast.LENGTH_SHORT
+            ).show()
+            TextToSpeechManager.getInstance(context).speakVoiceAlert(
+                "Abrindo ${pair.topAppName} no topo e ${pair.bottomAppName} na base."
+            )
+
+            // 1) Abre o primeiro app em primeiro plano
+            topIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(topIntent)
+
+            val mainHandler = Handler(Looper.getMainLooper())
+            // 2) Aguarda o app superior assumir foco antes de acionar a divisão de tela
+            mainHandler.postDelayed({
+                val activeService = JarvisAccessibilityService.instance
+                val splitOk = try {
+                    activeService?.performGlobalAction(AccessibilityService.GLOBAL_ACTION_TOGGLE_SPLIT_SCREEN) == true
+                } catch (e: Exception) {
+                    Log.w(TAG, "GLOBAL_ACTION_TOGGLE_SPLIT_SCREEN falhou: ${e.message}")
+                    false
+                }
+
+                // 3) Aguarda o sistema entrar em modo dividido e lança o segundo app na metade inferior
+                mainHandler.postDelayed({
+                    try {
+                        bottomIntent.addFlags(
+                            Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT or
+                                Intent.FLAG_ACTIVITY_NEW_TASK or
+                                Intent.FLAG_ACTIVITY_MULTIPLE_TASK
+                        )
+                        context.startActivity(bottomIntent)
+                    } catch (e: Exception) {
+                        Log.e(TAG, "Erro ao abrir app inferior em janela adjacente: ${e.message}")
+                    }
+                    if (!splitOk) {
+                        Toast.makeText(
+                            context,
+                            "Se o Android bloquear o split automático, fixe ${pair.topAppName} pelo botão Recentes.",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }, 650L)
+            }, 650L)
+            true
         } catch (e: Exception) {
             Log.e(TAG, "Erro ao lançar par de tela dividida: ${e.message}")
+            Toast.makeText(context, "Falha ao abrir apps: ${e.message}", Toast.LENGTH_SHORT).show()
+            false
         }
     }
 

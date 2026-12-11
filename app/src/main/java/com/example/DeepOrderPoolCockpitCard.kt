@@ -14,8 +14,10 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -62,6 +64,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.text.SimpleDateFormat
@@ -864,16 +867,19 @@ private fun ComboItemView(
                             containerColor = if (combo.isDiamondDeal) Color(0xFFBE185D) else Color(0xFF0284C7)
                         ),
                         shape = RoundedCornerShape(10.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(40.dp)
+                            .defaultMinSize(minHeight = 48.dp)
                     ) {
                         Icon(Icons.Default.DirectionsRun, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = "Aceitar Combo e Alternar (${combo.primaryOffer.appName} + ${combo.secondaryOffer.appName})",
                             fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
 
@@ -1153,9 +1159,6 @@ fun AngularAndKitchenOptimizationBadge(
 private fun executeComboQuickSwitch(context: Context, combo: MergedDeliveryCombo) {
     try {
         HapticFeedbackHelper.vibrateSuccess(context)
-        val msg = "Iniciando combo de ${combo.primaryOffer.appName} no topo e ${combo.secondaryOffer.appName} na base. Ganho de R$ ${String.format(Locale.US, "%.2f", combo.totalGrossRevenue)}."
-        TextToSpeechManager.getInstance(context).speakVoiceAlert(msg)
-        Toast.makeText(context, "📱 Dividindo tela: ${combo.primaryOffer.appName} + ${combo.secondaryOffer.appName}", Toast.LENGTH_SHORT).show()
 
         // Lança ambos os aplicativos em tela dividida através do coordenador multi-janela
         val coordinator = SplitScreenDualRadarCoordinator.getInstance(context)

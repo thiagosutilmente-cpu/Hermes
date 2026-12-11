@@ -312,7 +312,6 @@ fun SplitScreenManagerCard(
                 Button(
                     onClick = {
                         coordinator.launchSplitScreenPair(context, selectedPair)
-                        Toast.makeText(context, "Abrindo ${selectedPair.title} em modo dividido...", Toast.LENGTH_SHORT).show()
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF7C3AED)),
                     shape = RoundedCornerShape(12.dp),
