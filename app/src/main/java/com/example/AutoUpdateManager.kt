@@ -42,7 +42,7 @@ import java.net.URL
  */
 object AutoUpdateManager {
 
-    private const val DEFAULT_VERSION_URL = "http://187.77.248.73:8000/api/version"
+    private const val DEFAULT_VERSION_URL = "https://radar.coreclube333.com/api/version"
 
     data class UpdateInfo(
         val versionCode: Int,
@@ -75,7 +75,7 @@ object AutoUpdateManager {
                 val json = JSONObject(responseText)
                 val remoteVersionCode = json.optInt("versionCode", 0)
                 val remoteVersionName = json.optString("versionName", "1.0.0")
-                val fallbackApkUrl = if (baseUrl.isNotBlank()) "$baseUrl/RadarCoordinator.apk" else "http://187.77.248.73/RadarCoordinator.apk"
+                val fallbackApkUrl = if (baseUrl.isNotBlank()) "$baseUrl/RadarCoordinator.apk" else "https://radar.coreclube333.com/RadarCoordinator.apk"
                 val apkUrl = json.optString("apkUrl", fallbackApkUrl)
                 val changelog = json.optString("changelog", "Melhorias de desempenho e estabilidade.")
                 val forceUpdate = json.optBoolean("forceUpdate", false)

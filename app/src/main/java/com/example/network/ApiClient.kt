@@ -16,7 +16,7 @@ import java.util.concurrent.TimeUnit
 object ApiClient {
 
     private const val TAG = "ApiClient"
-    const val BASE_URL = "http://187.77.248.73:8000/"
+    const val BASE_URL = "https://radar.coreclube333.com/"
 
     private var currentBaseUrl: String = BASE_URL
 
@@ -33,7 +33,10 @@ object ApiClient {
         HttpLoggingInterceptor { message ->
             Log.d("OkHttp_Jarvis", message)
         }.apply {
-            level = HttpLoggingInterceptor.Level.BODY
+            level = HttpLoggingInterceptor.Level.BASIC
+            redactHeader("Authorization")
+            redactHeader("X-Admin-Token")
+            redactHeader("X-Admin-Key")
         }
     }
 

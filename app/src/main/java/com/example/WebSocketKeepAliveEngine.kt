@@ -52,7 +52,7 @@ class WebSocketKeepAliveEngine(private val context: Context) {
 
     companion object {
         private const val TAG = "WebSocketKeepAlive"
-        private const val DEFAULT_WS_ENDPOINT = "ws://187.77.248.73:8000/ws/telemetry"
+        private const val DEFAULT_WS_ENDPOINT = "wss://radar.coreclube333.com/ws/telemetry"
         private const val HEARTBEAT_INTERVAL_MS = 20_000L
         private const val MAX_RECONNECT_DELAY_SEC = 30L
 

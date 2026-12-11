@@ -1465,7 +1465,7 @@ fun FilterSettingsScreen(
                         ) {
                             Column {
                                 Text(
-                                    text = "VPS Hostinger (187.77.248.73)",
+                                    text = "Servidor Radar (radar.coreclube333.com)",
                                     color = TextLight,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold
@@ -1484,7 +1484,7 @@ fun FilterSettingsScreen(
                                         val latency = withContext(Dispatchers.IO) {
                                             try {
                                                 val start = System.currentTimeMillis()
-                                                val url = URL("http://187.77.248.73/api/ping")
+                                                val url = URL("https://radar.coreclube333.com/api/ping")
                                                 val conn = url.openConnection() as HttpURLConnection
                                                 conn.connectTimeout = 4000
                                                 conn.readTimeout = 4000

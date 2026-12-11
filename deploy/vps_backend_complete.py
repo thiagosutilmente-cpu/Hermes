@@ -83,7 +83,7 @@ EVOLUTION_API_URL = os.getenv("EVOLUTION_API_URL", "http://SEU_IP_EVOLUTION:8080
 EVOLUTION_API_KEY = os.getenv("EVOLUTION_API_KEY", "SUA_CHAVE_GLOBAL_EVOLUTION")
 INSTANCE_NAME = os.getenv("EVOLUTION_INSTANCE", "jarvis_pro_bot")
 OWNER_PERSONAL_PHONE = "".join(ch for ch in os.getenv("OWNER_PERSONAL_PHONE", "") if ch.isdigit())
-APK_DOWNLOAD_URL = os.getenv("APK_DOWNLOAD_URL", "http://187.77.248.73/RadarCoordinator.apk")
+APK_DOWNLOAD_URL = os.getenv("APK_DOWNLOAD_URL", "https://radar.coreclube333.com/RadarCoordinator.apk")
 
 try:
     from ai_marketing_provider import (
@@ -106,7 +106,7 @@ app = FastAPI(
 # Middleware de CORS restrito a origens confiáveis (evita wildcard com credenciais)
 _raw_origins = os.getenv(
     "ALLOWED_ORIGINS",
-    "https://app.radarcoordinator.com.br,http://187.77.248.73,http://187.77.248.73:8000,http://127.0.0.1:8443,http://localhost:8443"
+    "https://radar.coreclube333.com,https://app.radarcoordinator.com.br,http://187.77.248.73,http://187.77.248.73:8000,http://127.0.0.1:8443,http://localhost:8443"
 )
 ALLOWED_ORIGINS = [o.strip() for o in _raw_origins.split(",") if o.strip()]
 

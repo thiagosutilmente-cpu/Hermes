@@ -16,8 +16,8 @@ import java.net.URL
  */
 object JarvisVpsApiClient {
 
-    // Endereço público padrão da VPS
-    private const val DEFAULT_SERVER_URL = "http://187.77.248.73:8000"
+    // Endereço público padrão da VPS com HTTPS
+    private const val DEFAULT_SERVER_URL = "https://radar.coreclube333.com"
 
     private fun serverUrl(): String {
         return RadarBackendSyncManager.syncState.value.serverUrl

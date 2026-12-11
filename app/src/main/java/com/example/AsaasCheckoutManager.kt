@@ -18,10 +18,10 @@ object AsaasCheckoutManager {
     private const val KEY_CHECKOUT_ANNUAL = "key_checkout_annual"
     private const val KEY_CHECKOUT_GENERAL = "key_checkout_general"
 
-    const val DEFAULT_URL_WEEKLY = "http://187.77.248.73/#planos"
-    const val DEFAULT_URL_MONTHLY = "http://187.77.248.73/#planos"
-    const val DEFAULT_URL_ANNUAL = "http://187.77.248.73/#planos"
-    const val DEFAULT_URL_GENERAL = "http://187.77.248.73/"
+    const val DEFAULT_URL_WEEKLY = "https://radar.coreclube333.com/#planos"
+    const val DEFAULT_URL_MONTHLY = "https://radar.coreclube333.com/#planos"
+    const val DEFAULT_URL_ANNUAL = "https://radar.coreclube333.com/#planos"
+    const val DEFAULT_URL_GENERAL = "https://radar.coreclube333.com/"
 
     var urlWeekly: String = DEFAULT_URL_WEEKLY
         private set
@@ -32,12 +32,17 @@ object AsaasCheckoutManager {
     var urlGeneral: String = DEFAULT_URL_GENERAL
         private set
 
+    private fun migrateLegacyUrl(raw: String?, fallback: String): String {
+        val value = raw?.trim().orEmpty()
+        return if (value.isBlank() || value.startsWith("http://187.77.248.73")) fallback else value
+    }
+
     fun initialize(context: Context) {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        urlWeekly = prefs.getString(KEY_CHECKOUT_WEEKLY, DEFAULT_URL_WEEKLY) ?: DEFAULT_URL_WEEKLY
-        urlMonthly = prefs.getString(KEY_CHECKOUT_MONTHLY, DEFAULT_URL_MONTHLY) ?: DEFAULT_URL_MONTHLY
-        urlAnnual = prefs.getString(KEY_CHECKOUT_ANNUAL, DEFAULT_URL_ANNUAL) ?: DEFAULT_URL_ANNUAL
-        urlGeneral = prefs.getString(KEY_CHECKOUT_GENERAL, DEFAULT_URL_GENERAL) ?: DEFAULT_URL_GENERAL
+        urlWeekly = migrateLegacyUrl(prefs.getString(KEY_CHECKOUT_WEEKLY, DEFAULT_URL_WEEKLY), DEFAULT_URL_WEEKLY)
+        urlMonthly = migrateLegacyUrl(prefs.getString(KEY_CHECKOUT_MONTHLY, DEFAULT_URL_MONTHLY), DEFAULT_URL_MONTHLY)
+        urlAnnual = migrateLegacyUrl(prefs.getString(KEY_CHECKOUT_ANNUAL, DEFAULT_URL_ANNUAL), DEFAULT_URL_ANNUAL)
+        urlGeneral = migrateLegacyUrl(prefs.getString(KEY_CHECKOUT_GENERAL, DEFAULT_URL_GENERAL), DEFAULT_URL_GENERAL)
     }
 
     fun getCheckoutUrl(planId: String): String {
@@ -47,7 +52,7 @@ object AsaasCheckoutManager {
             "annual", "anual", "pro_annual" -> urlAnnual
             else -> urlGeneral
         }
-        if (configured.startsWith("http://187.77.248.73")) {
+        if (configured.startsWith("http://187.77.248.73") || configured.startsWith("https://radar.coreclube333.com")) {
             val dynamicBase = RadarBackendSyncManager.syncState.value.serverUrl.trim().trimEnd('/')
             if (dynamicBase.isNotBlank()) {
                 return if (planId == "general") "$dynamicBase/" else "$dynamicBase/#planos"

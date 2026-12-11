@@ -38,8 +38,8 @@ object RadarBackendSyncManager {
     private const val KEY_SERVER_URL = "pref_server_url"
     private const val KEY_AUTO_SYNC_ENABLED = "pref_auto_sync_enabled"
 
-    // Endpoint padrão da VPS na Hostinger
-    const val DEFAULT_SERVER_URL = "http://187.77.248.73:8000"
+    // Endpoint padrão da VPS com HTTPS
+    const val DEFAULT_SERVER_URL = "https://radar.coreclube333.com"
 
     // Fila em memória de eventos pendentes de envio
     private val pendingQueue = ConcurrentLinkedQueue<SyncPayload>()
@@ -92,7 +92,13 @@ object RadarBackendSyncManager {
         isInitialized = true
 
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val savedUrl = prefs.getString(KEY_SERVER_URL, DEFAULT_SERVER_URL) ?: DEFAULT_SERVER_URL
+        val rawSavedUrl = prefs.getString(KEY_SERVER_URL, DEFAULT_SERVER_URL) ?: DEFAULT_SERVER_URL
+        val savedUrl = if (rawSavedUrl.startsWith("http://187.77.248.73")) {
+            prefs.edit().putString(KEY_SERVER_URL, DEFAULT_SERVER_URL).apply()
+            DEFAULT_SERVER_URL
+        } else {
+            rawSavedUrl
+        }
         val isAutoSync = prefs.getBoolean(KEY_AUTO_SYNC_ENABLED, true)
 
         RetrofitClient.updateBaseUrl(savedUrl)

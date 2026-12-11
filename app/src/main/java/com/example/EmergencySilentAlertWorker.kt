@@ -53,7 +53,7 @@ class EmergencySilentAlertWorker(
         const val KEY_DELIVERY_INFO = "extra_delivery_info"
 
         const val ACTION_SOS_DISPATCHED = "com.example.radar.ACTION_SOS_DISPATCHED"
-        const val VPS_EMERGENCY_ENDPOINT = "http://187.77.248.73:8000/api/emergency/sos"
+        const val VPS_EMERGENCY_ENDPOINT = "https://radar.coreclube333.com/api/emergency/sos"
     }
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {

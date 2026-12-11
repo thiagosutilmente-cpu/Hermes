@@ -29,7 +29,7 @@ import java.util.concurrent.TimeUnit
 object GlobalCrashReporter {
 
     private const val TAG = "GlobalCrashReporter"
-    private const val VPS_CRASH_URL = "http://187.77.248.73/api/telemetry/crash"
+    private const val VPS_CRASH_URL = "https://radar.coreclube333.com/api/telemetry/crash"
     private const val LOG_FILENAME = "radar_crash_history.log"
 
     private val httpClient = OkHttpClient.Builder()
