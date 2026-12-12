@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
 # ==============================================================================
-# RADAR COORDINATOR - FÁBRICA 100% AUTOMÁTICA DE VLOG REELS (24/7 VPS)
+# RADAR COORDINATOR - FÁBRICA DE REELS "EMPRESA GRANDE" (TELA DIVIDIDA + MESCLAGEM)
 # ==============================================================================
-# Gera automaticamente vídeos verticais 9:16 (.mp4) no estilo vlog de motoboy:
-#   1) Roteiro inédito com Gemini (gemini-3.5-flash-lite) em PT-BR de rua
-#   2) Locução neural brasileira realista (edge-tts) com timestamps palavra a palavra
-#   3) HUD tático do Radar Coordinator (Pillow RGBA overlay) + CTA no rodapé seguro
-#   4) Legendas dinâmicas estilo Reels/TikTok (.ass) sincronizadas com a voz
-#   5) Motor FFmpeg: usa vídeos reais de /var/www/html/assets/clips/ se existirem,
-#      ou anima em Ken Burns cinematográfico as cenas POV de /assets/reels_bg/
-#   6) Publica automaticamente como Instagram Reels + Facebook Video via MetaOrganicEngine
+# Padrão UGC Split-Screen de alta conversão (estilo agência / Reels virais):
+#   - TOPO (35% - 720x448): Influencer falando (vídeo real em assets/influencers/
+#     ou apresentador realista em assets/reels_presenter/) + onda de voz ao vivo
+#   - DIVISÓRIA CENTRAL: Legendas dinâmicas em negrito sincronizadas palavra a palavra
+#   - BASE (65% - 720x832): Demonstração animada em 4 telas com transição swipe:
+#       1) Dor: corrida isolada em 1 app só (lucro travado)
+#       2) Mesclagem Multi-App ao vivo (iFood + 99/Uber na mesma direção somando R$/km)
+#       3) Conta na ponta do lápis (Sem Mesclagem vs Com Radar = +R$/dia no bolso)
+#       4) Final Comentário -> Direct automático ("Comenta MESCLA")
 # ==============================================================================
 
 import argparse
@@ -89,103 +90,162 @@ except Exception:
 
 VIDEO_W = 720
 VIDEO_H = 1280
+TOP_H = 448
+BOTTOM_H = VIDEO_H - TOP_H  # 832
 VIDEO_FPS = 30
 
+# Todos os pilares agora giram em torno do grande diferencial: MESCLAGEM MULTI-APP + LUCRO REAL
 PILLARS = [
-    "CORRIDA_PREJUIZO",
-    "AVISO_NO_FONE",
-    "MESCLAGEM_ROTAS",
-    "CHUVA_E_GASOLINA",
-    "TESTE_7_DIAS_GRATIS",
+    "MESCLAGEM_IFOOD_99",
+    "MESCLAGEM_DOBRO_LUCRO",
+    "MESCLAGEM_SEM_ATRASO",
+    "MESCLAGEM_CHUVA_PICO",
+    "MESCLAGEM_7_DIAS_GRATIS",
 ]
 
+# Vozes neurais PT-BR validadas na VPS (AntonioNeural é a mais estável e natural)
 BR_VOICES = [
     "pt-BR-AntonioNeural",
     "pt-BR-FabioNeural",
-    "pt-BR-DonatoNeural",
 ]
 
 HIGHLIGHT_WORDS = {
-    "R$", "KM", "LUCRO", "PREJUÍZO", "PREJUIZO", "RADAR", "GRÁTIS", "GRATIS",
-    "PIX", "ACEITAR", "RECUSAR", "FONE", "CHUVA", "GASOLINA", "IFOOD", "UBER",
-    "99", "MOTO", "MESCLA", "DIRETO", "DINHEIRO",
+    "MESCLA", "MESCLAGEM", "MESCLANDO", "MESCLAR", "R$", "KM", "LUCRO",
+    "DOBRO", "RADAR", "GRÁTIS", "GRATIS", "PIX", "IFOOD", "UBER", "99",
+    "FONE", "BOLSO", "DIREÇÃO", "DIRECAO", "DINHEIRO", "DIRECT",
 }
 
 FALLBACK_VLOGS: Dict[str, Dict[str, str]] = {
-    "CORRIDA_PREJUIZO": {
-        "title": "Você pagou pra trabalhar nessa corrida",
-        "hook_badge": "ALERTA DE PREJUÍZO",
-        "hud_rate": "R$ 0,66 / km",
-        "hud_verdict": "RECUSAR",
-        "hud_subline": "9,2 km • R$ 6,10 • Corrida furada",
+    "MESCLAGEM_IFOOD_99": {
+        "title": "Como a Mesclagem dobra seu ganho por km",
+        "single_app": "iFood • 4,8 km",
+        "single_val": "R$ 11,50",
+        "single_rate": "R$ 2,39 / km",
+        "route1_app": "iFood",
+        "route1_desc": "Restaurante Centro → Pinheiros",
+        "route1_val": "R$ 13,50",
+        "route2_app": "99 / Uber",
+        "route2_desc": "Entrega mesma rota (+600m)",
+        "route2_val": "R$ 15,00",
+        "merged_total": "R$ 28,50",
+        "merged_km": "5,2 km totais",
+        "merged_rate": "R$ 5,48 / km",
+        "without_day": "R$ 145 / turno",
+        "with_day": "R$ 295 / turno",
+        "extra_gain": "+R$ 150 A MAIS / DIA",
         "spoken_script": (
-            "Olha essa corrida que acabou de tocar na tela. Seis reais pra rodar quase nove quilômetros. "
-            "Se você aceita no susto no meio do trânsito, você paga gasolina pra trabalhar. "
-            "Com o Radar Coordinator, ele faz a conta na hora e avisa direto no meu fone: sessenta e seis centavos por quilômetro, recusa! "
-            "Quer testar sete dias grátis? Comenta MOTO aqui embaixo."
-        ),
-        "cta_keyword": "MOTO",
-        "caption_hook": "Tocou R$ 6 pra rodar 9 km? Você acabou de pagar pra trabalhar.",
-    },
-    "AVISO_NO_FONE": {
-        "title": "Lucro real por km direto no fone",
-        "hook_badge": "NO FONE AO VIVO",
-        "hud_rate": "R$ 3,40 / km",
-        "hud_verdict": "ACEITAR",
-        "hud_subline": "4,2 km • R$ 14,30 • Rota rápida",
-        "spoken_script": (
-            "No trânsito pesado não dá pra ficar fazendo conta de cabeça olhando pro celular no guidão. "
-            "O Radar Coordinator lê a oferta na tela e fala direto no meu fone em menos de um segundo: "
-            "três e quarenta o quilômetro, pode aceitar! "
-            "Sem risco de bloqueio, sem clique automático. Testa sete dias grátis agora, comenta RADAR!"
-        ),
-        "cta_keyword": "RADAR",
-        "caption_hook": "Chega de arriscar sua segurança fazendo conta no trânsito.",
-    },
-    "MESCLAGEM_ROTAS": {
-        "title": "Dobrou o ganho da hora mesclando rotas",
-        "hook_badge": "MESCLAGEM INTELIGENTE",
-        "hud_rate": "R$ 4,15 / km",
-        "hud_verdict": "ACEITAR",
-        "hud_subline": "Rota dupla • Mesma direção • +R$ 24",
-        "spoken_script": (
-            "Sabe como os caras que fazem trezentos reais no dia trabalham? "
-            "Eles não pegam qualquer corrida. Eles mesclam entrega na mesma direção sem atrasar o cliente. "
-            "O Radar Coordinator mostra na hora quando a segunda rota encaixa no seu trajeto e compensa no bolso. "
-            "Quer liberar o app na sua moto? Comenta MESCLA que eu te mando o link."
+            "Enquanto a maioria dos motoboys roda um aplicativo só ganhando dois reais o quilômetro, "
+            "quem faz trezentos reais no dia usa mesclagem inteligente. "
+            "Olha isso na prática: tocou treze e cinquenta no iFood e quinze reais na 99 indo pro mesmo bairro. "
+            "O Radar Coordinator cruza as duas rotas em um segundo e avisa no seu fone: vinte e oito e cinquenta em cinco quilômetros, mais de cinco reais o km! "
+            "Quer testar sete dias grátis na sua moto? Comenta MESCLA aqui embaixo que o link cai no seu Direct."
         ),
         "cta_keyword": "MESCLA",
-        "caption_hook": "Mesclar rotas na mesma direção muda o seu faturamento diário.",
+        "caption_hook": "Rodar 1 app só trava seu lucro. Olha o que a Mesclagem faz em 5 km:",
     },
-    "CHUVA_E_GASOLINA": {
-        "title": "Na chuva só roda corrida que paga bem",
-        "hook_badge": "MODO CHUVA ATIVO",
-        "hud_rate": "R$ 3,85 / km",
-        "hud_verdict": "ACEITAR",
-        "hud_subline": "Pista molhada • Tarifa dinâmica",
+    "MESCLAGEM_DOBRO_LUCRO": {
+        "title": "Mesma gasolina, o dobro de dinheiro no bolso",
+        "single_app": "Uber Flash • 5,4 km",
+        "single_val": "R$ 12,00",
+        "single_rate": "R$ 2,22 / km",
+        "route1_app": "Uber",
+        "route1_desc": "Coleta Paulista → Vila Mariana",
+        "route1_val": "R$ 14,00",
+        "route2_app": "iFood",
+        "route2_desc": "Pedido na mesma avenida (+500m)",
+        "route2_val": "R$ 16,50",
+        "merged_total": "R$ 30,50",
+        "merged_km": "5,9 km totais",
+        "merged_rate": "R$ 5,17 / km",
+        "without_day": "R$ 150 / turno",
+        "with_day": "R$ 310 / turno",
+        "extra_gain": "+R$ 160 A MAIS / DIA",
         "spoken_script": (
-            "Asfalto molhado, capa de chuva e gasolina lá em cima. "
-            "Nessas horas você não pode errar uma corrida sequer. "
-            "Eu deixo o meu mínimo configurado no Radar Coordinator e ele filtra tudo no áudio do capacete. "
-            "Abaixo da meta eu nem olho, acima da meta eu lucro pesado. Comenta CHUVA pra testar sete dias grátis!"
+            "Você gasta a mesma gasolina e o mesmo tempo na rua, mas pode botar o dobro no bolso hoje mesmo. "
+            "O segredo não é correr mais, é mesclar duas entregas na mesma avenida sem desviar rota. "
+            "O Radar Coordinator lê iFood, 99 e Uber ao mesmo tempo e fala no seu fone quando a segunda corrida encaixa perfeita: trinta reais em menos de seis quilômetros! "
+            "Sem clique automático, sem risco de bloqueio. Comenta MESCLA que eu te mando sete dias grátis no Direct."
+        ),
+        "cta_keyword": "MESCLA",
+        "caption_hook": "Mesma moto, mesma gasolina, o dobro de lucro com Mesclagem Multi-App.",
+    },
+    "MESCLAGEM_SEM_ATRASO": {
+        "title": "Mesclagem segura sem atrasar e sem cair nota",
+        "single_app": "99 Entrega • 4,5 km",
+        "single_val": "R$ 10,80",
+        "single_rate": "R$ 2,40 / km",
+        "route1_app": "99",
+        "route1_desc": "Coleta Moema → Brooklin",
+        "route1_val": "R$ 12,50",
+        "route2_app": "iFood",
+        "route2_desc": "Mesmo corredor (+450m desvio)",
+        "route2_val": "R$ 14,50",
+        "merged_total": "R$ 27,00",
+        "merged_km": "4,9 km totais",
+        "merged_rate": "R$ 5,51 / km",
+        "without_day": "R$ 140 / turno",
+        "with_day": "R$ 285 / turno",
+        "extra_gain": "+R$ 145 A MAIS / DIA",
+        "spoken_script": (
+            "Muita gente tem medo de mesclar entrega e tomar atraso no aplicativo. "
+            "O problema é fazer conta de cabeça no meio do trânsito. "
+            "O Radar Coordinator calcula o desvio real em metros e só libera no seu fone quando as duas entregas vão pro mesmo corredor, pagando mais de cinco reais o quilômetro. "
+            "Duas entregas em cinco quilômetros, vinte e sete reais no bolso sem estresse. Comenta RADAR pra liberar sete dias grátis."
+        ),
+        "cta_keyword": "RADAR",
+        "caption_hook": "Mesclar no chutômetro dá atraso. Com cálculo em metros no fone, dá lucro limpo.",
+    },
+    "MESCLAGEM_CHUVA_PICO": {
+        "title": "Horário de pico + Mesclagem = R$ 6 por km",
+        "single_app": "iFood Pico • 5,0 km",
+        "single_val": "R$ 14,00",
+        "single_rate": "R$ 2,80 / km",
+        "route1_app": "iFood",
+        "route1_desc": "Almoço Centro → Bela Vista",
+        "route1_val": "R$ 16,00",
+        "route2_app": "Uber",
+        "route2_desc": "Pacote na mesma rua (+550m)",
+        "route2_val": "R$ 17,00",
+        "merged_total": "R$ 33,00",
+        "merged_km": "5,4 km totais",
+        "merged_rate": "R$ 6,11 / km",
+        "without_day": "R$ 165 / turno",
+        "with_day": "R$ 340 / turno",
+        "extra_gain": "+R$ 175 A MAIS / DIA",
+        "spoken_script": (
+            "No horário de pico e na chuva é onde você faz o dinheiro da semana inteira, mas só se souber filtrar. "
+            "Olha essa combinação que o Radar Coordinator pegou: dezesseis reais no iFood mais dezessete na Uber indo pro mesmo destino. "
+            "Trinta e três reais em cinco quilômetros, passando de seis reais o quilômetro direto no aviso do fone! "
+            "Quer testar sete dias grátis hoje? Comenta CHUVA aqui embaixo que eu mando o link no Direct."
         ),
         "cta_keyword": "CHUVA",
-        "caption_hook": "Na chuva e com gasolina cara, só aceita corrida acima da sua meta.",
+        "caption_hook": "No pico e na chuva, 1 mesclagem certa paga mais que 3 corridas comuns.",
     },
-    "TESTE_7_DIAS_GRATIS": {
-        "title": "7 dias grátis pra provar na rua",
-        "hook_badge": "7 DIAS GRÁTIS",
-        "hud_rate": "R$ 3,20 / km",
-        "hud_verdict": "ACEITAR",
-        "hud_subline": "Depois só R$ 25/semana no PIX",
+    "MESCLAGEM_7_DIAS_GRATIS": {
+        "title": "1 única mesclagem já paga o app da semana toda",
+        "single_app": "Corrida comum • 5,1 km",
+        "single_val": "R$ 11,20",
+        "single_rate": "R$ 2,19 / km",
+        "route1_app": "iFood",
+        "route1_desc": "Entrega 1 → Zona Sul",
+        "route1_val": "R$ 15,00",
+        "route2_app": "99",
+        "route2_desc": "Entrega 2 mesma via (+400m)",
+        "route2_val": "R$ 14,00",
+        "merged_total": "R$ 29,00",
+        "merged_km": "5,3 km totais",
+        "merged_rate": "R$ 5,47 / km",
+        "without_day": "R$ 140 / turno",
+        "with_day": "R$ 290 / turno",
+        "extra_gain": "+R$ 150 A MAIS / DIA",
         "spoken_script": (
-            "Não acredita em papo furado? Então faz o teste na prática rodando hoje mesmo. "
-            "O Radar Coordinator libera sete dias grátis pra você ver na sua tela quanto cada corrida paga de verdade por quilômetro. "
-            "Em duas corridas ruins que ele te livra, o plano semanal de vinte e cinco reais já se pagou. "
-            "Comenta QUERO que o link cai no seu Direct agora!"
+            "Faz essa conta rápida comigo: o plano semanal do Radar Coordinator custa vinte e cinco reais no PIX. "
+            "Em uma única mesclagem de duas rotas na mesma direção que ele avisa no seu fone, você já tira vinte e nove reais em cinco quilômetros. "
+            "O app se paga na primeira hora do turno e ainda te dá sete dias grátis pra testar na rua antes de pagar um centavo. "
+            "Comenta QUERO aqui embaixo que eu te mando o acesso agora no Direct!"
         ),
         "cta_keyword": "QUERO",
-        "caption_hook": "Duas corridas furadas recusadas já pagam o app inteiro.",
+        "caption_hook": "1 mesclagem inteligente já paga a semana inteira do app. Teste 7 dias grátis:",
     },
 }
 
@@ -204,52 +264,54 @@ def get_generated_dir() -> str:
     return local
 
 
-def find_media_sources() -> Tuple[List[str], List[str]]:
+def find_top_media_sources() -> Tuple[List[str], List[str]]:
     """
-    Retorna (video_clips, bg_images).
-    Se houver vídeos reais (.mp4/.mov) em assets/clips/, eles têm prioridade automática!
-    Caso contrário usa as cenas POV HD em assets/reels_bg/.
+    Busca vídeos reais de influencer (assets/influencers/) com prioridade máxima.
+    Caso não existam ainda, usa os apresentadores realistas (assets/reels_presenter/)
+    ou cenas POV (assets/reels_bg/).
     """
-    clip_dirs = [
-        "/var/www/html/assets/clips",
-        "/root/jarvis_backend/assets/clips",
-        os.path.join(BASE_DIR, "assets", "clips"),
+    inf_dirs = [
+        "/var/www/html/assets/influencers",
+        "/root/jarvis_backend/assets/influencers",
+        os.path.join(BASE_DIR, "assets", "influencers"),
     ]
-    bg_dirs = [
+    pres_dirs = [
+        "/var/www/html/assets/reels_presenter",
+        "/root/jarvis_backend/assets/reels_presenter",
+        os.path.join(BASE_DIR, "assets", "reels_presenter"),
         "/var/www/html/assets/reels_bg",
         "/root/jarvis_backend/assets/reels_bg",
         os.path.join(BASE_DIR, "assets", "reels_bg"),
     ]
 
-    clips: List[str] = []
-    seen_clips = set()
-    for d in clip_dirs:
+    influencer_videos: List[str] = []
+    seen_v = set()
+    for d in inf_dirs:
         if os.path.isdir(d):
             for f in sorted(os.listdir(d)):
                 low = f.lower()
-                if low.endswith((".mp4", ".mov", ".mkv")) and f not in seen_clips:
+                if low.endswith((".mp4", ".mov", ".mkv")) and f not in seen_v:
                     full = os.path.join(d, f)
                     if os.path.getsize(full) > 50_000:
-                        clips.append(full)
-                        seen_clips.add(f)
+                        influencer_videos.append(full)
+                        seen_v.add(f)
 
-    images: List[str] = []
-    seen_imgs = set()
-    for d in bg_dirs:
+    presenter_images: List[str] = []
+    seen_i = set()
+    for d in pres_dirs:
         if os.path.isdir(d):
             for f in sorted(os.listdir(d)):
                 low = f.lower()
-                if low.endswith((".jpg", ".jpeg", ".png")) and f not in seen_imgs:
+                if low.endswith((".jpg", ".jpeg", ".png")) and f not in seen_i:
                     full = os.path.join(d, f)
                     if os.path.getsize(full) > 20_000:
-                        images.append(full)
-                        seen_imgs.add(f)
+                        presenter_images.append(full)
+                        seen_i.add(f)
 
-    return clips, images
+    return influencer_videos, presenter_images
 
 
 def is_reels_factory_ready() -> Tuple[bool, str]:
-    """Verifica se FFmpeg, Pillow e edge-tts + mídias base estão instalados."""
     if not shutil.which("ffmpeg"):
         return False, "ffmpeg não instalado"
     if not shutil.which("ffprobe"):
@@ -258,57 +320,81 @@ def is_reels_factory_ready() -> Tuple[bool, str]:
         return False, "Pillow não instalado"
     if edge_tts is None:
         return False, "edge-tts não instalado"
-    clips, images = find_media_sources()
-    if not clips and not images:
-        return False, "nenhuma cena encontrada em assets/reels_bg ou assets/clips"
+    inf_vids, pres_imgs = find_top_media_sources()
+    if not inf_vids and not pres_imgs:
+        return False, "nenhuma mídia de apresentador encontrada em assets/reels_presenter ou assets/influencers"
     return True, "ok"
 
 
 def pick_pillar(preferred: Optional[str] = None) -> str:
     if preferred and preferred.upper() in PILLARS:
         return preferred.upper()
-    slot = int(time.time() // 21600)  # troca a cada 6 horas
+    slot = int(time.time() // 21600)
     return PILLARS[slot % len(PILLARS)]
 
 
-def generate_vlog_script(pillar: str) -> Tuple[Dict[str, str], str]:
-    """Gera roteiro inédito em 1ª pessoa (estilo vlog motoboy) via Gemini ou fallback rico."""
-    fallback = dict(FALLBACK_VLOGS.get(pillar, FALLBACK_VLOGS["CORRIDA_PREJUIZO"]))
+def generate_mesclagem_script(
+    pillar: str,
+    intelligence_brief: str = "",
+) -> Tuple[Dict[str, str], str]:
+    """Gera roteiro inédito estilo Influencer UGC focado 100% em Mesclagem Multi-App orientado por dados reais."""
+    fallback = dict(FALLBACK_VLOGS.get(pillar, FALLBACK_VLOGS["MESCLAGEM_IFOOD_99"]))
     plans_url = f"{get_public_base_url()}/#planos"
 
-    default_caption = (
-        f"{fallback['caption_hook']}\n\n"
-        f"O Radar Coordinator calcula o R$/km real no seu fone em tempo real (iFood, 99 e Uber) — "
-        f"sem risco de clique automático.\n\n"
-        f"Comenta \"{fallback['cta_keyword']}\" aqui embaixo que eu te mando o link oficial dos 7 dias grátis no Direct!\n"
-        f"Ou acesse direto: {plans_url}\n\n"
-        "#motoboy #entregador #ifood #ubermoto #99moto #vlogmotoboy #radarcoordinator"
+    def _build_caption(hook: str, kw: str, merged_total: str, merged_rate: str) -> str:
+        return (
+            f"{hook}\n\n"
+            f"Com a Mesclagem Inteligente do Radar Coordinator você combina rotas do iFood, 99 e Uber na mesma direção "
+            f"(ex.: {merged_total} = {merged_rate}) com aviso direto no fone — sem clique automático e sem risco de bloqueio.\n\n"
+            f"Comenta \"{kw}\" aqui embaixo que eu te mando o link dos 7 dias grátis no Direct agora!\n"
+            f"Ou acesse direto: {plans_url}\n\n"
+            "#motoboy #entregador #ifood #ubermoto #99moto #mesclagem #radarcoordinator"
+        )
+
+    fallback["caption"] = _build_caption(
+        fallback["caption_hook"],
+        fallback["cta_keyword"],
+        fallback["merged_total"],
+        fallback["merged_rate"],
     )
-    fallback["caption"] = default_caption
 
     if ai_generate_text is None or _extract_json_payload is None:
         return fallback, "fallback"
 
     system_prompt = (
-        "Você é um motoboy brasileiro criador de Reels virais no Instagram. "
-        "Fale em 1ª pessoa como quem está gravando vlog na rua com câmera no capacete. "
-        "Tom real, direto, ritmo rápido de retenção nos 2 primeiros segundos, zero clichê corporativo. "
-        "Produto real: Radar Coordinator (app Android que calcula R$/km em tempo real e avisa por voz no fone de ouvido, "
-        "leitura passiva sem clique automático, 7 dias grátis, planos Semanal R$ 25 no PIX, Mensal R$ 99,90, Anual R$ 650). "
+        "Você é um diretor de growth e criador de conteúdo brasileiro top de marketing de performance (estilo Reels com microfone de lapela). "
+        "Você divulga o aplicativo Android Radar Coordinator focado no seu maior diferencial de lucro: "
+        "MESCLAGEM INTELIGENTE MULTI-APP (combinar entregas do iFood, 99 e Uber na mesma direção com aviso no fone de ouvido, "
+        "calculando o desvio em metros e o R$/km combinado sem clique automático, 7 dias grátis, Semanal R$ 25 no PIX). "
+        "Ritmo ágil, prova numérica real, gancho nos 2 primeiros segundos, zero clichê. "
+        "Use sempre os dados reais de performance informados para melhorar retenção e comentários. "
         "Responda EXCLUSIVAMENTE com um objeto JSON válido."
     )
+    brief_block = f"\nINTELIGÊNCIA DE MERCADO E MÉTRICAS REAIS DA CONTA:\n{intelligence_brief}\n" if intelligence_brief else ""
     user_prompt = (
-        f"Crie 1 roteiro inédito de Reels Vlog focado no pilar: {pillar}.\n"
+        f"Crie 1 roteiro inédito de Reels focado no tema: {pillar}.\n"
+        f"{brief_block}\n"
         "Retorne JSON com exatamente estas chaves:\n"
         "{\n"
-        '  "title": "título curto até 42 caracteres",\n'
-        '  "hook_badge": "etiqueta curta maiúscula até 22 caracteres (ex: ALERTA DE PREJUÍZO)",\n'
-        '  "hud_rate": "valor por km realista no formato R$ 3,40 / km ou R$ 0,68 / km",\n'
-        '  "hud_verdict": "ACEITAR ou RECUSAR",\n'
-        '  "hud_subline": "detalhe curto até 32 caracteres (ex: 4,5 km • R$ 15,30 • iFood)",\n'
-        '  "spoken_script": "texto falado em português do Brasil, 40 a 58 palavras (16 a 22 segundos), SEM emojis, SEM hashtags, SEM URLs, escrevendo números de forma natural para narração, terminando chamando pra comentar a palavra-chave",\n'
-        '  "caption_hook": "primeira frase forte da legenda até 110 caracteres",\n'
-        '  "cta_keyword": "uma palavra entre MOTO, RADAR, CHUVA, MESCLA, QUERO"\n'
+        '  "title": "título curto até 46 chars",\n'
+        '  "single_app": "ex: iFood • 4,8 km",\n'
+        '  "single_val": "ex: R$ 11,50",\n'
+        '  "single_rate": "ex: R$ 2,39 / km",\n'
+        '  "route1_app": "iFood ou Uber ou 99",\n'
+        '  "route1_desc": "ex: Centro → Pinheiros",\n'
+        '  "route1_val": "ex: R$ 13,50",\n'
+        '  "route2_app": "99 ou Uber ou iFood (diferente da rota 1)",\n'
+        '  "route2_desc": "ex: Mesma direção (+550m)",\n'
+        '  "route2_val": "ex: R$ 15,00",\n'
+        '  "merged_total": "soma exata de route1_val + route2_val, ex: R$ 28,50",\n'
+        '  "merged_km": "ex: 5,2 km totais",\n'
+        '  "merged_rate": "ex: R$ 5,48 / km",\n'
+        '  "without_day": "ex: R$ 145 / turno",\n'
+        '  "with_day": "ex: R$ 295 / turno",\n'
+        '  "extra_gain": "ex: +R$ 150 A MAIS / DIA",\n'
+        '  "spoken_script": "narração de 46 a 64 palavras (18 a 25 segundos), tom de influenciador falando direto pra câmera, citando os valores reais da mesclagem por extenso natural, SEM emojis, SEM hashtags, SEM URLs, fechando chamando para comentar a palavra-chave",\n'
+        '  "caption_hook": "primeira frase forte da legenda até 105 chars",\n'
+        '  "cta_keyword": "uma palavra entre MESCLA, MOTO, RADAR, CHUVA, QUERO"\n'
         "}"
     )
 
@@ -317,51 +403,49 @@ def generate_vlog_script(pillar: str) -> Tuple[Dict[str, str], str]:
         user_prompt=user_prompt,
         fast=False,
         json_mode=True,
-        temperature=0.82,
+        temperature=0.78,
     )
     if not res.get("ok") or not res.get("text"):
-        logger.warning(f"IA indisponível ({res.get('error')}), usando roteiro fallback.")
+        logger.warning(f"IA indisponível ({res.get('error')}), usando roteiro fallback de Mesclagem.")
         return fallback, "fallback"
 
     try:
         parsed = _extract_json_payload(res["text"])
         if not isinstance(parsed, dict):
-            raise ValueError("JSON não é objeto")
+            raise ValueError("JSON inválido")
 
         spoken = re.sub(r"\s+", " ", str(parsed.get("spoken_script") or "")).strip()
-        # Remove eventuais emojis ou hashtags da fala
         spoken = re.sub(r"[#@]\w+", "", spoken).strip()
-        if len(spoken.split()) < 22:
+        if len(spoken.split()) < 26:
             raise ValueError("spoken_script curto demais")
 
-        verdict = str(parsed.get("hud_verdict") or fallback["hud_verdict"]).upper().strip()
-        if verdict not in ("ACEITAR", "RECUSAR"):
-            verdict = fallback["hud_verdict"]
-
         cta_kw = re.sub(r"[^A-Z0-9]", "", str(parsed.get("cta_keyword") or fallback["cta_keyword"]).upper())
-        if cta_kw not in ("MOTO", "RADAR", "CHUVA", "MESCLA", "QUERO", "LINK"):
+        if cta_kw not in ("MESCLA", "MOTO", "RADAR", "CHUVA", "QUERO", "LINK"):
             cta_kw = fallback["cta_keyword"]
 
-        caption_hook = str(parsed.get("caption_hook") or fallback["caption_hook"]).strip()
-        data = {
-            "title": str(parsed.get("title") or fallback["title"]).strip()[:60],
-            "hook_badge": str(parsed.get("hook_badge") or fallback["hook_badge"]).upper().strip()[:26],
-            "hud_rate": str(parsed.get("hud_rate") or fallback["hud_rate"]).strip()[:20],
-            "hud_verdict": verdict,
-            "hud_subline": str(parsed.get("hud_subline") or fallback["hud_subline"]).strip()[:36],
-            "spoken_script": spoken,
-            "cta_keyword": cta_kw,
-            "caption": (
-                f"{caption_hook}\n\n"
-                f"O Radar Coordinator calcula o R$/km real e avisa direto no seu fone antes de você aceitar no iFood, 99 ou Uber.\n\n"
-                f"Comenta \"{cta_kw}\" aqui embaixo que eu te mando o link dos 7 dias grátis no Direct agora!\n"
-                f"Ou acesse direto: {plans_url}\n\n"
-                "#motoboy #entregador #ifood #ubermoto #99moto #vlogmotoboy #radarcoordinator"
-            ),
-        }
-        return data, str(res.get("provider") or "gemini")
+        merged = dict(fallback)
+        for k in (
+            "title", "single_app", "single_val", "single_rate",
+            "route1_app", "route1_desc", "route1_val",
+            "route2_app", "route2_desc", "route2_val",
+            "merged_total", "merged_km", "merged_rate",
+            "without_day", "with_day", "extra_gain", "caption_hook",
+        ):
+            val = str(parsed.get(k) or "").strip()
+            if val:
+                merged[k] = val[:44]
+
+        merged["spoken_script"] = spoken
+        merged["cta_keyword"] = cta_kw
+        merged["caption"] = _build_caption(
+            merged["caption_hook"],
+            cta_kw,
+            merged["merged_total"],
+            merged["merged_rate"],
+        )
+        return merged, str(res.get("provider") or "gemini")
     except Exception as exc:
-        logger.warning(f"Erro ao interpretar roteiro da IA ({exc}), usando fallback.")
+        logger.warning(f"Erro ao interpretar roteiro ({exc}), usando fallback.")
         return fallback, "fallback"
 
 
@@ -369,9 +453,8 @@ async def _synthesize_edge_tts(
     text: str,
     out_mp3: str,
     voice: str,
-    rate: str = "+8%",
+    rate: str = "+9%",
 ) -> List[Tuple[float, float, str]]:
-    """Gera áudio MP3 neural via edge-tts e retorna lista de (start_s, end_s, word)."""
     sig = inspect.signature(edge_tts.Communicate.__init__)
     kwargs: Dict[str, Any] = {"text": text, "voice": voice, "rate": rate}
     if "boundary" in sig.parameters:
@@ -402,7 +485,6 @@ async def _synthesize_edge_tts(
     if word_events:
         return word_events
 
-    # Fallback: divide sentenças proporcionalmente caso o serviço retorne só SentenceBoundary
     if sentence_events:
         derived: List[Tuple[float, float, str]] = []
         for s_start, s_end, s_text in sentence_events:
@@ -422,13 +504,10 @@ async def _synthesize_edge_tts(
 
 
 def synthesize_voiceover(text: str, out_mp3: str) -> Tuple[List[Tuple[float, float, str]], str]:
-    """Tenta vozes brasileiras neurais em ordem com fallback automático."""
-    slot = int(time.time() // 21600)
-    ordered = BR_VOICES[slot % len(BR_VOICES):] + BR_VOICES[: slot % len(BR_VOICES)]
     last_err = None
-    for voice in ordered:
+    for voice in BR_VOICES:
         try:
-            words = asyncio.run(_synthesize_edge_tts(text, out_mp3, voice=voice, rate="+8%"))
+            words = asyncio.run(_synthesize_edge_tts(text, out_mp3, voice=voice, rate="+9%"))
             if os.path.isfile(out_mp3) and os.path.getsize(out_mp3) > 5_000:
                 return words, voice
         except Exception as exc:
@@ -439,14 +518,28 @@ def synthesize_voiceover(text: str, out_mp3: str) -> Tuple[List[Tuple[float, flo
 
 def probe_duration(media_path: str) -> float:
     cmd = [
-        "ffprobe",
-        "-v", "error",
+        "ffprobe", "-v", "error",
         "-show_entries", "format=duration",
         "-of", "default=noprint_wrappers=1:nokey=1",
         media_path,
     ]
     out = subprocess.check_output(cmd, text=True, timeout=15).strip()
     return max(float(out), 1.0)
+
+
+def has_audio_stream(media_path: str) -> bool:
+    cmd = [
+        "ffprobe", "-v", "error",
+        "-select_streams", "a",
+        "-show_entries", "stream=codec_type",
+        "-of", "default=noprint_wrappers=1:nokey=1",
+        media_path,
+    ]
+    try:
+        out = subprocess.check_output(cmd, text=True, timeout=10).strip()
+        return bool(out)
+    except Exception:
+        return False
 
 
 def _fmt_ass_time(sec: float) -> str:
@@ -462,19 +555,18 @@ def _fmt_ass_time(sec: float) -> str:
     return f"{h}:{m:02d}:{si:02d}.{cs:02d}"
 
 
-def _style_ass_chunk(words: List[str]) -> str:
-    styled_parts: List[str] = []
+def _style_split_caption(words: List[str]) -> str:
+    """Estilo limpo de empresa grande: texto preto forte na barra branca + destaque verde escuro em valores."""
+    styled: List[str] = []
     for w in words:
-        upper_w = w.upper()
-        clean = re.sub(r"[^A-Z0-9$ÁÉÍÓÚÂÊÔÃÕÇ]", "", upper_w)
-        # Escapa chaves reservadas do formato ASS
-        safe_w = upper_w.replace("{", "").replace("}", "").replace("\\", "")
-        if clean in HIGHLIGHT_WORDS or "R$" in upper_w or any(ch.isdigit() for ch in clean):
-            # Verde neon Radar (#00E676 -> BGR &H0076E600&)
-            styled_parts.append(r"{\c&H0076E600&}" + safe_w + r"{\c&H00FFFFFF&}")
+        safe = w.replace("{", "").replace("}", "").replace("\\", "")
+        clean = re.sub(r"[^A-Z0-9$ÁÉÍÓÚÂÊÔÃÕÇ]", "", safe.upper())
+        if clean in HIGHLIGHT_WORDS or "R$" in safe.upper() or any(ch.isdigit() for ch in clean):
+            # Verde esmeralda forte para contraste alto no fundo branco (#008A45 -> BGR &H00458A00&)
+            styled.append(r"{\c&H00458A00&}" + safe + r"{\c&H00121619&}")
         else:
-            styled_parts.append(safe_w)
-    return " ".join(styled_parts)
+            styled.append(safe)
+    return " ".join(styled)
 
 
 def build_ass_subtitles(
@@ -483,15 +575,12 @@ def build_ass_subtitles(
     total_duration: float,
     out_ass_path: str,
 ) -> None:
-    """Cria legendas dinâmicas estilo Reels/TikTok (2-3 palavras por bloco, fonte negrito grande)."""
+    """Legendas limpas centralizadas logo abaixo do apresentador (faixa branca y=462..526, padrão Vídeo 2)."""
     if not word_timings:
         raw_words = full_text.split()
         if raw_words:
-            step = max((total_duration - 0.3) / len(raw_words), 0.15)
-            word_timings = [
-                (i * step, (i + 1) * step, w)
-                for i, w in enumerate(raw_words)
-            ]
+            step = max((total_duration - 0.3) / len(raw_words), 0.16)
+            word_timings = [(i * step, (i + 1) * step, w) for i, w in enumerate(raw_words)]
 
     chunks: List[Tuple[float, float, List[str]]] = []
     cur_words: List[str] = []
@@ -502,7 +591,7 @@ def build_ass_subtitles(
     for w_start, w_end, w_text in word_timings:
         if not cur_words:
             cur_start = w_start
-        will_exceed = (len(cur_words) >= 3) or (cur_chars + len(w_text) > 17)
+        will_exceed = (len(cur_words) >= 3) or (cur_chars + len(w_text) > 19)
         if cur_words and will_exceed:
             chunks.append((cur_start, max(cur_end, w_start), cur_words))
             cur_words = [w_text]
@@ -522,6 +611,7 @@ def build_ass_subtitles(
     if cur_words:
         chunks.append((cur_start, min(cur_end + 0.25, total_duration), cur_words))
 
+    # Alignment=8 (topo-centro), MarginV=464 -> posiciona exatamente na faixa limpa abaixo da divisória!
     header = (
         "[Script Info]\n"
         "ScriptType: v4.00+\n"
@@ -533,8 +623,8 @@ def build_ass_subtitles(
         "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, "
         "Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, "
         "Alignment, MarginL, MarginR, MarginV, Encoding\n"
-        "Style: ReelsCap,DejaVu Sans,54,&H00FFFFFF,&H0000FFFF,&H00080A0C,&H90000000,"
-        "-1,0,0,0,100,100,1,0,1,6,2,2,42,42,355,1\n\n"
+        "Style: SplitCap,DejaVu Sans,46,&H00121619,&H00458A00,&H00FFFFFF,&H00000000,"
+        "-1,0,0,0,100,100,0,0,1,3,0,8,36,36,464,1\n\n"
         "[Events]\n"
         "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n"
     )
@@ -542,13 +632,12 @@ def build_ass_subtitles(
     lines = [header]
     for idx, (c_start, c_end, words) in enumerate(chunks):
         if idx + 1 < len(chunks):
-            next_start = chunks[idx + 1][0]
-            c_end = min(c_end + 0.08, next_start)
+            c_end = min(c_end + 0.08, chunks[idx + 1][0])
         if c_end <= c_start:
             c_end = c_start + 0.18
-        styled = _style_ass_chunk(words)
+        styled = _style_split_caption(words)
         lines.append(
-            f"Dialogue: 0,{_fmt_ass_time(c_start)},{_fmt_ass_time(c_end)},ReelsCap,,0,0,0,,{styled}\n"
+            f"Dialogue: 0,{_fmt_ass_time(c_start)},{_fmt_ass_time(c_end)},SplitCap,,0,0,0,,{styled}\n"
         )
 
     with open(out_ass_path, "w", encoding="utf-8") as f:
@@ -577,272 +666,354 @@ def _load_font(size: int, bold: bool = True):
     return ImageFont.load_default()
 
 
-def build_hud_overlay_png(script_data: Dict[str, str], out_png: str) -> None:
-    """
-    Desenha overlay RGBA 720x1280 nítido com:
-      - Vinheta escura sutil no topo e rodapé para leitura perfeita
-      - Pílula ao vivo RADAR COORDINATOR
-      - Cartão flutuante tático com R$/km + badge ACEITAR (verde) ou RECUSAR (vermelho)
-      - Barra de CTA segura acima dos botões do Instagram Reels
-    """
-    img = Image.new("RGBA", (VIDEO_W, VIDEO_H), (0, 0, 0, 0))
+def _new_clean_canvas() -> Tuple[Any, Any]:
+    """Cria fundo branco moderno estilo empresa grande (#F5F7FA) com leve grid de pontos e barra superior verde."""
+    img = Image.new("RGB", (VIDEO_W, BOTTOM_H), (245, 247, 250))
     draw = ImageDraw.Draw(img)
-
-    # Gradiente superior suave (0..360)
-    for y in range(0, 360):
-        alpha = int(175 * (1.0 - y / 360.0) ** 1.4)
-        draw.line([(0, y), (VIDEO_W, y)], fill=(5, 10, 14, alpha))
-
-    # Gradiente inferior suave (820..1280)
-    for y in range(820, VIDEO_H):
-        t = (y - 820) / float(VIDEO_H - 820)
-        alpha = int(195 * (t ** 1.3))
-        draw.line([(0, y), (VIDEO_W, y)], fill=(5, 10, 14, alpha))
-
-    is_accept = script_data.get("hud_verdict", "ACEITAR").upper() == "ACEITAR"
-    accent = (0, 230, 118, 255) if is_accept else (255, 69, 58, 255)
-    accent_soft = (0, 230, 118, 42) if is_accept else (255, 69, 58, 42)
-
-    font_tag = _load_font(20, bold=True)
-    font_rate = _load_font(48, bold=True)
-    font_verdict = _load_font(22, bold=True)
-    font_sub = _load_font(21, bold=False)
-    font_cta = _load_font(24, bold=True)
-    font_url = _load_font(20, bold=False)
-
-    # 1. Pílula superior AO VIVO + Hook Badge
-    badge_text = f"● RADAR AO VIVO  •  {script_data.get('hook_badge', 'LUCRO REAL')}"
-    bbox = draw.textbbox((0, 0), badge_text, font=font_tag)
+    # Linha fina esmeralda separando o apresentador da área de prova
+    draw.rectangle([0, 0, VIDEO_W, 5], fill=(0, 214, 108))
+    # Pontilhado sutil fintech
+    for x in range(28, VIDEO_W, 36):
+        for y in range(110, BOTTOM_H - 90, 36):
+            draw.ellipse([x - 1, y - 1, x + 1, y + 1], fill=(224, 230, 238))
+    # Rodapé discreto na zona segura acima dos botões do Reels
+    domain = get_public_base_url().replace("https://", "").replace("http://", "")
+    f_foot = _load_font(19, bold=True)
+    bbox = draw.textbbox((0, 0), f"RADAR COORDINATOR  •  {domain}", font=f_foot)
     tw = bbox[2] - bbox[0]
-    pill_w = min(VIDEO_W - 64, tw + 44)
-    pill_x = (VIDEO_W - pill_w) // 2
-    pill_y = 66
-    draw.rounded_rectangle(
-        [pill_x, pill_y, pill_x + pill_w, pill_y + 42],
-        radius=21,
-        fill=(10, 18, 24, 215),
-        outline=accent,
-        width=2,
+    draw.text(((VIDEO_W - tw) // 2, 650), f"RADAR COORDINATOR  •  {domain}", font=f_foot, fill=(112, 126, 140))
+    return img, draw
+
+
+def _draw_centered_text(draw, text: str, y: int, font, fill, x_left: int = 0, x_right: int = VIDEO_W) -> int:
+    bbox = draw.textbbox((0, 0), text, font=font)
+    tw = bbox[2] - bbox[0]
+    th = bbox[3] - bbox[1]
+    x = x_left + ((x_right - x_left) - tw) // 2
+    draw.text((x, y), text, font=font, fill=fill)
+    return th
+
+
+def build_mesclagem_storyboard_slides(sd: Dict[str, str], work_dir: str) -> List[str]:
+    """
+    Gera 4 telas estilo agência grande (720x832) para a metade inferior da tela dividida:
+      Slide 1: Dor — corrida isolada em 1 app só
+      Slide 2: Mesclagem Multi-App Radar Coordinator (Rota 1 + Rota 2 = R$/km dobrado!)
+      Slide 3: Conta na ponta do lápis (+R$/dia em destaque neon lime igual Vídeo 2)
+      Slide 4: Prova social Comentário -> Direct automático ("MESCLA")
+    """
+    slides: List[str] = []
+
+    # ------------------------------------------------------------------
+    # SLIDE 1: DOR — 1 APP SÓ (LUCRO TRAVADO)
+    # ------------------------------------------------------------------
+    img1, d1 = _new_clean_canvas()
+    # Cartão escuro centralizado (y=115..595) deixando y=0..100 livre para as legendas
+    d1.rounded_rectangle([46, 118, 674, 590], radius=30, fill=(15, 20, 28), outline=(235, 77, 75), width=3)
+    # Pill vermelha superior
+    d1.rounded_rectangle([146, 146, 574, 192], radius=23, fill=(65, 20, 26), outline=(255, 82, 82), width=2)
+    _draw_centered_text(d1, "RODANDO 1 APP SÓ (SEM MESCLAR)", 159, _load_font(19, True), (255, 130, 130), 146, 574)
+
+    _draw_centered_text(d1, sd["single_app"], 226, _load_font(26, False), (185, 198, 212), 46, 674)
+    _draw_centered_text(d1, sd["single_val"], 276, _load_font(66, True), (255, 255, 255), 46, 674)
+
+    d1.line([(96, 376), (624, 376)], fill=(42, 52, 66), width=2)
+    d1.rounded_rectangle([118, 404, 602, 476], radius=24, fill=(235, 64, 52))
+    _draw_centered_text(d1, f"{sd['single_rate']}  •  LUCRO TRAVADO", 425, _load_font(26, True), (255, 255, 255), 118, 602)
+
+    _draw_centered_text(d1, "Mesmo trânsito, mesma gasolina...", 508, _load_font(22, False), (170, 184, 198), 46, 674)
+    _draw_centered_text(d1, "deixando dinheiro na mesa todo turno.", 538, _load_font(22, True), (255, 195, 113), 46, 674)
+
+    p1 = os.path.join(work_dir, "slide_01_pain.png")
+    img1.save(p1, "PNG")
+    slides.append(p1)
+
+    # ------------------------------------------------------------------
+    # SLIDE 2: A MÁGICA DA MESCLAGEM MULTI-APP (TELA PRINCIPAL DO APP)
+    # ------------------------------------------------------------------
+    img2, d2 = _new_clean_canvas()
+    d2.rounded_rectangle([38, 108, 682, 622], radius=30, fill=(11, 17, 24), outline=(0, 230, 118), width=3)
+
+    # Cabeçalho do Radar Coordinator
+    d2.rounded_rectangle([58, 126, 662, 174], radius=16, fill=(16, 36, 32))
+    # Bolinha radar verde
+    d2.ellipse([76, 140, 96, 160], fill=(0, 230, 118))
+    d2.text((108, 138), "RADAR MESCLAGEM MULTI-APP", font=_load_font(20, True), fill=(0, 230, 118))
+    d2.rounded_rectangle([534, 134, 648, 166], radius=14, fill=(0, 230, 118))
+    _draw_centered_text(d2, "98% MATCH", 141, _load_font(16, True), (8, 20, 14), 534, 648)
+
+    # Cartão Rota 1
+    d2.rounded_rectangle([58, 190, 662, 276], radius=18, fill=(22, 31, 43), outline=(48, 64, 82), width=2)
+    d2.rounded_rectangle([74, 210, 178, 254], radius=12, fill=(234, 29, 44))
+    _draw_centered_text(d2, sd["route1_app"], 221, _load_font(20, True), (255, 255, 255), 74, 178)
+    d2.text((194, 206), "ROTA 1 ATIVA", font=_load_font(15, True), fill=(130, 150, 170))
+    d2.text((194, 229), sd["route1_desc"][:24], font=_load_font(21, False), fill=(235, 242, 248))
+    d2.text((528, 216), sd["route1_val"], font=_load_font(28, True), fill=(255, 255, 255))
+
+    # Conector + MESCLAGEM NA MESMA DIREÇÃO
+    d2.rounded_rectangle([144, 286, 576, 324], radius=19, fill=(208, 255, 36))
+    _draw_centered_text(d2, "+  MESCLA NA MESMA DIREÇÃO  +", 295, _load_font(18, True), (10, 18, 12), 144, 576)
+
+    # Cartão Rota 2
+    d2.rounded_rectangle([58, 334, 662, 420], radius=18, fill=(22, 31, 43), outline=(0, 230, 118), width=2)
+    d2.rounded_rectangle([74, 354, 178, 398], radius=12, fill=(255, 196, 0))
+    _draw_centered_text(d2, sd["route2_app"][:9], 365, _load_font(19, True), (15, 20, 25), 74, 178)
+    d2.text((194, 350), "ROTA 2 COMBINADA", font=_load_font(15, True), fill=(0, 230, 118))
+    d2.text((194, 373), sd["route2_desc"][:24], font=_load_font(21, False), fill=(235, 242, 248))
+    d2.text((528, 360), sd["route2_val"], font=_load_font(28, True), fill=(0, 230, 118))
+
+    # Bloco TOTAL COMBINADO (Neon Emerald)
+    d2.rounded_rectangle([58, 438, 662, 548], radius=22, fill=(0, 220, 112))
+    d2.text((84, 452), "TOTAL DA MESCLAGEM", font=_load_font(17, True), fill=(10, 42, 24))
+    d2.text((84, 476), sd["merged_total"], font=_load_font(44, True), fill=(6, 18, 12))
+    d2.rounded_rectangle([388, 456, 642, 530], radius=18, fill=(10, 20, 16))
+    _draw_centered_text(d2, sd["merged_rate"], 466, _load_font(31, True), (0, 245, 130), 388, 642)
+    _draw_centered_text(d2, sd["merged_km"], 502, _load_font(17, False), (190, 220, 205), 388, 642)
+
+    # Rodapé aviso por voz no fone
+    _draw_centered_text(
+        d2,
+        'Aviso no fone: "Mesclagem top! Pode aceitar!"',
+        568,
+        _load_font(21, True),
+        (210, 248, 226),
+        58,
+        662,
     )
-    draw.text((pill_x + 22, pill_y + 9), badge_text, font=font_tag, fill=(235, 255, 245, 255))
 
-    # 2. Cartão Flutuante Tático do Radar Coordinator (y=124..284)
-    card_l, card_t, card_r, card_b = 34, 124, VIDEO_W - 34, 286
-    draw.rounded_rectangle(
-        [card_l, card_t, card_r, card_b],
-        radius=26,
-        fill=(10, 16, 22, 224),
-        outline=accent,
-        width=3,
+    p2 = os.path.join(work_dir, "slide_02_mesclagem.png")
+    img2.save(p2, "PNG")
+    slides.append(p2)
+
+    # ------------------------------------------------------------------
+    # SLIDE 3: CONTA NA PONTA DO LÁPIS (ESTILO INFOGRAFICO VÍDEO 2)
+    # ------------------------------------------------------------------
+    img3, d3 = _new_clean_canvas()
+    _draw_centered_text(d3, "NA PONTA DO LÁPIS (MESMO TURNO)", 122, _load_font(22, True), (95, 110, 126))
+
+    # Card cinza claro: Sem Mesclagem
+    d3.rounded_rectangle([52, 168, 668, 258], radius=22, fill=(230, 235, 242), outline=(200, 208, 218), width=2)
+    d3.text((82, 198), "Sem Mesclagem (1 app)", font=_load_font(24, False), fill=(85, 96, 110))
+    d3.text((430, 194), sd["without_day"], font=_load_font(30, True), fill=(100, 110, 122))
+
+    # Card escuro: Com Radar Mesclagem
+    d3.rounded_rectangle([52, 276, 668, 376], radius=22, fill=(14, 20, 28), outline=(0, 220, 112), width=3)
+    d3.text((82, 308), "Com Radar Mesclagem", font=_load_font(25, True), fill=(245, 250, 255))
+    d3.text((414, 304), sd["with_day"], font=_load_font(32, True), fill=(0, 235, 122))
+
+    # Faixa gigante Neon Lime (impacto visual igual ao "US$ 5.000" do Vídeo 2!)
+    d3.rounded_rectangle([52, 404, 668, 516], radius=26, fill=(208, 255, 28))
+    _draw_centered_text(d3, sd["extra_gain"], 434, _load_font(44, True), (10, 16, 12), 52, 668)
+
+    # Garantia 7 dias grátis + preço PIX
+    d3.rounded_rectangle([76, 540, 644, 608], radius=20, fill=(255, 255, 255), outline=(212, 220, 230), width=2)
+    _draw_centered_text(
+        d3,
+        "7 DIAS GRÁTIS  •  DEPOIS R$ 25/SEMANA NO PIX",
+        562,
+        _load_font(21, True),
+        (18, 26, 36),
+        76,
+        644,
     )
-    # Brilho interno suave no topo do cartão
-    draw.rounded_rectangle(
-        [card_l + 6, card_t + 6, card_r - 6, card_t + 54],
-        radius=20,
-        fill=accent_soft,
-    )
 
-    # Ícone de radar minimalista à esquerda
-    cx, cy = card_l + 58, card_t + 81
-    for r in (36, 24, 12):
-        draw.ellipse([cx - r, cy - r, cx + r, cy + r], outline=accent, width=2)
-    draw.line([(cx - 38, cy), (cx + 38, cy)], fill=(accent[0], accent[1], accent[2], 130), width=1)
-    draw.line([(cx, cy - 38), (cx, cy + 38)], fill=(accent[0], accent[1], accent[2], 130), width=1)
-    draw.line([(cx, cy), (cx + 24, cy - 24)], fill=accent, width=3)
-    draw.ellipse([cx - 4, cy - 4, cx + 4, cy + 4], fill=accent)
+    p3 = os.path.join(work_dir, "slide_03_math.png")
+    img3.save(p3, "PNG")
+    slides.append(p3)
 
-    # Valor R$/km + sublinha
-    rate_text = script_data.get("hud_rate", "R$ 3,40 / km")
-    sub_text = script_data.get("hud_subline", "Cálculo automático no fone")
-    draw.text((card_l + 114, card_t + 30), rate_text, font=font_rate, fill=(255, 255, 255, 255))
-    draw.text((card_l + 114, card_t + 96), sub_text, font=font_sub, fill=(200, 218, 226, 240))
+    # ------------------------------------------------------------------
+    # SLIDE 4: FINAL COMENTÁRIO -> DIRECT AUTOMÁTICO (IGUAL VÍDEO 2)
+    # ------------------------------------------------------------------
+    img4, d4 = _new_clean_canvas()
+    cta_kw = sd.get("cta_keyword", "MESCLA")
 
-    # Pílula de decisão (ACEITAR / RECUSAR) à direita
-    verdict_text = script_data.get("hud_verdict", "ACEITAR").upper()
-    v_box = draw.textbbox((0, 0), verdict_text, font=font_verdict)
-    vw = v_box[2] - v_box[0]
-    vp_w = max(126, vw + 30)
-    vp_r = card_r - 20
-    vp_l = vp_r - vp_w
-    vp_t = card_t + 36
-    vp_b = vp_t + 44
-    draw.rounded_rectangle([vp_l, vp_t, vp_r, vp_b], radius=22, fill=accent)
-    text_color = (6, 16, 10, 255) if is_accept else (255, 255, 255, 255)
-    draw.text((vp_l + (vp_w - vw) // 2, vp_t + 9), verdict_text, font=font_verdict, fill=text_color)
+    # Banner notificação Direct chegando no topo do card
+    d4.rounded_rectangle([52, 118, 668, 218], radius=24, fill=(255, 255, 255), outline=(0, 214, 108), width=3)
+    d4.ellipse([76, 140, 132, 196], fill=(10, 22, 20), outline=(0, 230, 118), width=3)
+    d4.ellipse([90, 154, 118, 182], outline=(0, 230, 118), width=2)
+    d4.ellipse([101, 165, 107, 171], fill=(0, 230, 118))
+    d4.text((150, 138), "copiloto_tatico_para_motoboys  •  agora", font=_load_font(19, True), fill=(18, 24, 32))
+    d4.text((150, 168), "Te mandei o link dos 7 dias grátis no Direct!", font=_load_font(20, False), fill=(0, 145, 72))
 
-    # 3. Barra de CTA segura (y=1025..1128, acima dos controles do Instagram Reels)
-    cta_kw = script_data.get("cta_keyword", "MOTO")
-    cta_main = f'7 DIAS GRÁTIS  •  COMENTE "{cta_kw}"'
-    c_box = draw.textbbox((0, 0), cta_main, font=font_cta)
-    cw = c_box[2] - c_box[0]
-    cta_w = min(VIDEO_W - 60, cw + 52)
-    cta_x = (VIDEO_W - cta_w) // 2
-    cta_y = 1022
-    draw.rounded_rectangle(
-        [cta_x, cta_y, cta_x + cta_w, cta_y + 52],
-        radius=26,
-        fill=(0, 214, 108, 238),
-    )
-    draw.text((cta_x + (cta_w - cw) // 2, cta_y + 12), cta_main, font=font_cta, fill=(6, 18, 12, 255))
+    # Modal de Comentários do Instagram
+    d4.rounded_rectangle([52, 240, 668, 608], radius=28, fill=(255, 255, 255), outline=(218, 224, 232), width=2)
+    d4.rounded_rectangle([322, 256, 398, 263], radius=3, fill=(205, 212, 220))
+    _draw_centered_text(d4, "Comentários", 276, _load_font(22, True), (24, 30, 38), 52, 668)
+    d4.line([(52, 314), (668, 314)], fill=(232, 236, 242), width=2)
 
-    domain_text = get_public_base_url().replace("https://", "").replace("http://", "")
-    d_box = draw.textbbox((0, 0), domain_text, font=font_url)
-    dw = d_box[2] - d_box[0]
-    draw.text(((VIDEO_W - dw) // 2, cta_y + 62), domain_text, font=font_url, fill=(225, 240, 235, 230))
+    # Comentário 1 (usuário comentando a palavra-chave)
+    d4.ellipse([78, 338, 128, 388], fill=(30, 41, 59))
+    _draw_centered_text(d4, "JM", 352, _load_font(19, True), (255, 255, 255), 78, 128)
+    d4.text((146, 338), "joao.motoboy  •  agora", font=_load_font(19, True), fill=(24, 30, 38))
+    d4.text((146, 366), cta_kw, font=_load_font(28, True), fill=(0, 155, 78))
 
-    img.save(out_png, "PNG")
+    # Comentário 2 (prova social natural)
+    d4.ellipse([78, 424, 128, 474], fill=(100, 116, 139))
+    _draw_centered_text(d4, "RF", 438, _load_font(19, True), (255, 255, 255), 78, 128)
+    d4.text((146, 424), "rafa.entregas  •  3 min", font=_load_font(19, True), fill=(65, 76, 88))
+    d4.text((146, 452), "mesclei 2 hoje e deu R$ 31 em 5 km!", font=_load_font(20, False), fill=(85, 96, 110))
+
+    # Caixa de input simulada embaixo
+    d4.rounded_rectangle([76, 518, 644, 582], radius=32, fill=(244, 247, 250), outline=(210, 218, 228), width=2)
+    d4.text((104, 537), f'Comente "{cta_kw}" para receber o link...', font=_load_font(20, True), fill=(35, 45, 58))
+    d4.ellipse([584, 526, 636, 574], fill=(0, 149, 246))
+    _draw_centered_text(d4, "↑", 533, _load_font(28, True), (255, 255, 255), 584, 636)
+
+    p4 = os.path.join(work_dir, "slide_04_dm.png")
+    img4.save(p4, "PNG")
+    slides.append(p4)
+
+    return slides
 
 
-def _render_from_video_clips(
-    clips: List[str],
+def _render_top_panel(
     total_duration: float,
-    hud_png: str,
-    ass_path: str,
-    voice_mp3: str,
-    out_mp4: str,
     work_dir: str,
-) -> None:
-    """Monta Reels usando vídeos reais (.mp4) da pasta assets/clips/ (pronto para evoluir com vídeos reais ou Veo)."""
-    shuffled = list(clips)
-    random.shuffle(shuffled)
-    concat_file = os.path.join(work_dir, "clips_concat.txt")
-    norm_paths: List[str] = []
+    influencer_video_path: Optional[str] = None,
+) -> Tuple[str, str]:
+    """Renderiza a metade superior (720x448): vídeo real do influencer OU apresentador HD com micro-movimento."""
+    out_top = os.path.join(work_dir, "top_panel.mp4")
 
-    remaining = total_duration + 0.5
-    idx = 0
-    while remaining > 0.2 and idx < 12:
-        src = shuffled[idx % len(shuffled)]
-        seg_out = os.path.join(work_dir, f"seg_{idx:02d}.mp4")
-        seg_dur = min(remaining, 6.0)
+    if influencer_video_path and os.path.isfile(influencer_video_path):
+        src_vid = influencer_video_path
+        mode = "custom_influencer_video"
+    else:
+        inf_vids, pres_imgs = find_top_media_sources()
+        if inf_vids:
+            slot = int(time.time() // 21600) % len(inf_vids)
+            src_vid = inf_vids[slot]
+            mode = "influencer_video"
+        else:
+            src_vid = ""
+            slot = int(time.time() // 21600) % len(pres_imgs)
+            src_img = pres_imgs[slot]
+            mode = "presenter_studio"
+
+    dur_pad = total_duration + 0.55
+
+    if src_vid:
         cmd = [
             "ffmpeg", "-y",
             "-stream_loop", "-1",
-            "-i", src,
-            "-t", f"{seg_dur:.2f}",
+            "-i", src_vid,
+            "-t", f"{dur_pad:.2f}",
             "-vf", (
-                f"scale={VIDEO_W}:{VIDEO_H}:force_original_aspect_ratio=increase,"
-                f"crop={VIDEO_W}:{VIDEO_H},fps={VIDEO_FPS},eq=brightness=-0.05:contrast=1.08"
+                f"scale={VIDEO_W}:{TOP_H}:force_original_aspect_ratio=increase,"
+                f"crop={VIDEO_W}:{TOP_H}:(iw-{VIDEO_W})/2:(ih-{TOP_H})*0.25,"
+                f"fps={VIDEO_FPS},eq=contrast=1.04:saturation=1.05,format=yuv420p"
             ),
             "-an",
             "-c:v", "libx264", "-preset", "veryfast", "-crf", "22", "-pix_fmt", "yuv420p",
-            seg_out,
-        ]
-        subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=90)
-        norm_paths.append(seg_out)
-        remaining -= seg_dur
-        idx += 1
-
-    with open(concat_file, "w", encoding="utf-8") as f:
-        for p in norm_paths:
-            f.write(f"file '{p}'\n")
-
-    bg_video = os.path.join(work_dir, "bg_merged.mp4")
-    subprocess.run(
-        [
-            "ffmpeg", "-y",
-            "-f", "concat", "-safe", "0", "-i", concat_file,
-            "-c", "copy", bg_video,
-        ],
-        check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=60,
-    )
-
-    _finalize_mux(bg_video, hud_png, ass_path, voice_mp3, total_duration, out_mp4)
-
-
-def _render_from_pov_scenes(
-    images: List[str],
-    total_duration: float,
-    hud_png: str,
-    ass_path: str,
-    voice_mp3: str,
-    out_mp4: str,
-    work_dir: str,
-) -> None:
-    """Anima 3-4 cenas POV realistas com cortes rápidos estilo vlog + movimento suave Ken Burns."""
-    # Rotaciona a cena de abertura para cada Reels parecer inédito no feed
-    offset = int(time.time() // 21600) % len(images)
-    ordered = images[offset:] + images[:offset]
-    selected = ordered[: min(4, len(ordered))]
-
-    seg_dur = (total_duration + 0.45) / len(selected)
-    seg_frames = max(int(round(seg_dur * VIDEO_FPS)), 30)
-
-    # Movimentos alternados (zoom-in central, zoom-in direita, zoom-out leve, zoom-in esquerda)
-    motions = [
-        f"zoompan=z='min(zoom+0.0009,1.14)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d={seg_frames}:s={VIDEO_W}x{VIDEO_H}:fps={VIDEO_FPS}",
-        f"zoompan=z='min(zoom+0.0010,1.15)':x='iw*0.56-(iw/zoom/2)':y='ih*0.48-(ih/zoom/2)':d={seg_frames}:s={VIDEO_W}x{VIDEO_H}:fps={VIDEO_FPS}",
-        f"zoompan=z='if(lte(zoom,1.0),1.13,max(1.01,zoom-0.0008))':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d={seg_frames}:s={VIDEO_W}x{VIDEO_H}:fps={VIDEO_FPS}",
-        f"zoompan=z='min(zoom+0.0009,1.14)':x='iw*0.44-(iw/zoom/2)':y='ih*0.52-(ih/zoom/2)':d={seg_frames}:s={VIDEO_W}x{VIDEO_H}:fps={VIDEO_FPS}",
-    ]
-
-    seg_paths: List[str] = []
-    for idx, img_path in enumerate(selected):
-        seg_out = os.path.join(work_dir, f"scene_{idx:02d}.mp4")
-        motion = motions[idx % len(motions)]
-        # Pre-escala para 960x1706 (muito rápido na CPU e sem perder nitidez no zoompan)
-        vf = (
-            "scale=960:1706:force_original_aspect_ratio=increase,"
-            "crop=960:1706,"
-            f"{motion},"
-            "eq=brightness=-0.05:contrast=1.07:saturation=1.08,"
-            "format=yuv420p"
-        )
-        cmd = [
-            "ffmpeg", "-y",
-            "-loop", "1",
-            "-i", img_path,
-            "-t", f"{seg_dur:.2f}",
-            "-vf", vf,
-            "-r", str(VIDEO_FPS),
-            "-c:v", "libx264", "-preset", "veryfast", "-crf", "22", "-pix_fmt", "yuv420p",
             "-threads", "2",
-            seg_out,
+            out_top,
         ]
         subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=120)
-        seg_paths.append(seg_out)
+        return out_top, mode
 
-    concat_file = os.path.join(work_dir, "scenes_concat.txt")
-    with open(concat_file, "w", encoding="utf-8") as f:
-        for p in seg_paths:
-            f.write(f"file '{p}'\n")
-
-    bg_video = os.path.join(work_dir, "bg_merged.mp4")
-    subprocess.run(
-        [
-            "ffmpeg", "-y",
-            "-f", "concat", "-safe", "0", "-i", concat_file,
-            "-c", "copy", bg_video,
-        ],
-        check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=60,
-    )
-
-    _finalize_mux(bg_video, hud_png, ass_path, voice_mp3, total_duration, out_mp4)
-
-
-def _finalize_mux(
-    bg_video: str,
-    hud_png: str,
-    ass_path: str,
-    voice_mp3: str,
-    total_duration: float,
-    out_mp4: str,
-) -> None:
-    """Sobrepõe HUD + legendas .ass sincronizadas + áudio normalizado no padrão oficial Instagram Reels."""
-    # Escapa apenas barras invertidas caso existam (Linux /tmp/... não tem espaços nem ':')
-    safe_ass = ass_path.replace("\\", "/")
-    filter_complex = (
-        f"[0:v][1:v]overlay=0:0[v_hud];"
-        f"[v_hud]ass={safe_ass}[v_out]"
+    # Apresentador foto-realista com zoom suave de câmera + micro movimento orgânico
+    frames = max(int(round(dur_pad * VIDEO_FPS)), 60)
+    vf = (
+        "scale=864:538:force_original_aspect_ratio=increase,"
+        "crop=864:538,"
+        f"zoompan=z='min(zoom+0.00028,1.10)':x='iw/2-(iw/zoom/2)':y='ih*0.44-(ih/zoom/2)':d={frames}:s={VIDEO_W}x{TOP_H}:fps={VIDEO_FPS},"
+        "eq=contrast=1.04:saturation=1.05,format=yuv420p"
     )
     cmd = [
         "ffmpeg", "-y",
-        "-i", bg_video,
-        "-i", hud_png,
-        "-i", voice_mp3,
+        "-loop", "1",
+        "-i", src_img,
+        "-t", f"{dur_pad:.2f}",
+        "-vf", vf,
+        "-r", str(VIDEO_FPS),
+        "-c:v", "libx264", "-preset", "veryfast", "-crf", "22", "-pix_fmt", "yuv420p",
+        "-threads", "2",
+        out_top,
+    ]
+    subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=120)
+    return out_top, mode
+
+
+def _render_bottom_storyboard(
+    slides: List[str],
+    total_duration: float,
+    work_dir: str,
+) -> str:
+    """Anima os 4 slides de Mesclagem na parte inferior (720x832) com transição swipe suave."""
+    out_bottom = os.path.join(work_dir, "bottom_panel.mp4")
+    fade = 0.28
+    # Proporções sincronizadas com o ritmo do roteiro: Dor (22%), Mesclagem (36%), Conta (22%), Comentário->DM (20%)
+    t1 = max(2.2, total_duration * 0.22)
+    t2 = max(3.5, total_duration * 0.36)
+    t3 = max(2.2, total_duration * 0.22)
+    t4 = max(2.2, total_duration - (t1 + t2 + t3) + 0.65)
+
+    d1 = t1 + fade
+    d2 = t2 + fade
+    d3 = t3 + fade
+    d4 = t4
+
+    off1 = t1
+    off2 = t1 + t2
+    off3 = t1 + t2 + t3
+
+    filter_complex = (
+        f"[0:v]fps={VIDEO_FPS},format=yuv420p,settb=AVTB[v0];"
+        f"[1:v]fps={VIDEO_FPS},format=yuv420p,settb=AVTB[v1];"
+        f"[2:v]fps={VIDEO_FPS},format=yuv420p,settb=AVTB[v2];"
+        f"[3:v]fps={VIDEO_FPS},format=yuv420p,settb=AVTB[v3];"
+        f"[v0][v1]xfade=transition=slideup:duration={fade:.2f}:offset={off1:.2f}[x1];"
+        f"[x1][v2]xfade=transition=slideup:duration={fade:.2f}:offset={off2:.2f}[x2];"
+        f"[x2][v3]xfade=transition=slideup:duration={fade:.2f}:offset={off3:.2f}[vout]"
+    )
+
+    cmd = [
+        "ffmpeg", "-y",
+        "-loop", "1", "-framerate", str(VIDEO_FPS), "-t", f"{d1:.2f}", "-i", slides[0],
+        "-loop", "1", "-framerate", str(VIDEO_FPS), "-t", f"{d2:.2f}", "-i", slides[1],
+        "-loop", "1", "-framerate", str(VIDEO_FPS), "-t", f"{d3:.2f}", "-i", slides[2],
+        "-loop", "1", "-framerate", str(VIDEO_FPS), "-t", f"{d4:.2f}", "-i", slides[3],
         "-filter_complex", filter_complex,
-        "-map", "[v_out]",
-        "-map", "2:a",
-        "-af", "loudnorm=I=-14:TP=-1.5:LRA=11,apad=pad_dur=0.45",
+        "-map", "[vout]",
+        "-c:v", "libx264", "-preset", "veryfast", "-crf", "22", "-pix_fmt", "yuv420p",
+        "-r", str(VIDEO_FPS),
+        "-threads", "2",
+        out_bottom,
+    ]
+    subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=120)
+    return out_bottom
+
+
+def _compose_final_split_screen(
+    top_mp4: str,
+    bottom_mp4: str,
+    audio_path: str,
+    ass_path: Optional[str],
+    total_duration: float,
+    out_mp4: str,
+) -> None:
+    """Empilha topo + base, adiciona onda de voz em tempo real + legendas sincronizadas + áudio broadcast."""
+    ass_filter = ""
+    if ass_path and os.path.isfile(ass_path):
+        safe_ass = ass_path.replace("\\", "/")
+        ass_filter = f",ass={safe_ass}"
+
+    # Onda sonora verde esmeralda transparente ao vivo no canto inferior esquerdo do apresentador
+    filter_complex = (
+        "[0:v][1:v]vstack=inputs=2[v_stack];"
+        "[2:a]asplit=2[a_norm][a_wave];"
+        f"[a_wave]showwaves=s=168x28:mode=cline:rate={VIDEO_FPS}:colors=0x00E676,format=rgba,colorkey=0x000000:0.12:0.12[wave];"
+        f"[v_stack][wave]overlay=x=24:y={TOP_H - 42}:eof_action=pass{ass_filter}[v_final];"
+        "[a_norm]loudnorm=I=-14:TP=-1.5:LRA=11,apad=pad_dur=0.45[a_final]"
+    )
+
+    cmd = [
+        "ffmpeg", "-y",
+        "-i", top_mp4,
+        "-i", bottom_mp4,
+        "-i", audio_path,
+        "-filter_complex", filter_complex,
+        "-map", "[v_final]",
+        "-map", "[a_final]",
         "-t", f"{total_duration + 0.45:.2f}",
         "-c:v", "libx264",
         "-profile:v", "main",
@@ -863,7 +1034,6 @@ def _finalize_mux(
 
 
 def cleanup_old_reels(generated_dir: str, max_age_days: int = 14) -> None:
-    """Remove vídeos reels_*.mp4 antigos (> 14 dias) para manter o disco da VPS sempre limpo."""
     cutoff = time.time() - (max_age_days * 86400)
     try:
         for fname in os.listdir(generated_dir):
@@ -875,43 +1045,121 @@ def cleanup_old_reels(generated_dir: str, max_age_days: int = 14) -> None:
         pass
 
 
-def render_reels_video(pillar: Optional[str] = None) -> Dict[str, Any]:
-    """Renderiza um Reels MP4 completo e salva em /var/www/html/assets/generated/."""
+def render_reels_video(
+    pillar: Optional[str] = None,
+    influencer_video: Optional[str] = None,
+    keep_influencer_audio: bool = False,
+    output_prefix: str = "reels",
+    allow_fal_avatar: bool = True,
+) -> Dict[str, Any]:
+    """
+    Renderiza um Reels 9:16 inteligente focado em MESCLAGEM MULTI-APP:
+      1) Consulta o Cérebro de Inteligência (Instagram Insights + Asaas PIX) para escolher o pilar vencedor
+      2) Gera roteiro otimizado pelo Gemini + locução PT-BR sincronizada
+      3) Se FAL_KEY estiver configurada (e dentro do limite diário), gera VÍDEO REAL DE INFLUENCER
+         falando com boca, expressões e gestos sincronizados via fal.ai Kling Avatar v2!
+      4) Monta o vídeo final com as 4 telas animadas de Mesclagem + legendas + onda de voz.
+    """
     ready, reason = is_reels_factory_ready()
-    if not ready:
+    if not ready and not (influencer_video and os.path.isfile(influencer_video)):
         return {"success": False, "error": f"Fábrica de Reels não está pronta: {reason}"}
 
+    # 1. Cérebro de Inteligência de Marketing (métricas reais Instagram + Asaas)
+    strategy_mode = "ROTATION"
+    intelligence_brief = ""
     chosen_pillar = pick_pillar(pillar)
-    script_data, ai_provider = generate_vlog_script(chosen_pillar)
-    clips, images = find_media_sources()
-
-    work_dir = tempfile.mkdtemp(prefix="radar_reels_")
     try:
-        voice_mp3 = os.path.join(work_dir, "voice.mp3")
-        ass_path = os.path.join(work_dir, "subs.ass")
-        hud_png = os.path.join(work_dir, "hud.png")
+        from marketing_intelligence import choose_next_strategic_brief
 
-        logger.info(f"Sintetizando locução PT-BR ({chosen_pillar})...")
-        word_timings, voice_used = synthesize_voiceover(script_data["spoken_script"], voice_mp3)
-        audio_dur = probe_duration(voice_mp3)
-        logger.info(f"Voz {voice_used} pronta ({audio_dur:.1f}s, {len(word_timings)} palavras marcadas).")
+        strat = choose_next_strategic_brief(preferred_pillar=pillar)
+        chosen_pillar = strat["chosen_pillar"]
+        strategy_mode = strat["strategy_mode"]
+        intelligence_brief = strat["intelligence_brief"]
+        logger.info(f"Cérebro de Marketing escolheu {chosen_pillar} ({strategy_mode}).")
+    except Exception as exc:
+        logger.warning(f"Cérebro de Marketing em fallback ({exc}).")
 
-        build_ass_subtitles(word_timings, script_data["spoken_script"], audio_dur, ass_path)
-        build_hud_overlay_png(script_data, hud_png)
+    script_data, ai_provider = generate_mesclagem_script(
+        chosen_pillar,
+        intelligence_brief=intelligence_brief,
+    )
 
+    work_dir = tempfile.mkdtemp(prefix="radar_split_reels_")
+    try:
+        ass_path: Optional[str] = None
+        voice_used = "real_human_voice"
         generated_dir = get_generated_dir()
+
+        if influencer_video and os.path.isfile(influencer_video) and keep_influencer_audio and has_audio_stream(influencer_video):
+            audio_src = os.path.join(work_dir, "real_voice.wav")
+            subprocess.run(
+                ["ffmpeg", "-y", "-i", influencer_video, "-vn", "-acodec", "pcm_s16le", "-ar", "44100", "-ac", "2", audio_src],
+                check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=60,
+            )
+            audio_dur = min(probe_duration(audio_src), 45.0)
+            logger.info(f"Usando áudio REAL do vídeo do influencer ({audio_dur:.1f}s).")
+        else:
+            audio_src = os.path.join(work_dir, "voice.mp3")
+            ass_path = os.path.join(work_dir, "subs.ass")
+            logger.info(f"Sintetizando locução PT-BR de Mesclagem ({chosen_pillar})...")
+            word_timings, voice_used = synthesize_voiceover(script_data["spoken_script"], audio_src)
+            audio_dur = probe_duration(audio_src)
+            logger.info(f"Voz {voice_used} pronta ({audio_dur:.1f}s, {len(word_timings)} palavras marcadas).")
+            build_ass_subtitles(word_timings, script_data["spoken_script"], audio_dur, ass_path)
+
+        # 2. Motor Influencer Real (fal.ai Kling Avatar v2) quando FAL_KEY ativa e dentro do limite diário
+        resolved_influencer_vid = influencer_video
+        fal_meta: Dict[str, Any] = {"used": False, "reason": "não solicitado"}
+        if not resolved_influencer_vid and allow_fal_avatar and audio_src.endswith(".mp3"):
+            try:
+                from fal_avatar_engine import generate_talking_influencer_video
+                from marketing_intelligence import can_use_fal_avatar_today, record_fal_generation
+
+                can_fal, fal_reason = can_use_fal_avatar_today()
+                fal_meta = {"used": False, "reason": fal_reason}
+                if can_fal:
+                    _, pres_imgs = find_top_media_sources()
+                    if pres_imgs:
+                        slot = int(time.time() // 21600) % len(pres_imgs)
+                        chosen_presenter = pres_imgs[slot]
+                        fal_mp4 = os.path.join(work_dir, "fal_talking_influencer.mp4")
+                        fal_res = generate_talking_influencer_video(
+                            presenter_image_path=chosen_presenter,
+                            voice_mp3_path=audio_src,
+                            out_mp4_path=fal_mp4,
+                            public_base_url=get_public_base_url(),
+                            generated_dir=generated_dir,
+                            duration_seconds=audio_dur,
+                        )
+                        if fal_res.get("ok") and os.path.isfile(fal_mp4):
+                            resolved_influencer_vid = fal_mp4
+                            record_fal_generation(fal_res.get("model", "kling-avatar-v2"), audio_dur, status="OK")
+                            fal_meta = {
+                                "used": True,
+                                "model": fal_res.get("model"),
+                                "elapsed_seconds": fal_res.get("elapsed_seconds"),
+                            }
+                            logger.info(f"Influencer REAL fal.ai gerado em {fal_res.get('elapsed_seconds')}s!")
+                        else:
+                            record_fal_generation(fal_res.get("model", "kling-avatar-v2"), 0.0, status="FAILED")
+                            fal_meta = {"used": False, "reason": fal_res.get("error", "falha fal.ai")}
+                            logger.warning(f"fal.ai indisponível ({fal_meta['reason']}); seguindo com apresentador local.")
+            except Exception as exc:
+                fal_meta = {"used": False, "reason": str(exc)}
+                logger.warning(f"Fallback apresentador local após erro fal.ai: {exc}")
+
+        slides = build_mesclagem_storyboard_slides(script_data, work_dir)
+        top_mp4, footage_mode = _render_top_panel(audio_dur, work_dir, influencer_video_path=resolved_influencer_vid)
+        if fal_meta.get("used"):
+            footage_mode = "fal_kling_avatar_v2_real"
+        bottom_mp4 = _render_bottom_storyboard(slides, audio_dur, work_dir)
+
         cleanup_old_reels(generated_dir)
-        filename = f"reels_{int(time.time())}_{uuid.uuid4().hex[:6]}.mp4"
+        filename = f"{output_prefix}_{int(time.time())}_{uuid.uuid4().hex[:6]}.mp4"
         out_mp4 = os.path.join(generated_dir, filename)
 
-        if clips:
-            logger.info(f"Renderizando Reels com {len(clips)} vídeo(s) real(is) de assets/clips/...")
-            _render_from_video_clips(clips, audio_dur, hud_png, ass_path, voice_mp3, out_mp4, work_dir)
-            footage_mode = "real_clips"
-        else:
-            logger.info(f"Renderizando Reels com {len(images)} cena(s) POV HD em Ken Burns...")
-            _render_from_pov_scenes(images, audio_dur, hud_png, ass_path, voice_mp3, out_mp4, work_dir)
-            footage_mode = "pov_ken_burns"
+        logger.info(f"Compondo Reels final ({footage_mode} + 4 telas de Mesclagem)...")
+        _compose_final_split_screen(top_mp4, bottom_mp4, audio_src, ass_path, audio_dur, out_mp4)
 
         if not os.path.isfile(out_mp4) or os.path.getsize(out_mp4) < 80_000:
             return {"success": False, "error": "Arquivo MP4 final inválido ou vazio."}
@@ -923,9 +1171,11 @@ def render_reels_video(pillar: Optional[str] = None) -> Dict[str, Any]:
         return {
             "success": True,
             "pillar": chosen_pillar,
+            "strategy_mode": strategy_mode,
             "ai_provider": ai_provider,
             "voice_used": voice_used,
             "footage_mode": footage_mode,
+            "fal_ai": fal_meta,
             "duration_seconds": round(audio_dur, 1),
             "size_mb": size_mb,
             "local_path": out_mp4,
@@ -933,7 +1183,7 @@ def render_reels_video(pillar: Optional[str] = None) -> Dict[str, Any]:
             "script_data": script_data,
         }
     except Exception as exc:
-        logger.exception(f"Falha ao renderizar Reels: {exc}")
+        logger.exception(f"Falha ao renderizar Reels Tela Dividida: {exc}")
         return {"success": False, "error": str(exc)}
     finally:
         shutil.rmtree(work_dir, ignore_errors=True)
@@ -943,9 +1193,16 @@ def create_and_publish_reels(
     pillar: Optional[str] = None,
     channel: str = "BOTH",
     auto_publish: bool = True,
+    influencer_video: Optional[str] = None,
+    keep_influencer_audio: bool = False,
+    allow_fal_avatar: bool = True,
 ) -> Dict[str, Any]:
-    """Renderiza um Reels completo e publica no Instagram Reels + Facebook Video via MetaOrganicEngine."""
-    render = render_reels_video(pillar=pillar)
+    render = render_reels_video(
+        pillar=pillar,
+        influencer_video=influencer_video,
+        keep_influencer_audio=keep_influencer_audio,
+        allow_fal_avatar=allow_fal_avatar,
+    )
     if not render.get("success"):
         return render
 
@@ -974,6 +1231,8 @@ def create_and_publish_reels(
             "voice_used": render["voice_used"],
             "footage_mode": render["footage_mode"],
             "pillar": render["pillar"],
+            "strategy_mode": render.get("strategy_mode"),
+            "fal_ai": render.get("fal_ai"),
         },
         "post": gen.get("post"),
         "publish_result": gen.get("publish_result"),
@@ -981,21 +1240,33 @@ def create_and_publish_reels(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Radar Coordinator - Fábrica Automática de Reels Vlog")
-    parser.add_argument("--pillar", default="", help="Pilar opcional (CORRIDA_PREJUIZO, AVISO_NO_FONE, etc.)")
+    parser = argparse.ArgumentParser(description="Radar Coordinator - Fábrica Inteligente de Reels (Mesclagem + fal.ai)")
+    parser.add_argument("--pillar", default="", help="Pilar opcional (MESCLAGEM_IFOOD_99, etc.)")
     parser.add_argument("--channel", default="BOTH", choices=["BOTH", "INSTAGRAM", "FACEBOOK"])
+    parser.add_argument("--influencer", default="", help="Caminho de um vídeo .mp4 real de influencer para o topo")
+    parser.add_argument("--keep-audio", action="store_true", help="Mantém a voz real do vídeo do influencer")
+    parser.add_argument("--no-fal", action="store_true", help="Desliga fal.ai neste teste (usa apresentador local grátis)")
     parser.add_argument("--render-only", action="store_true", help="Apenas renderiza o .mp4 sem publicar")
     parser.add_argument("--publish", action="store_true", help="Renderiza e publica agora no Instagram + Facebook")
     args = parser.parse_args()
 
+    inf_path = args.influencer.strip() or None
     if args.render_only and not args.publish:
-        res = render_reels_video(pillar=args.pillar or None)
+        res = render_reels_video(
+            pillar=args.pillar or None,
+            influencer_video=inf_path,
+            keep_influencer_audio=args.keep_audio,
+            allow_fal_avatar=not args.no_fal,
+        )
     else:
         auto_pub = args.publish or (os.getenv("META_ORGANIC_AUTO_PUBLISH", "false").strip().lower() == "true")
         res = create_and_publish_reels(
             pillar=args.pillar or None,
             channel=args.channel,
             auto_publish=auto_pub,
+            influencer_video=inf_path,
+            keep_influencer_audio=args.keep_audio,
+            allow_fal_avatar=not args.no_fal,
         )
 
     print(json.dumps(res, ensure_ascii=False, indent=2))

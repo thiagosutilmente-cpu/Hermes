@@ -23,17 +23,25 @@ fi
 pip3 install -q --break-system-packages --upgrade edge-tts Pillow requests 2>/dev/null \
     || pip3 install -q --upgrade edge-tts Pillow requests
 
-echo ">>> [3/5] Garantindo pastas de cenas POV, vídeos futuros (clips/) e saída..."
+echo ">>> [3/5] Garantindo pastas de apresentadores, influencers reais e saída..."
 mkdir -p /var/www/html/assets/reels_bg \
+         /var/www/html/assets/reels_presenter \
+         /var/www/html/assets/influencers \
          /var/www/html/assets/clips \
          /var/www/html/assets/generated \
          /root/jarvis_backend/assets/reels_bg \
+         /root/jarvis_backend/assets/reels_presenter \
+         /root/jarvis_backend/assets/influencers \
          /root/jarvis_backend/assets/clips \
          /root/jarvis_backend/assets/generated
 
 if [ -d /root/Hermes/deploy/assets/reels_bg ]; then
     cp -rf /root/Hermes/deploy/assets/reels_bg/* /var/www/html/assets/reels_bg/ 2>/dev/null || true
     cp -rf /root/Hermes/deploy/assets/reels_bg/* /root/jarvis_backend/assets/reels_bg/ 2>/dev/null || true
+fi
+if [ -d /root/Hermes/deploy/assets/reels_presenter ]; then
+    cp -rf /root/Hermes/deploy/assets/reels_presenter/* /var/www/html/assets/reels_presenter/ 2>/dev/null || true
+    cp -rf /root/Hermes/deploy/assets/reels_presenter/* /root/jarvis_backend/assets/reels_presenter/ 2>/dev/null || true
 fi
 
 echo ">>> [4/5] Ativando modo REELS no piloto automático (11:00 e 18:00 BRT)..."
