@@ -1206,6 +1206,207 @@ class MetaOrganicEngine:
         }
 
     @staticmethod
+    def subscribe_page_webhooks() -> Dict[str, Any]:
+        """Inscreve a Página do Facebook nos webhooks do App (feed + messages) via Graph API."""
+        creds = MetaOrganicEngine.get_credentials()
+        if not creds["meta_token"] or not creds["page_id"]:
+            return {"success": False, "error": "META_ACCESS_TOKEN ou META_PAGE_ID ausente."}
+        st, body = _http_request(
+            "POST",
+            f"{GRAPH_API_BASE_URL}/{creds['page_id']}/subscribed_apps",
+            data={
+                "subscribed_fields": "feed,messages",
+                "access_token": creds["meta_token"],
+            },
+            timeout=15,
+        )
+        return {"success": st < 400, "http_status": st, "response": body[:300]}
+
+    @staticmethod
+    def _get_own_ig_username(creds: Dict[str, str]) -> str:
+        cached = MetaOrganicEngine._get_config_value("own_ig_username")
+        if cached:
+            return cached.lower()
+        if not creds["meta_token"] or not creds["ig_user_id"]:
+            return ""
+        st, body = _http_request(
+            "GET",
+            f"{GRAPH_API_BASE_URL}/{creds['ig_user_id']}",
+            params={"fields": "username", "access_token": creds["meta_token"]},
+            timeout=10,
+        )
+        if st < 400 and body:
+            try:
+                uname = str((json.loads(body) or {}).get("username") or "").strip().lower()
+                if uname:
+                    MetaOrganicEngine._set_config_value("own_ig_username", uname)
+                    return uname
+            except Exception:
+                pass
+        return ""
+
+    @staticmethod
+    def poll_recent_comments_and_reply(
+        media_limit: int = 8,
+        comments_per_post: int = 20,
+    ) -> Dict[str, Any]:
+        """
+        Caçador ativo de comentários (Polling 60s) para Instagram Business e Página do Facebook.
+        Funciona imediatamente mesmo antes da Verificação de Empresa / Publicação do App Meta,
+        deduplicando por comment_id para nunca responder duas vezes junto com o Webhook.
+        """
+        creds = MetaOrganicEngine.get_credentials()
+        token = creds["meta_token"]
+        if not token:
+            return {"success": False, "skipped": True, "reason": "META_ACCESS_TOKEN ausente"}
+
+        checked_posts = 0
+        checked_comments = 0
+        replied = 0
+        errors: List[str] = []
+        own_ig_username = MetaOrganicEngine._get_own_ig_username(creds)
+
+        # 1. Instagram Business: busca comentários recentes dos últimos Reels/Posts
+        if creds["ig_user_id"]:
+            st_ig, body_ig = _http_request(
+                "GET",
+                f"{GRAPH_API_BASE_URL}/{creds['ig_user_id']}/media",
+                params={
+                    "fields": f"id,comments.limit({comments_per_post}){{id,text,username,from,timestamp}}",
+                    "limit": str(media_limit),
+                    "access_token": token,
+                },
+                timeout=15,
+            )
+            if st_ig < 400 and body_ig:
+                try:
+                    media_list = (json.loads(body_ig) or {}).get("data") or []
+                except Exception:
+                    media_list = []
+                for media in media_list:
+                    checked_posts += 1
+                    comments = ((media.get("comments") or {}).get("data")) or []
+                    for cm in comments:
+                        checked_comments += 1
+                        comment_id = str(cm.get("id") or "").strip()
+                        text = str(cm.get("text") or "").strip()
+                        from_node = cm.get("from") or {}
+                        sender_id = str(from_node.get("id") or "").strip()
+                        sender_name = str(cm.get("username") or from_node.get("username") or "").strip()
+
+                        if not comment_id or not text:
+                            continue
+                        if creds["ig_user_id"] and sender_id == creds["ig_user_id"]:
+                            continue
+                        if own_ig_username and sender_name.lower() == own_ig_username:
+                            continue
+
+                        event_id = f"ig_comment:{comment_id}"
+                        if MetaOrganicEngine._already_processed(event_id):
+                            continue
+
+                        trig = MetaOrganicEngine._match_trigger(text)
+                        if not trig:
+                            continue
+
+                        delivery = MetaOrganicEngine._send_comment_and_private_reply(
+                            "instagram_comment",
+                            comment_id,
+                            trig["comment_reply"],
+                            trig["dm_message"],
+                        )
+                        MetaOrganicEngine._log_interaction(
+                            event_id=event_id,
+                            platform="instagram_comment_poll",
+                            sender_id=sender_id,
+                            sender_name=sender_name,
+                            inbound_text=text,
+                            matched_keyword=trig["keyword"],
+                            public_reply_text=trig["comment_reply"],
+                            dm_reply_text=trig["dm_message"],
+                            delivery_status=delivery,
+                        )
+                        replied += 1
+                        logger.info(
+                            f"[CommentPoller IG] Respondeu @{sender_name or 'user'} ({trig['keyword']}) -> {delivery}"
+                        )
+            elif st_ig >= 400:
+                errors.append(f"ig_media_http_{st_ig}:{body_ig[:140]}")
+
+        # 2. Facebook Page: busca comentários recentes dos últimos posts da Página
+        if creds["page_id"]:
+            st_fb, body_fb = _http_request(
+                "GET",
+                f"{GRAPH_API_BASE_URL}/{creds['page_id']}/posts",
+                params={
+                    "fields": f"id,comments.limit({comments_per_post}){{id,message,from,created_time}}",
+                    "limit": str(media_limit),
+                    "access_token": token,
+                },
+                timeout=15,
+            )
+            if st_fb < 400 and body_fb:
+                try:
+                    posts_list = (json.loads(body_fb) or {}).get("data") or []
+                except Exception:
+                    posts_list = []
+                for post in posts_list:
+                    checked_posts += 1
+                    comments = ((post.get("comments") or {}).get("data")) or []
+                    for cm in comments:
+                        checked_comments += 1
+                        comment_id = str(cm.get("id") or "").strip()
+                        text = str(cm.get("message") or "").strip()
+                        from_node = cm.get("from") or {}
+                        sender_id = str(from_node.get("id") or "").strip()
+                        sender_name = str(from_node.get("name") or "").strip()
+
+                        if not comment_id or not text:
+                            continue
+                        if creds["page_id"] and sender_id == creds["page_id"]:
+                            continue
+
+                        event_id = f"fb_comment:{comment_id}"
+                        if MetaOrganicEngine._already_processed(event_id):
+                            continue
+
+                        trig = MetaOrganicEngine._match_trigger(text)
+                        if not trig:
+                            continue
+
+                        delivery = MetaOrganicEngine._send_comment_and_private_reply(
+                            "facebook_comment",
+                            comment_id,
+                            trig["comment_reply"],
+                            trig["dm_message"],
+                        )
+                        MetaOrganicEngine._log_interaction(
+                            event_id=event_id,
+                            platform="facebook_comment_poll",
+                            sender_id=sender_id,
+                            sender_name=sender_name,
+                            inbound_text=text,
+                            matched_keyword=trig["keyword"],
+                            public_reply_text=trig["comment_reply"],
+                            dm_reply_text=trig["dm_message"],
+                            delivery_status=delivery,
+                        )
+                        replied += 1
+                        logger.info(
+                            f"[CommentPoller FB] Respondeu {sender_name or 'user'} ({trig['keyword']}) -> {delivery}"
+                        )
+            elif st_fb >= 400:
+                errors.append(f"fb_posts_http_{st_fb}:{body_fb[:140]}")
+
+        return {
+            "success": True,
+            "checked_posts": checked_posts,
+            "checked_comments": checked_comments,
+            "replied": replied,
+            "errors": errors,
+        }
+
+    @staticmethod
     def _pick_next_public_creative_url() -> str:
         """Seleciona de forma rotativa uma arte HD pública em /assets/social/ (exclui logo)."""
         base = _get_public_base_url()

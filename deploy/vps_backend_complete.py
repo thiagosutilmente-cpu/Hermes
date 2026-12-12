@@ -3435,6 +3435,45 @@ async def simulate_meta_organic_comment(data: MetaOrganicSimulateRequest, reques
     )
 
 
+@app.post("/api/meta-organic/poll-comments")
+async def poll_meta_organic_comments(request: Request):
+    verify_admin_token(request)
+    return MetaOrganicEngine.poll_recent_comments_and_reply()
+
+
+_META_COMMENT_POLLER_STARTED = False
+
+
+def _meta_comment_poller_loop():
+    import threading
+    interval = max(30, int(os.getenv("META_COMMENT_POLL_INTERVAL_SECONDS", "60") or "60"))
+    time.sleep(15)
+    while True:
+        try:
+            if hasattr(MetaOrganicEngine, "poll_recent_comments_and_reply"):
+                res = MetaOrganicEngine.poll_recent_comments_and_reply()
+                if res.get("replied", 0) > 0:
+                    print(f"[META POLLER] {res['replied']} comentário(s) respondido(s) automaticamente com Direct!", flush=True)
+        except Exception as exc:
+            print(f"[META POLLER] Aviso no ciclo de polling: {exc}", flush=True)
+        time.sleep(interval)
+
+
+@app.on_event("startup")
+async def start_meta_comment_poller():
+    global _META_COMMENT_POLLER_STARTED
+    if _META_COMMENT_POLLER_STARTED:
+        return
+    if os.getenv("META_COMMENT_POLLER_ENABLED", "true").strip().lower() != "true":
+        return
+    if not os.getenv("META_ACCESS_TOKEN", "").strip():
+        return
+    import threading
+    _META_COMMENT_POLLER_STARTED = True
+    t = threading.Thread(target=_meta_comment_poller_loop, name="meta-comment-poller", daemon=True)
+    t.start()
+
+
 @app.websocket("/ws/telemetry")
 async def websocket_telemetry(websocket: WebSocket):
     """Canal WebSocket leve para KeepAlive e heartbeat de telemetria do app Android."""
