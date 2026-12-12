@@ -289,8 +289,17 @@ def build_researched_v3_script(
         ):
             val = str(parsed.get(key) or "").strip()
             if val:
-                out[key] = val[:160] if key == "broll_motion_prompt" else val[:46]
+                if key == "broll_motion_prompt":
+                    out[key] = val[:160]
+                elif key == "caption_hook":
+                    out[key] = val[:130]
+                else:
+                    out[key] = val[:46]
 
+        if "km" not in out["old_rate"].lower():
+            out["old_rate"] = fallback["old_rate"]
+        if "km" not in out["new_rate"].lower():
+            out["new_rate"] = fallback["new_rate"]
         out["headline_top"] = out["headline_top"].upper()[:26]
         out["headline_bottom"] = out["headline_bottom"].upper()[:30]
         out["multiplier_badge"] = out["multiplier_badge"].upper()[:30]
