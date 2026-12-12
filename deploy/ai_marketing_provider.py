@@ -344,14 +344,20 @@ def _call_claude_text(
     last_err = ""
 
     for model_id in candidates:
-        payload = {
+        payload: Dict[str, Any] = {
             "model": model_id,
             "max_tokens": max(256, int(max_tokens)),
-            "temperature": min(max(float(temperature), 0.0), 1.0),
             "system": sys_text,
             "messages": [{"role": "user", "content": user_prompt}],
         }
+        # Claude 5.x depreca o parâmetro `temperature` na API da Anthropic
+        if "-5-" not in model_id:
+            payload["temperature"] = min(max(float(temperature), 0.0), 1.0)
+
         status_code, resp_text = _http_post_json(url, payload, headers=headers, timeout=timeout)
+        if status_code == 400 and "temperature" in resp_text.lower() and "temperature" in payload:
+            payload.pop("temperature", None)
+            status_code, resp_text = _http_post_json(url, payload, headers=headers, timeout=timeout)
         if status_code == 404 and "model" in resp_text.lower():
             last_err = f"Modelo {model_id} indisponível (404)"
             continue

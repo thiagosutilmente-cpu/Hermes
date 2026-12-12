@@ -14,3 +14,5 @@ node_modules/
 deploy/.env
 tools/*.jar
 release_bundle/
+public/assets/aistudio/
+
