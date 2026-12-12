@@ -344,20 +344,32 @@ def _call_claude_text(
     last_err = ""
 
     for model_id in candidates:
+        is_v5 = "-5-" in model_id
+        effective_max_tokens = (
+            max(int(max_tokens), 6000 if fast else 12000)
+            if is_v5
+            else max(256, int(max_tokens))
+        )
         payload: Dict[str, Any] = {
             "model": model_id,
-            "max_tokens": max(256, int(max_tokens)),
+            "max_tokens": effective_max_tokens,
             "system": sys_text,
             "messages": [{"role": "user", "content": user_prompt}],
         }
-        # Claude 5.x depreca o parâmetro `temperature` na API da Anthropic
-        if "-5-" not in model_id:
+        if is_v5:
+            # Claude 5.x usa adaptive thinking no mesmo teto de max_tokens e depreca temperature
+            payload["output_config"] = {"effort": "low" if fast else "medium"}
+        else:
             payload["temperature"] = min(max(float(temperature), 0.0), 1.0)
 
-        status_code, resp_text = _http_post_json(url, payload, headers=headers, timeout=timeout)
+        req_timeout = max(int(timeout), 90 if is_v5 else 60)
+        status_code, resp_text = _http_post_json(url, payload, headers=headers, timeout=req_timeout)
         if status_code == 400 and "temperature" in resp_text.lower() and "temperature" in payload:
             payload.pop("temperature", None)
-            status_code, resp_text = _http_post_json(url, payload, headers=headers, timeout=timeout)
+            status_code, resp_text = _http_post_json(url, payload, headers=headers, timeout=req_timeout)
+        if status_code == 400 and "output_config" in resp_text.lower() and "output_config" in payload:
+            payload.pop("output_config", None)
+            status_code, resp_text = _http_post_json(url, payload, headers=headers, timeout=req_timeout)
         if status_code == 404 and "model" in resp_text.lower():
             last_err = f"Modelo {model_id} indisponível (404)"
             continue
