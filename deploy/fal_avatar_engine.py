@@ -86,7 +86,7 @@ def generate_talking_influencer_video(
     generated_dir: str,
     duration_seconds: float,
     prompt: str = DEFAULT_AVATAR_PROMPT,
-    max_wait_seconds: int = 420,
+    max_wait_seconds: int = 900,
 ) -> Dict[str, Any]:
     """
     Gera vídeo real de influencer falando (lip-sync + expressões + gestos) via fal.ai Kling Avatar v2.
@@ -146,15 +146,18 @@ def generate_talking_influencer_video(
 
         started = time.time()
         last_status = "IN_QUEUE"
+        last_log_t = started
         while (time.time() - started) < max_wait_seconds:
-            time.sleep(5.0)
+            time.sleep(6.0)
             st_p, poll_data = _fal_request("GET", status_url, fal_key, timeout=20)
             if st_p >= 400:
                 continue
             cur_status = str(poll_data.get("status") or "").upper()
-            if cur_status != last_status:
-                logger.info(f"fal.ai status ({request_id[:8]}): {cur_status}")
+            now = time.time()
+            if cur_status != last_status or (now - last_log_t) >= 30.0:
+                logger.info(f"fal.ai ({request_id[:8]}): {cur_status} ({int(now - started)}s)")
                 last_status = cur_status
+                last_log_t = now
             if cur_status == "COMPLETED":
                 break
             if cur_status in ("FAILED", "CANCELLED", "ERROR"):

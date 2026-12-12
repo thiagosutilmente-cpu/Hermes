@@ -134,11 +134,9 @@ FALLBACK_VLOGS: Dict[str, Dict[str, str]] = {
         "with_day": "R$ 295 / turno",
         "extra_gain": "+R$ 150 A MAIS / DIA",
         "spoken_script": (
-            "Enquanto a maioria dos motoboys roda um aplicativo só ganhando dois reais o quilômetro, "
-            "quem faz trezentos reais no dia usa mesclagem inteligente. "
-            "Olha isso na prática: tocou treze e cinquenta no iFood e quinze reais na 99 indo pro mesmo bairro. "
-            "O Radar Coordinator cruza as duas rotas em um segundo e avisa no seu fone: vinte e oito e cinquenta em cinco quilômetros, mais de cinco reais o km! "
-            "Quer testar sete dias grátis na sua moto? Comenta MESCLA aqui embaixo que o link cai no seu Direct."
+            "Quem faz trezentos no dia não roda um app só. "
+            "Tocou treze e cinquenta no iFood e quinze na 99 pro mesmo bairro: o Radar Coordinator cruza as rotas e avisa no fone, vinte e oito e cinquenta em cinco km! "
+            "Quer sete dias grátis? Comenta MESCLA!"
         ),
         "cta_keyword": "MESCLA",
         "caption_hook": "Rodar 1 app só trava seu lucro. Olha o que a Mesclagem faz em 5 km:",
@@ -161,10 +159,9 @@ FALLBACK_VLOGS: Dict[str, Dict[str, str]] = {
         "with_day": "R$ 310 / turno",
         "extra_gain": "+R$ 160 A MAIS / DIA",
         "spoken_script": (
-            "Você gasta a mesma gasolina e o mesmo tempo na rua, mas pode botar o dobro no bolso hoje mesmo. "
-            "O segredo não é correr mais, é mesclar duas entregas na mesma avenida sem desviar rota. "
-            "O Radar Coordinator lê iFood, 99 e Uber ao mesmo tempo e fala no seu fone quando a segunda corrida encaixa perfeita: trinta reais em menos de seis quilômetros! "
-            "Sem clique automático, sem risco de bloqueio. Comenta MESCLA que eu te mando sete dias grátis no Direct."
+            "Mesma moto e mesma gasolina, mas o dobro no bolso. "
+            "O Radar Coordinator lê iFood, 99 e Uber juntos e fala no seu fone quando duas entregas encaixam na mesma avenida: trinta reais em menos de seis km! "
+            "Comenta MESCLA pra liberar sete dias grátis."
         ),
         "cta_keyword": "MESCLA",
         "caption_hook": "Mesma moto, mesma gasolina, o dobro de lucro com Mesclagem Multi-App.",
@@ -187,10 +184,9 @@ FALLBACK_VLOGS: Dict[str, Dict[str, str]] = {
         "with_day": "R$ 285 / turno",
         "extra_gain": "+R$ 145 A MAIS / DIA",
         "spoken_script": (
-            "Muita gente tem medo de mesclar entrega e tomar atraso no aplicativo. "
-            "O problema é fazer conta de cabeça no meio do trânsito. "
-            "O Radar Coordinator calcula o desvio real em metros e só libera no seu fone quando as duas entregas vão pro mesmo corredor, pagando mais de cinco reais o quilômetro. "
-            "Duas entregas em cinco quilômetros, vinte e sete reais no bolso sem estresse. Comenta RADAR pra liberar sete dias grátis."
+            "Mesclar no chutômetro dá atraso, mas com cálculo exato dá lucro limpo. "
+            "O Radar Coordinator mede o desvio em metros e só libera no fone quando duas entregas vão pro mesmo corredor pagando cinco e cinquenta o km! "
+            "Comenta RADAR pros sete dias grátis."
         ),
         "cta_keyword": "RADAR",
         "caption_hook": "Mesclar no chutômetro dá atraso. Com cálculo em metros no fone, dá lucro limpo.",
@@ -213,10 +209,9 @@ FALLBACK_VLOGS: Dict[str, Dict[str, str]] = {
         "with_day": "R$ 340 / turno",
         "extra_gain": "+R$ 175 A MAIS / DIA",
         "spoken_script": (
-            "No horário de pico e na chuva é onde você faz o dinheiro da semana inteira, mas só se souber filtrar. "
-            "Olha essa combinação que o Radar Coordinator pegou: dezesseis reais no iFood mais dezessete na Uber indo pro mesmo destino. "
-            "Trinta e três reais em cinco quilômetros, passando de seis reais o quilômetro direto no aviso do fone! "
-            "Quer testar sete dias grátis hoje? Comenta CHUVA aqui embaixo que eu mando o link no Direct."
+            "No pico e na chuva uma mesclagem certa paga três corridas comuns. "
+            "Dezesseis no iFood mais dezessete na Uber pro mesmo destino: trinta e três reais em cinco km direto no aviso do fone! "
+            "Comenta CHUVA pra testar sete dias grátis."
         ),
         "cta_keyword": "CHUVA",
         "caption_hook": "No pico e na chuva, 1 mesclagem certa paga mais que 3 corridas comuns.",
@@ -239,10 +234,9 @@ FALLBACK_VLOGS: Dict[str, Dict[str, str]] = {
         "with_day": "R$ 290 / turno",
         "extra_gain": "+R$ 150 A MAIS / DIA",
         "spoken_script": (
-            "Faz essa conta rápida comigo: o plano semanal do Radar Coordinator custa vinte e cinco reais no PIX. "
-            "Em uma única mesclagem de duas rotas na mesma direção que ele avisa no seu fone, você já tira vinte e nove reais em cinco quilômetros. "
-            "O app se paga na primeira hora do turno e ainda te dá sete dias grátis pra testar na rua antes de pagar um centavo. "
-            "Comenta QUERO aqui embaixo que eu te mando o acesso agora no Direct!"
+            "O plano semanal do Radar Coordinator custa vinte e cinco reais no PIX. "
+            "Em uma única mesclagem de duas rotas no mesmo sentido você já tira vinte e nove reais em cinco km — e ainda testa sete dias grátis! "
+            "Comenta QUERO pro link no Direct."
         ),
         "cta_keyword": "QUERO",
         "caption_hook": "1 mesclagem inteligente já paga a semana inteira do app. Teste 7 dias grátis:",
@@ -392,7 +386,7 @@ def generate_mesclagem_script(
         '  "without_day": "ex: R$ 145 / turno",\n'
         '  "with_day": "ex: R$ 295 / turno",\n'
         '  "extra_gain": "ex: +R$ 150 A MAIS / DIA",\n'
-        '  "spoken_script": "narração de 46 a 64 palavras (18 a 25 segundos), tom de influenciador falando direto pra câmera, citando os valores reais da mesclagem por extenso natural, SEM emojis, SEM hashtags, SEM URLs, fechando chamando para comentar a palavra-chave",\n'
+        '  "spoken_script": "narração curta e eletrizante de 36 a 48 palavras (14 a 18 segundos), tom de influenciador falando direto pra câmera, citando os valores reais da mesclagem por extenso natural, SEM emojis, SEM hashtags, SEM URLs, fechando chamando para comentar a palavra-chave",\n'
         '  "caption_hook": "primeira frase forte da legenda até 105 chars",\n'
         '  "cta_keyword": "uma palavra entre MESCLA, MOTO, RADAR, CHUVA, QUERO"\n'
         "}"
