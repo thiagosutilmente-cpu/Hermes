@@ -466,53 +466,67 @@ class MetaOrganicEngine:
         media_type: str = "image",
         context_notes: str = "",
         auto_publish: bool = False,
+        custom_title: str = "",
+        custom_caption: str = "",
+        custom_script: str = "",
+        custom_cta_keyword: str = "",
+        custom_ai_provider: str = "",
     ) -> Dict[str, Any]:
         clean_channel = str(channel or "BOTH").upper()
         if clean_channel not in ("FACEBOOK", "INSTAGRAM", "BOTH"):
             clean_channel = "BOTH"
 
-        clean_media_type = "REELS" if str(media_type).lower() == "video" else (
+        clean_media_type = "REELS" if str(media_type).lower() in ("video", "reels") else (
             "IMAGE" if media_url or generate_media else "TEXT"
         )
 
         public_base = _get_public_base_url()
         plans_url = f"{public_base}/#planos"
 
-        if ai_generate_marketing_copy_batch is not None:
-            batch = ai_generate_marketing_copy_batch(
-                pillar=pillar,
-                quantity=1,
-                context_notes=context_notes or "Foco em ganho real por km, economia de combustível e mesclagem inteligente",
-            )
-            ai_provider = batch.get("provider", "fallback")
-            fallback_mode = bool(batch.get("fallback_mode", True))
-            item = (batch.get("items") or [{}])[0]
+        if custom_caption.strip():
+            ai_provider = (custom_ai_provider or "gemini").strip()
+            fallback_mode = ai_provider == "fallback"
+            title = (custom_title or "Vlog Reels Radar Coordinator").strip()
+            script = (custom_script or "").strip()
+            muse_prompt = ""
+            cta_keyword = re.sub(r"[^A-Z0-9]", "", str(custom_cta_keyword or "MOTO").upper()) or "MOTO"
+            caption = custom_caption.strip()
         else:
-            ai_provider = "fallback"
-            fallback_mode = True
-            item = {
-                "title": "Pare de aceitar corrida abaixo do seu R$/km",
-                "hook": "Se tocou corrida de R$ 6 pra 9 km, você pagou pra trabalhar.",
-                "script": "O Radar Coordinator calcula o R$/km na hora e fala no seu fone antes de aceitar no iFood, 99 ou Uber.",
-                "ad_copy": "Mais lucro líquido no fim do turno sem arriscar clique automático.",
-                "muse_video_prompt": "Brazilian delivery rider smartphone mounted on motorcycle handlebar showing dark profit radar overlay R$ 2.90/km",
-                "cta_trigger": "MOTO",
-            }
+            if ai_generate_marketing_copy_batch is not None:
+                batch = ai_generate_marketing_copy_batch(
+                    pillar=pillar,
+                    quantity=1,
+                    context_notes=context_notes or "Foco em ganho real por km, economia de combustível e mesclagem inteligente",
+                )
+                ai_provider = batch.get("provider", "fallback")
+                fallback_mode = bool(batch.get("fallback_mode", True))
+                item = (batch.get("items") or [{}])[0]
+            else:
+                ai_provider = "fallback"
+                fallback_mode = True
+                item = {
+                    "title": "Pare de aceitar corrida abaixo do seu R$/km",
+                    "hook": "Se tocou corrida de R$ 6 pra 9 km, você pagou pra trabalhar.",
+                    "script": "O Radar Coordinator calcula o R$/km na hora e fala no seu fone antes de aceitar no iFood, 99 ou Uber.",
+                    "ad_copy": "Mais lucro líquido no fim do turno sem arriscar clique automático.",
+                    "muse_video_prompt": "Brazilian delivery rider smartphone mounted on motorcycle handlebar showing dark profit radar overlay R$ 2.90/km",
+                    "cta_trigger": "MOTO",
+                }
 
-        title = str(item.get("title") or "Roteiro Orgânico Radar Coordinator")
-        hook = str(item.get("hook") or "")
-        script = str(item.get("script") or "")
-        ad_copy = str(item.get("ad_copy") or "")
-        muse_prompt = str(item.get("muse_video_prompt") or "")
-        cta_keyword = re.sub(r"[^A-Z0-9]", "", str(item.get("cta_trigger") or "MOTO").upper()) or "MOTO"
+            title = str(item.get("title") or "Roteiro Orgânico Radar Coordinator")
+            hook = str(item.get("hook") or "")
+            script = str(item.get("script") or "")
+            ad_copy = str(item.get("ad_copy") or "")
+            muse_prompt = str(item.get("muse_video_prompt") or "")
+            cta_keyword = re.sub(r"[^A-Z0-9]", "", str(item.get("cta_trigger") or "MOTO").upper()) or "MOTO"
 
-        caption = (
-            f"{hook}\n\n"
-            f"{ad_copy or script}\n\n"
-            f"Comenta \"{cta_keyword}\" aqui embaixo que eu te mando o link oficial no Direct na hora!\n"
-            f"Acesso direto e planos: {plans_url}\n\n"
-            "#motoboy #entregador #ifood #ubermoto #99moto #radarcoordinator"
-        ).strip()
+            caption = (
+                f"{hook}\n\n"
+                f"{ad_copy or script}\n\n"
+                f"Comenta \"{cta_keyword}\" aqui embaixo que eu te mando o link oficial no Direct na hora!\n"
+                f"Acesso direto e planos: {plans_url}\n\n"
+                "#motoboy #entregador #ifood #ubermoto #99moto #radarcoordinator"
+            ).strip()
 
         resolved_media_url = (media_url or "").strip()
         media_gen_info: Optional[Dict[str, Any]] = None
@@ -629,7 +643,8 @@ class MetaOrganicEngine:
                         fb_url = f"{GRAPH_API_BASE_URL}/{page_id}/feed"
                         fb_payload = {"message": caption, "link": f"{public_base}/#planos", "access_token": token}
 
-                    st, body = _http_request("POST", fb_url, data=fb_payload, timeout=25)
+                    fb_timeout = 60 if (media_url and media_type in ("VIDEO", "REELS")) else 25
+                    st, body = _http_request("POST", fb_url, data=fb_payload, timeout=fb_timeout)
                     res = json.loads(body) if body else {}
                     if st < 400 and ("id" in res or "post_id" in res):
                         fb_post_id = str(res.get("post_id") or res.get("id"))
@@ -657,44 +672,50 @@ class MetaOrganicEngine:
                     if is_video:
                         container_payload["media_type"] = "REELS"
                         container_payload["video_url"] = media_url
+                        container_payload["share_to_feed"] = "true"
                     else:
                         container_payload["image_url"] = media_url
 
-                    st1, body1 = _http_request("POST", container_url, data=container_payload, timeout=25)
+                    st1, body1 = _http_request("POST", container_url, data=container_payload, timeout=45)
                     res1 = json.loads(body1) if body1 else {}
                     creation_id = res1.get("id")
                     if st1 >= 400 or not creation_id:
                         errors.append(f"Instagram container: {(res1.get('error') or {}).get('message') or body1[:200]}")
                     else:
+                        container_failed_msg = ""
                         if is_video:
-                            # Aguarda processamento curto para Reels
-                            for _ in range(5):
+                            # Aguarda processamento completo do MP4 nos servidores da Meta (até ~105s)
+                            for _ in range(35):
+                                time.sleep(3.0)
                                 st_poll, body_poll = _http_request(
                                     "GET",
                                     f"{GRAPH_API_BASE_URL}/{creation_id}",
-                                    params={"fields": "status_code", "access_token": token},
-                                    timeout=10,
+                                    params={"fields": "status_code,status", "access_token": token},
+                                    timeout=12,
                                 )
                                 poll_data = json.loads(body_poll) if body_poll else {}
                                 status_code = str(poll_data.get("status_code") or "").upper()
                                 if status_code in ("FINISHED", "PUBLISHED"):
                                     break
-                                if status_code == "ERROR":
+                                if status_code in ("ERROR", "EXPIRED"):
+                                    container_failed_msg = str(poll_data.get("status") or status_code)
                                     break
-                                time.sleep(1.5)
 
-                        pub_url = f"{GRAPH_API_BASE_URL}/{ig_user_id}/media_publish"
-                        st2, body2 = _http_request(
-                            "POST",
-                            pub_url,
-                            data={"creation_id": creation_id, "access_token": token},
-                            timeout=25,
-                        )
-                        res2 = json.loads(body2) if body2 else {}
-                        if st2 < 400 and res2.get("id"):
-                            ig_media_id = str(res2["id"])
+                        if container_failed_msg:
+                            errors.append(f"Instagram Reels processamento: {container_failed_msg}")
                         else:
-                            errors.append(f"Instagram publish: {(res2.get('error') or {}).get('message') or body2[:200]}")
+                            pub_url = f"{GRAPH_API_BASE_URL}/{ig_user_id}/media_publish"
+                            st2, body2 = _http_request(
+                                "POST",
+                                pub_url,
+                                data={"creation_id": creation_id, "access_token": token},
+                                timeout=35,
+                            )
+                            res2 = json.loads(body2) if body2 else {}
+                            if st2 < 400 and res2.get("id"):
+                                ig_media_id = str(res2["id"])
+                            else:
+                                errors.append(f"Instagram publish: {(res2.get('error') or {}).get('message') or body2[:200]}")
                 except Exception as exc:
                     errors.append(f"Instagram: {exc}")
 
@@ -1123,8 +1144,37 @@ class MetaOrganicEngine:
 
     @staticmethod
     def run_scheduled_organic_cycle() -> Dict[str, Any]:
-        """Executado pelo Swarm para gerar conteúdo orgânico diário e publicar no Instagram + Facebook."""
+        """Executado pelo Swarm/Cron para gerar Reels Vlog (ou arte HD fallback) e publicar no Instagram + Facebook."""
         auto_pub = os.getenv("META_ORGANIC_AUTO_PUBLISH", "false").strip().lower() == "true"
+        mode = os.getenv("META_AUTOPILOT_MODE", "reels").strip().lower()
+
+        # Prioriza Fábrica Automática de Reels Vlog (.mp4) se FFmpeg + edge-tts + Pillow estiverem ativos
+        if mode != "image":
+            try:
+                from auto_reels_factory import create_and_publish_reels, is_reels_factory_ready
+
+                ready, _ = is_reels_factory_ready()
+                if ready:
+                    res = create_and_publish_reels(channel="BOTH", auto_publish=auto_pub)
+                    if res.get("success"):
+                        status = MetaOrganicEngine.get_status()
+                        triggers = {t["keyword"]: t["dm_message"] for t in MetaOrganicEngine.list_triggers() if t.get("active")}
+                        return {
+                            "agent": "SOCIAL-5",
+                            "mode": "reels",
+                            "ai_provider": (res.get("post") or {}).get("ai_provider"),
+                            "generated_post_id": (res.get("post") or {}).get("id"),
+                            "auto_publish": auto_pub,
+                            "media_url": (res.get("render") or {}).get("media_url"),
+                            "publish_result": res.get("publish_result"),
+                            "auto_dm_triggers": triggers,
+                            "total_comments_handled": status.get("total_interactions", 0),
+                            "published_posts": status.get("published_posts", 0),
+                            "queued_posts": status.get("queued_posts", 0),
+                        }
+            except Exception as exc:
+                logger.warning(f"Fallback para imagem HD após erro na Fábrica de Reels: {exc}")
+
         media_url = MetaOrganicEngine._pick_next_public_creative_url()
         gen = MetaOrganicEngine.generate_organic_post(
             pillar="MESCLAGEM_E_LUCRO",
@@ -1138,10 +1188,12 @@ class MetaOrganicEngine:
         triggers = {t["keyword"]: t["dm_message"] for t in MetaOrganicEngine.list_triggers() if t.get("active")}
         return {
             "agent": "SOCIAL-5",
+            "mode": "image",
             "ai_provider": gen.get("ai_provider"),
             "generated_post_id": (gen.get("post") or {}).get("id"),
             "auto_publish": auto_pub,
             "media_url": media_url,
+            "publish_result": gen.get("publish_result"),
             "auto_dm_triggers": triggers,
             "total_comments_handled": status.get("total_interactions", 0),
             "published_posts": status.get("published_posts", 0),
