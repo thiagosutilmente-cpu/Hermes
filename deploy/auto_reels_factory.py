@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
 # ==============================================================================
-# RADAR COORDINATOR - FÁBRICA DE REELS "EMPRESA GRANDE" (TELA DIVIDIDA + MESCLAGEM)
+# RADAR COORDINATOR - ESTÚDIO V3 (PESQUISA + ELEVENLABS + B-ROLL + CORTES VIVOS)
 # ==============================================================================
-# Padrão UGC Split-Screen de alta conversão (estilo agência / Reels virais):
-#   - TOPO (35% - 720x448): Influencer falando (vídeo real em assets/influencers/
-#     ou apresentador realista em assets/reels_presenter/) + onda de voz ao vivo
-#   - DIVISÓRIA CENTRAL: Legendas dinâmicas em negrito sincronizadas palavra a palavra
-#   - BASE (65% - 720x832): Demonstração animada em 4 telas com transição swipe:
-#       1) Dor: corrida isolada em 1 app só (lucro travado)
-#       2) Mesclagem Multi-App ao vivo (iFood + 99/Uber na mesma direção somando R$/km)
-#       3) Conta na ponta do lápis (Sem Mesclagem vs Com Radar = +R$/dia no bolso)
-#       4) Final Comentário -> Direct automático ("Comenta MESCLA")
+# Padrão agência profissional 100% automatizado na VPS usando 1 única FAL_KEY:
+#   1) Pesquisa + Torneio de 3 Ganchos (CreativeDirectorV3 + Instagram/Asaas Insights)
+#   2) Voz Humana Expressiva (ElevenLabs Multilingual v2 via fal.ai, fallback edge-tts)
+#   3) Influencer Real Falando (Kling Avatar v2 via fal.ai) + Biblioteca Cinema B-Roll
+#   4) Edição Dinâmica em 5 Cortes sincronizados com o áudio:
+#        Cut 1: B-Roll em movimento TOPO + Influencer BASE + Banner Amarelo/Preto
+#        Cut 2: Influencer TELA CHEIA (jump cut dinâmico) + Legendas amarelas
+#        Cut 3: B-Roll escuro em movimento + Cartão translúcido Mesclagem Multi-App
+#        Cut 4: Preço antigo RISCADO EM VERMELHO -> R$/km Mesclado + Selo Multiplicador
+#        Cut 5: Influencer TELA CHEIA + CTA Amarelo "COMENTE MESCLA" + Seguir perfil
+#   5) Trilha sonora sutil de estúdio (112 BPM) + áudio normalizado + Reels Publish
 # ==============================================================================
 
 import argparse
@@ -19,7 +21,6 @@ import inspect
 import json
 import logging
 import os
-import random
 import re
 import shutil
 import subprocess
@@ -37,16 +38,12 @@ logging.basicConfig(
     level=logging.INFO,
     format="[%(asctime)s] %(levelname)s %(name)s: %(message)s",
 )
-logger = logging.getLogger("AutoReelsFactory")
+logger = logging.getLogger("AutoReelsFactoryV3")
 
 
 def load_env_file() -> None:
     """Carrega variáveis do .env da VPS sem sobrescrever variáveis já exportadas."""
-    candidates = [
-        "/root/jarvis_backend/.env",
-        os.path.join(BASE_DIR, ".env"),
-    ]
-    for path in candidates:
+    for path in ("/root/jarvis_backend/.env", os.path.join(BASE_DIR, ".env")):
         if not os.path.isfile(path):
             continue
         try:
@@ -79,22 +76,10 @@ try:
 except ImportError:
     edge_tts = None
 
-try:
-    from ai_marketing_provider import (
-        _extract_json_payload,
-        generate_text as ai_generate_text,
-    )
-except Exception:
-    _extract_json_payload = None
-    ai_generate_text = None
-
 VIDEO_W = 720
 VIDEO_H = 1280
-TOP_H = 448
-BOTTOM_H = VIDEO_H - TOP_H  # 832
 VIDEO_FPS = 30
 
-# Todos os pilares agora giram em torno do grande diferencial: MESCLAGEM MULTI-APP + LUCRO REAL
 PILLARS = [
     "MESCLAGEM_IFOOD_99",
     "MESCLAGEM_DOBRO_LUCRO",
@@ -103,145 +88,7 @@ PILLARS = [
     "MESCLAGEM_7_DIAS_GRATIS",
 ]
 
-# Vozes neurais PT-BR validadas na VPS (AntonioNeural é a mais estável e natural)
-BR_VOICES = [
-    "pt-BR-AntonioNeural",
-    "pt-BR-FabioNeural",
-]
-
-HIGHLIGHT_WORDS = {
-    "MESCLA", "MESCLAGEM", "MESCLANDO", "MESCLAR", "R$", "KM", "LUCRO",
-    "DOBRO", "RADAR", "GRÁTIS", "GRATIS", "PIX", "IFOOD", "UBER", "99",
-    "FONE", "BOLSO", "DIREÇÃO", "DIRECAO", "DINHEIRO", "DIRECT",
-}
-
-FALLBACK_VLOGS: Dict[str, Dict[str, str]] = {
-    "MESCLAGEM_IFOOD_99": {
-        "title": "Como a Mesclagem dobra seu ganho por km",
-        "single_app": "iFood • 4,8 km",
-        "single_val": "R$ 11,50",
-        "single_rate": "R$ 2,39 / km",
-        "route1_app": "iFood",
-        "route1_desc": "Restaurante Centro → Pinheiros",
-        "route1_val": "R$ 13,50",
-        "route2_app": "99 / Uber",
-        "route2_desc": "Entrega mesma rota (+600m)",
-        "route2_val": "R$ 15,00",
-        "merged_total": "R$ 28,50",
-        "merged_km": "5,2 km totais",
-        "merged_rate": "R$ 5,48 / km",
-        "without_day": "R$ 145 / turno",
-        "with_day": "R$ 295 / turno",
-        "extra_gain": "+R$ 150 A MAIS / DIA",
-        "spoken_script": (
-            "Quem faz trezentos no dia não roda um app só. "
-            "Tocou treze e cinquenta no iFood e quinze na 99 pro mesmo bairro: o Radar Coordinator cruza as rotas e avisa no fone, vinte e oito e cinquenta em cinco km! "
-            "Quer sete dias grátis? Comenta MESCLA!"
-        ),
-        "cta_keyword": "MESCLA",
-        "caption_hook": "Rodar 1 app só trava seu lucro. Olha o que a Mesclagem faz em 5 km:",
-    },
-    "MESCLAGEM_DOBRO_LUCRO": {
-        "title": "Mesma gasolina, o dobro de dinheiro no bolso",
-        "single_app": "Uber Flash • 5,4 km",
-        "single_val": "R$ 12,00",
-        "single_rate": "R$ 2,22 / km",
-        "route1_app": "Uber",
-        "route1_desc": "Coleta Paulista → Vila Mariana",
-        "route1_val": "R$ 14,00",
-        "route2_app": "iFood",
-        "route2_desc": "Pedido na mesma avenida (+500m)",
-        "route2_val": "R$ 16,50",
-        "merged_total": "R$ 30,50",
-        "merged_km": "5,9 km totais",
-        "merged_rate": "R$ 5,17 / km",
-        "without_day": "R$ 150 / turno",
-        "with_day": "R$ 310 / turno",
-        "extra_gain": "+R$ 160 A MAIS / DIA",
-        "spoken_script": (
-            "Mesma moto e mesma gasolina, mas o dobro no bolso. "
-            "O Radar Coordinator lê iFood, 99 e Uber juntos e fala no seu fone quando duas entregas encaixam na mesma avenida: trinta reais em menos de seis km! "
-            "Comenta MESCLA pra liberar sete dias grátis."
-        ),
-        "cta_keyword": "MESCLA",
-        "caption_hook": "Mesma moto, mesma gasolina, o dobro de lucro com Mesclagem Multi-App.",
-    },
-    "MESCLAGEM_SEM_ATRASO": {
-        "title": "Mesclagem segura sem atrasar e sem cair nota",
-        "single_app": "99 Entrega • 4,5 km",
-        "single_val": "R$ 10,80",
-        "single_rate": "R$ 2,40 / km",
-        "route1_app": "99",
-        "route1_desc": "Coleta Moema → Brooklin",
-        "route1_val": "R$ 12,50",
-        "route2_app": "iFood",
-        "route2_desc": "Mesmo corredor (+450m desvio)",
-        "route2_val": "R$ 14,50",
-        "merged_total": "R$ 27,00",
-        "merged_km": "4,9 km totais",
-        "merged_rate": "R$ 5,51 / km",
-        "without_day": "R$ 140 / turno",
-        "with_day": "R$ 285 / turno",
-        "extra_gain": "+R$ 145 A MAIS / DIA",
-        "spoken_script": (
-            "Mesclar no chutômetro dá atraso, mas com cálculo exato dá lucro limpo. "
-            "O Radar Coordinator mede o desvio em metros e só libera no fone quando duas entregas vão pro mesmo corredor pagando cinco e cinquenta o km! "
-            "Comenta RADAR pros sete dias grátis."
-        ),
-        "cta_keyword": "RADAR",
-        "caption_hook": "Mesclar no chutômetro dá atraso. Com cálculo em metros no fone, dá lucro limpo.",
-    },
-    "MESCLAGEM_CHUVA_PICO": {
-        "title": "Horário de pico + Mesclagem = R$ 6 por km",
-        "single_app": "iFood Pico • 5,0 km",
-        "single_val": "R$ 14,00",
-        "single_rate": "R$ 2,80 / km",
-        "route1_app": "iFood",
-        "route1_desc": "Almoço Centro → Bela Vista",
-        "route1_val": "R$ 16,00",
-        "route2_app": "Uber",
-        "route2_desc": "Pacote na mesma rua (+550m)",
-        "route2_val": "R$ 17,00",
-        "merged_total": "R$ 33,00",
-        "merged_km": "5,4 km totais",
-        "merged_rate": "R$ 6,11 / km",
-        "without_day": "R$ 165 / turno",
-        "with_day": "R$ 340 / turno",
-        "extra_gain": "+R$ 175 A MAIS / DIA",
-        "spoken_script": (
-            "No pico e na chuva uma mesclagem certa paga três corridas comuns. "
-            "Dezesseis no iFood mais dezessete na Uber pro mesmo destino: trinta e três reais em cinco km direto no aviso do fone! "
-            "Comenta CHUVA pra testar sete dias grátis."
-        ),
-        "cta_keyword": "CHUVA",
-        "caption_hook": "No pico e na chuva, 1 mesclagem certa paga mais que 3 corridas comuns.",
-    },
-    "MESCLAGEM_7_DIAS_GRATIS": {
-        "title": "1 única mesclagem já paga o app da semana toda",
-        "single_app": "Corrida comum • 5,1 km",
-        "single_val": "R$ 11,20",
-        "single_rate": "R$ 2,19 / km",
-        "route1_app": "iFood",
-        "route1_desc": "Entrega 1 → Zona Sul",
-        "route1_val": "R$ 15,00",
-        "route2_app": "99",
-        "route2_desc": "Entrega 2 mesma via (+400m)",
-        "route2_val": "R$ 14,00",
-        "merged_total": "R$ 29,00",
-        "merged_km": "5,3 km totais",
-        "merged_rate": "R$ 5,47 / km",
-        "without_day": "R$ 140 / turno",
-        "with_day": "R$ 290 / turno",
-        "extra_gain": "+R$ 150 A MAIS / DIA",
-        "spoken_script": (
-            "O plano semanal do Radar Coordinator custa vinte e cinco reais no PIX. "
-            "Em uma única mesclagem de duas rotas no mesmo sentido você já tira vinte e nove reais em cinco km — e ainda testa sete dias grátis! "
-            "Comenta QUERO pro link no Direct."
-        ),
-        "cta_keyword": "QUERO",
-        "caption_hook": "1 mesclagem inteligente já paga a semana inteira do app. Teste 7 dias grátis:",
-    },
-}
+BR_FALLBACK_VOICES = ["pt-BR-AntonioNeural", "pt-BR-FabioNeural"]
 
 
 def get_public_base_url() -> str:
@@ -258,12 +105,18 @@ def get_generated_dir() -> str:
     return local
 
 
+def get_broll_library_dir() -> str:
+    preferred = "/var/www/html/assets/broll_library"
+    if os.path.isdir("/var/www/html") and os.access("/var/www/html", os.W_OK):
+        os.makedirs(preferred, exist_ok=True)
+        return preferred
+    local = os.path.join(BASE_DIR, "assets", "broll_library")
+    os.makedirs(local, exist_ok=True)
+    return local
+
+
 def find_top_media_sources() -> Tuple[List[str], List[str]]:
-    """
-    Busca vídeos reais de influencer (assets/influencers/) com prioridade máxima.
-    Caso não existam ainda, usa os apresentadores realistas (assets/reels_presenter/)
-    ou cenas POV (assets/reels_bg/).
-    """
+    """Retorna (influencer_videos, presenter_images)."""
     inf_dirs = [
         "/var/www/html/assets/influencers",
         "/root/jarvis_backend/assets/influencers",
@@ -273,267 +126,148 @@ def find_top_media_sources() -> Tuple[List[str], List[str]]:
         "/var/www/html/assets/reels_presenter",
         "/root/jarvis_backend/assets/reels_presenter",
         os.path.join(BASE_DIR, "assets", "reels_presenter"),
-        "/var/www/html/assets/reels_bg",
-        "/root/jarvis_backend/assets/reels_bg",
-        os.path.join(BASE_DIR, "assets", "reels_bg"),
     ]
-
-    influencer_videos: List[str] = []
+    videos: List[str] = []
     seen_v = set()
     for d in inf_dirs:
         if os.path.isdir(d):
             for f in sorted(os.listdir(d)):
-                low = f.lower()
-                if low.endswith((".mp4", ".mov", ".mkv")) and f not in seen_v:
+                if f.lower().endswith((".mp4", ".mov", ".mkv")) and f not in seen_v:
                     full = os.path.join(d, f)
                     if os.path.getsize(full) > 50_000:
-                        influencer_videos.append(full)
+                        videos.append(full)
                         seen_v.add(f)
 
-    presenter_images: List[str] = []
+    images: List[str] = []
     seen_i = set()
     for d in pres_dirs:
         if os.path.isdir(d):
             for f in sorted(os.listdir(d)):
-                low = f.lower()
-                if low.endswith((".jpg", ".jpeg", ".png")) and f not in seen_i:
+                if f.lower().endswith((".jpg", ".jpeg", ".png")) and f not in seen_i:
                     full = os.path.join(d, f)
                     if os.path.getsize(full) > 20_000:
-                        presenter_images.append(full)
+                        images.append(full)
                         seen_i.add(f)
+    return videos, images
 
-    return influencer_videos, presenter_images
+
+def find_street_bg_images() -> List[str]:
+    bg_dirs = [
+        "/var/www/html/assets/reels_bg",
+        "/root/jarvis_backend/assets/reels_bg",
+        os.path.join(BASE_DIR, "assets", "reels_bg"),
+    ]
+    images: List[str] = []
+    seen = set()
+    for d in bg_dirs:
+        if os.path.isdir(d):
+            for f in sorted(os.listdir(d)):
+                if f.lower().endswith((".jpg", ".jpeg", ".png")) and f not in seen:
+                    full = os.path.join(d, f)
+                    if os.path.getsize(full) > 20_000:
+                        images.append(full)
+                        seen.add(f)
+    return images
 
 
 def is_reels_factory_ready() -> Tuple[bool, str]:
-    if not shutil.which("ffmpeg"):
-        return False, "ffmpeg não instalado"
-    if not shutil.which("ffprobe"):
-        return False, "ffprobe não instalado"
+    if not shutil.which("ffmpeg") or not shutil.which("ffprobe"):
+        return False, "ffmpeg/ffprobe não instalado"
     if Image is None:
         return False, "Pillow não instalado"
-    if edge_tts is None:
-        return False, "edge-tts não instalado"
     inf_vids, pres_imgs = find_top_media_sources()
-    if not inf_vids and not pres_imgs:
-        return False, "nenhuma mídia de apresentador encontrada em assets/reels_presenter ou assets/influencers"
+    bg_imgs = find_street_bg_images()
+    if not inf_vids and not pres_imgs and not bg_imgs:
+        return False, "nenhuma mídia encontrada em assets/reels_presenter ou assets/reels_bg"
     return True, "ok"
 
 
-def pick_pillar(preferred: Optional[str] = None) -> str:
-    if preferred and preferred.upper() in PILLARS:
-        return preferred.upper()
-    slot = int(time.time() // 21600)
-    return PILLARS[slot % len(PILLARS)]
-
-
-def generate_mesclagem_script(
-    pillar: str,
-    intelligence_brief: str = "",
-) -> Tuple[Dict[str, str], str]:
-    """Gera roteiro inédito estilo Influencer UGC focado 100% em Mesclagem Multi-App orientado por dados reais."""
-    fallback = dict(FALLBACK_VLOGS.get(pillar, FALLBACK_VLOGS["MESCLAGEM_IFOOD_99"]))
-    plans_url = f"{get_public_base_url()}/#planos"
-
-    def _build_caption(hook: str, kw: str, merged_total: str, merged_rate: str) -> str:
-        return (
-            f"{hook}\n\n"
-            f"Com a Mesclagem Inteligente do Radar Coordinator você combina rotas do iFood, 99 e Uber na mesma direção "
-            f"(ex.: {merged_total} = {merged_rate}) com aviso direto no fone — sem clique automático e sem risco de bloqueio.\n\n"
-            f"Comenta \"{kw}\" aqui embaixo que eu te mando o link dos 7 dias grátis no Direct agora!\n"
-            f"Ou acesse direto: {plans_url}\n\n"
-            "#motoboy #entregador #ifood #ubermoto #99moto #mesclagem #radarcoordinator"
-        )
-
-    fallback["caption"] = _build_caption(
-        fallback["caption_hook"],
-        fallback["cta_keyword"],
-        fallback["merged_total"],
-        fallback["merged_rate"],
-    )
-
-    if ai_generate_text is None or _extract_json_payload is None:
-        return fallback, "fallback"
-
-    system_prompt = (
-        "Você é um diretor de growth e criador de conteúdo brasileiro top de marketing de performance (estilo Reels com microfone de lapela). "
-        "Você divulga o aplicativo Android Radar Coordinator focado no seu maior diferencial de lucro: "
-        "MESCLAGEM INTELIGENTE MULTI-APP (combinar entregas do iFood, 99 e Uber na mesma direção com aviso no fone de ouvido, "
-        "calculando o desvio em metros e o R$/km combinado sem clique automático, 7 dias grátis, Semanal R$ 25 no PIX). "
-        "Ritmo ágil, prova numérica real, gancho nos 2 primeiros segundos, zero clichê. "
-        "Use sempre os dados reais de performance informados para melhorar retenção e comentários. "
-        "Responda EXCLUSIVAMENTE com um objeto JSON válido."
-    )
-    brief_block = f"\nINTELIGÊNCIA DE MERCADO E MÉTRICAS REAIS DA CONTA:\n{intelligence_brief}\n" if intelligence_brief else ""
-    user_prompt = (
-        f"Crie 1 roteiro inédito de Reels focado no tema: {pillar}.\n"
-        f"{brief_block}\n"
-        "Retorne JSON com exatamente estas chaves:\n"
-        "{\n"
-        '  "title": "título curto até 46 chars",\n'
-        '  "single_app": "ex: iFood • 4,8 km",\n'
-        '  "single_val": "ex: R$ 11,50",\n'
-        '  "single_rate": "ex: R$ 2,39 / km",\n'
-        '  "route1_app": "iFood ou Uber ou 99",\n'
-        '  "route1_desc": "ex: Centro → Pinheiros",\n'
-        '  "route1_val": "ex: R$ 13,50",\n'
-        '  "route2_app": "99 ou Uber ou iFood (diferente da rota 1)",\n'
-        '  "route2_desc": "ex: Mesma direção (+550m)",\n'
-        '  "route2_val": "ex: R$ 15,00",\n'
-        '  "merged_total": "soma exata de route1_val + route2_val, ex: R$ 28,50",\n'
-        '  "merged_km": "ex: 5,2 km totais",\n'
-        '  "merged_rate": "ex: R$ 5,48 / km",\n'
-        '  "without_day": "ex: R$ 145 / turno",\n'
-        '  "with_day": "ex: R$ 295 / turno",\n'
-        '  "extra_gain": "ex: +R$ 150 A MAIS / DIA",\n'
-        '  "spoken_script": "narração curta e eletrizante de 36 a 48 palavras (14 a 18 segundos), tom de influenciador falando direto pra câmera, citando os valores reais da mesclagem por extenso natural, SEM emojis, SEM hashtags, SEM URLs, fechando chamando para comentar a palavra-chave",\n'
-        '  "caption_hook": "primeira frase forte da legenda até 105 chars",\n'
-        '  "cta_keyword": "uma palavra entre MESCLA, MOTO, RADAR, CHUVA, QUERO"\n'
-        "}"
-    )
-
-    res = ai_generate_text(
-        system_prompt=system_prompt,
-        user_prompt=user_prompt,
-        fast=False,
-        json_mode=True,
-        temperature=0.78,
-    )
-    if not res.get("ok") or not res.get("text"):
-        logger.warning(f"IA indisponível ({res.get('error')}), usando roteiro fallback de Mesclagem.")
-        return fallback, "fallback"
-
-    try:
-        parsed = _extract_json_payload(res["text"])
-        if not isinstance(parsed, dict):
-            raise ValueError("JSON inválido")
-
-        spoken = re.sub(r"\s+", " ", str(parsed.get("spoken_script") or "")).strip()
-        spoken = re.sub(r"[#@]\w+", "", spoken).strip()
-        if len(spoken.split()) < 26:
-            raise ValueError("spoken_script curto demais")
-
-        cta_kw = re.sub(r"[^A-Z0-9]", "", str(parsed.get("cta_keyword") or fallback["cta_keyword"]).upper())
-        if cta_kw not in ("MESCLA", "MOTO", "RADAR", "CHUVA", "QUERO", "LINK"):
-            cta_kw = fallback["cta_keyword"]
-
-        merged = dict(fallback)
-        for k in (
-            "title", "single_app", "single_val", "single_rate",
-            "route1_app", "route1_desc", "route1_val",
-            "route2_app", "route2_desc", "route2_val",
-            "merged_total", "merged_km", "merged_rate",
-            "without_day", "with_day", "extra_gain", "caption_hook",
-        ):
-            val = str(parsed.get(k) or "").strip()
-            if val:
-                merged[k] = val[:44]
-
-        merged["spoken_script"] = spoken
-        merged["cta_keyword"] = cta_kw
-        merged["caption"] = _build_caption(
-            merged["caption_hook"],
-            cta_kw,
-            merged["merged_total"],
-            merged["merged_rate"],
-        )
-        return merged, str(res.get("provider") or "gemini")
-    except Exception as exc:
-        logger.warning(f"Erro ao interpretar roteiro ({exc}), usando fallback.")
-        return fallback, "fallback"
-
-
-async def _synthesize_edge_tts(
-    text: str,
-    out_mp3: str,
-    voice: str,
-    rate: str = "+9%",
-) -> List[Tuple[float, float, str]]:
-    sig = inspect.signature(edge_tts.Communicate.__init__)
-    kwargs: Dict[str, Any] = {"text": text, "voice": voice, "rate": rate}
-    if "boundary" in sig.parameters:
-        kwargs["boundary"] = "WordBoundary"
-
-    communicator = edge_tts.Communicate(**kwargs)
-    word_events: List[Tuple[float, float, str]] = []
-    sentence_events: List[Tuple[float, float, str]] = []
-
-    with open(out_mp3, "wb") as audio_file:
-        async for chunk in communicator.stream():
-            ctype = chunk.get("type")
-            if ctype == "audio":
-                audio_file.write(chunk["data"])
-            elif ctype == "WordBoundary":
-                start_s = float(chunk.get("offset", 0)) / 10_000_000.0
-                dur_s = float(chunk.get("duration", 0)) / 10_000_000.0
-                wtext = str(chunk.get("text") or "").strip()
-                if wtext:
-                    word_events.append((start_s, start_s + max(dur_s, 0.12), wtext))
-            elif ctype == "SentenceBoundary":
-                start_s = float(chunk.get("offset", 0)) / 10_000_000.0
-                dur_s = float(chunk.get("duration", 0)) / 10_000_000.0
-                stext = str(chunk.get("text") or "").strip()
-                if stext:
-                    sentence_events.append((start_s, start_s + max(dur_s, 0.4), stext))
-
-    if word_events:
-        return word_events
-
-    if sentence_events:
-        derived: List[Tuple[float, float, str]] = []
-        for s_start, s_end, s_text in sentence_events:
-            words = s_text.split()
-            if not words:
-                continue
-            total_chars = sum(max(len(w), 2) for w in words)
-            cur = s_start
-            span = max(s_end - s_start, 0.3)
-            for w in words:
-                w_dur = span * (max(len(w), 2) / total_chars)
-                derived.append((cur, cur + w_dur, w))
-                cur += w_dur
-        return derived
-
-    return []
-
-
-def synthesize_voiceover(text: str, out_mp3: str) -> Tuple[List[Tuple[float, float, str]], str]:
-    last_err = None
-    for voice in BR_VOICES:
-        try:
-            words = asyncio.run(_synthesize_edge_tts(text, out_mp3, voice=voice, rate="+9%"))
-            if os.path.isfile(out_mp3) and os.path.getsize(out_mp3) > 5_000:
-                return words, voice
-        except Exception as exc:
-            last_err = exc
-            logger.warning(f"Falha na voz {voice}: {exc}")
-    raise RuntimeError(f"Falha ao sintetizar voz brasileira via edge-tts: {last_err}")
-
-
 def probe_duration(media_path: str) -> float:
-    cmd = [
-        "ffprobe", "-v", "error",
-        "-show_entries", "format=duration",
-        "-of", "default=noprint_wrappers=1:nokey=1",
-        media_path,
-    ]
-    out = subprocess.check_output(cmd, text=True, timeout=15).strip()
+    out = subprocess.check_output(
+        [
+            "ffprobe", "-v", "error",
+            "-show_entries", "format=duration",
+            "-of", "default=noprint_wrappers=1:nokey=1",
+            media_path,
+        ],
+        text=True,
+        timeout=15,
+    ).strip()
     return max(float(out), 1.0)
 
 
 def has_audio_stream(media_path: str) -> bool:
-    cmd = [
-        "ffprobe", "-v", "error",
-        "-select_streams", "a",
-        "-show_entries", "stream=codec_type",
-        "-of", "default=noprint_wrappers=1:nokey=1",
-        media_path,
-    ]
     try:
-        out = subprocess.check_output(cmd, text=True, timeout=10).strip()
+        out = subprocess.check_output(
+            [
+                "ffprobe", "-v", "error",
+                "-select_streams", "a",
+                "-show_entries", "stream=codec_type",
+                "-of", "default=noprint_wrappers=1:nokey=1",
+                media_path,
+            ],
+            text=True,
+            timeout=10,
+        ).strip()
         return bool(out)
     except Exception:
         return False
+
+
+async def _synthesize_edge_tts(text: str, out_mp3: str, voice: str) -> List[Tuple[float, float, str]]:
+    sig = inspect.signature(edge_tts.Communicate.__init__)
+    kwargs: Dict[str, Any] = {"text": text, "voice": voice, "rate": "+10%"}
+    if "boundary" in sig.parameters:
+        kwargs["boundary"] = "WordBoundary"
+    comm = edge_tts.Communicate(**kwargs)
+    words: List[Tuple[float, float, str]] = []
+    with open(out_mp3, "wb") as f:
+        async for chunk in comm.stream():
+            ctype = chunk.get("type")
+            if ctype == "audio":
+                f.write(chunk["data"])
+            elif ctype == "WordBoundary":
+                st = float(chunk.get("offset", 0)) / 10_000_000.0
+                du = float(chunk.get("duration", 0)) / 10_000_000.0
+                wt = str(chunk.get("text") or "").strip()
+                if wt:
+                    words.append((st, st + max(du, 0.12), wt))
+    return words
+
+
+def synthesize_studio_voice(
+    text: str,
+    out_mp3: str,
+    allow_fal: bool = True,
+) -> Tuple[List[Tuple[float, float, str]], str]:
+    """
+    Prioriza voz humana expressiva ElevenLabs via fal.ai (~R$ 0,18/vídeo).
+    Faz fallback automático para edge-tts PT-BR se FAL_KEY ausente ou falhar.
+    """
+    if allow_fal and os.getenv("FAL_KEY", "").strip():
+        try:
+            from fal_avatar_engine import generate_elevenlabs_voice
+
+            el_res = generate_elevenlabs_voice(text=text, out_mp3_path=out_mp3)
+            if el_res.get("ok") and os.path.isfile(out_mp3):
+                logger.info(f"Voz humana {el_res.get('voice')} gerada em {el_res.get('elapsed_seconds')}s!")
+                return [], str(el_res.get("voice") or "ElevenLabs")
+            logger.warning(f"ElevenLabs indisponível ({el_res.get('error')}); usando edge-tts PT-BR.")
+        except Exception as exc:
+            logger.warning(f"Fallback edge-tts após erro ElevenLabs: {exc}")
+
+    if edge_tts is None:
+        raise RuntimeError("Nem ElevenLabs nem edge-tts disponíveis para gerar áudio.")
+
+    last_err = None
+    for voice in BR_FALLBACK_VOICES:
+        try:
+            words = asyncio.run(_synthesize_edge_tts(text, out_mp3, voice))
+            if os.path.isfile(out_mp3) and os.path.getsize(out_mp3) > 5_000:
+                return words, voice
+        except Exception as exc:
+            last_err = exc
+    raise RuntimeError(f"Falha ao sintetizar voz: {last_err}")
 
 
 def _fmt_ass_time(sec: float) -> str:
@@ -549,32 +283,33 @@ def _fmt_ass_time(sec: float) -> str:
     return f"{h}:{m:02d}:{si:02d}.{cs:02d}"
 
 
-def _style_split_caption(words: List[str]) -> str:
-    """Estilo limpo de empresa grande: texto preto forte na barra branca + destaque verde escuro em valores."""
-    styled: List[str] = []
-    for w in words:
-        safe = w.replace("{", "").replace("}", "").replace("\\", "")
-        clean = re.sub(r"[^A-Z0-9$ÁÉÍÓÚÂÊÔÃÕÇ]", "", safe.upper())
-        if clean in HIGHLIGHT_WORDS or "R$" in safe.upper() or any(ch.isdigit() for ch in clean):
-            # Verde esmeralda forte para contraste alto no fundo branco (#008A45 -> BGR &H00458A00&)
-            styled.append(r"{\c&H00458A00&}" + safe + r"{\c&H00121619&}")
-        else:
-            styled.append(safe)
-    return " ".join(styled)
-
-
-def build_ass_subtitles(
+def build_viral_yellow_subtitles(
     word_timings: List[Tuple[float, float, str]],
     full_text: str,
     total_duration: float,
     out_ass_path: str,
 ) -> None:
-    """Legendas limpas centralizadas logo abaixo do apresentador (faixa branca y=462..526, padrão Vídeo 2)."""
+    """Legendas virais amarelas grandes (#FFE600) com contorno preto grosso estilo Vídeo 2."""
     if not word_timings:
         raw_words = full_text.split()
         if raw_words:
-            step = max((total_duration - 0.3) / len(raw_words), 0.16)
-            word_timings = [(i * step, (i + 1) * step, w) for i, w in enumerate(raw_words)]
+            # Distribuição ponderada por tamanho de palavra + pausas de pontuação (sincronia natural para ElevenLabs)
+            weights = []
+            for w in raw_words:
+                base_w = max(len(w), 2.5)
+                if w.endswith((".", "!", "?", ":")):
+                    base_w += 4.5
+                elif w.endswith((",", ";")):
+                    base_w += 2.2
+                weights.append(base_w)
+            total_w = sum(weights) or 1.0
+            usable = max(total_duration - 0.35, 1.0)
+            cur = 0.08
+            word_timings = []
+            for w, wt in zip(raw_words, weights):
+                dur = usable * (wt / total_w)
+                word_timings.append((cur, cur + dur, w))
+                cur += dur
 
     chunks: List[Tuple[float, float, List[str]]] = []
     cur_words: List[str] = []
@@ -585,7 +320,7 @@ def build_ass_subtitles(
     for w_start, w_end, w_text in word_timings:
         if not cur_words:
             cur_start = w_start
-        will_exceed = (len(cur_words) >= 3) or (cur_chars + len(w_text) > 19)
+        will_exceed = (len(cur_words) >= 2 and cur_chars + len(w_text) > 13) or (len(cur_words) >= 3)
         if cur_words and will_exceed:
             chunks.append((cur_start, max(cur_end, w_start), cur_words))
             cur_words = [w_text]
@@ -603,9 +338,9 @@ def build_ass_subtitles(
             cur_chars = 0
 
     if cur_words:
-        chunks.append((cur_start, min(cur_end + 0.25, total_duration), cur_words))
+        chunks.append((cur_start, min(cur_end + 0.2, total_duration), cur_words))
 
-    # Alignment=8 (topo-centro), MarginV=464 -> posiciona exatamente na faixa limpa abaixo da divisória!
+    # Amarelo vibrante (#FFE600 -> BGR &H0000E6FF&) com contorno preto espesso
     header = (
         "[Script Info]\n"
         "ScriptType: v4.00+\n"
@@ -617,8 +352,8 @@ def build_ass_subtitles(
         "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, "
         "Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, "
         "Alignment, MarginL, MarginR, MarginV, Encoding\n"
-        "Style: SplitCap,DejaVu Sans,46,&H00121619,&H00458A00,&H00FFFFFF,&H00000000,"
-        "-1,0,0,0,100,100,0,0,1,3,0,8,36,36,464,1\n\n"
+        "Style: ViralCap,DejaVu Sans,54,&H0000E6FF,&H00FFFFFF,&H00060606,&H90000000,"
+        "-1,0,0,0,100,100,0,0,1,7,3,2,36,36,415,1\n\n"
         "[Events]\n"
         "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n"
     )
@@ -626,12 +361,12 @@ def build_ass_subtitles(
     lines = [header]
     for idx, (c_start, c_end, words) in enumerate(chunks):
         if idx + 1 < len(chunks):
-            c_end = min(c_end + 0.08, chunks[idx + 1][0])
+            c_end = min(c_end + 0.05, chunks[idx + 1][0])
         if c_end <= c_start:
-            c_end = c_start + 0.18
-        styled = _style_split_caption(words)
+            c_end = c_start + 0.16
+        text_up = " ".join(words).upper().replace("{", "").replace("}", "").replace("\\", "")
         lines.append(
-            f"Dialogue: 0,{_fmt_ass_time(c_start)},{_fmt_ass_time(c_end)},SplitCap,,0,0,0,,{styled}\n"
+            f"Dialogue: 0,{_fmt_ass_time(c_start)},{_fmt_ass_time(c_end)},ViralCap,,0,0,0,,{text_up}\n"
         )
 
     with open(out_ass_path, "w", encoding="utf-8") as f:
@@ -660,371 +395,417 @@ def _load_font(size: int, bold: bool = True):
     return ImageFont.load_default()
 
 
-def _new_clean_canvas() -> Tuple[Any, Any]:
-    """Cria fundo branco moderno estilo empresa grande (#F5F7FA) com leve grid de pontos e barra superior verde."""
-    img = Image.new("RGB", (VIDEO_W, BOTTOM_H), (245, 247, 250))
-    draw = ImageDraw.Draw(img)
-    # Linha fina esmeralda separando o apresentador da área de prova
-    draw.rectangle([0, 0, VIDEO_W, 5], fill=(0, 214, 108))
-    # Pontilhado sutil fintech
-    for x in range(28, VIDEO_W, 36):
-        for y in range(110, BOTTOM_H - 90, 36):
-            draw.ellipse([x - 1, y - 1, x + 1, y + 1], fill=(224, 230, 238))
-    # Rodapé discreto na zona segura acima dos botões do Reels
-    domain = get_public_base_url().replace("https://", "").replace("http://", "")
-    f_foot = _load_font(19, bold=True)
-    bbox = draw.textbbox((0, 0), f"RADAR COORDINATOR  •  {domain}", font=f_foot)
-    tw = bbox[2] - bbox[0]
-    draw.text(((VIDEO_W - tw) // 2, 650), f"RADAR COORDINATOR  •  {domain}", font=f_foot, fill=(112, 126, 140))
-    return img, draw
-
-
-def _draw_centered_text(draw, text: str, y: int, font, fill, x_left: int = 0, x_right: int = VIDEO_W) -> int:
+def _draw_centered_text(draw, text: str, y: int, font, fill, x_left: int = 0, x_right: int = VIDEO_W) -> None:
     bbox = draw.textbbox((0, 0), text, font=font)
     tw = bbox[2] - bbox[0]
-    th = bbox[3] - bbox[1]
     x = x_left + ((x_right - x_left) - tw) // 2
     draw.text((x, y), text, font=font, fill=fill)
-    return th
 
 
-def build_mesclagem_storyboard_slides(sd: Dict[str, str], work_dir: str) -> List[str]:
-    """
-    Gera 4 telas estilo agência grande (720x832) para a metade inferior da tela dividida:
-      Slide 1: Dor — corrida isolada em 1 app só
-      Slide 2: Mesclagem Multi-App Radar Coordinator (Rota 1 + Rota 2 = R$/km dobrado!)
-      Slide 3: Conta na ponta do lápis (+R$/dia em destaque neon lime igual Vídeo 2)
-      Slide 4: Prova social Comentário -> Direct automático ("MESCLA")
-    """
-    slides: List[str] = []
+def build_v3_transparent_overlays(sd: Dict[str, str], work_dir: str) -> Dict[str, str]:
+    """Cria overlays RGBA transparentes estilo Vídeo 2 (banner amarelo/preto, Mesclagem, preço riscado, CTA)."""
+    overlays: Dict[str, str] = {}
 
-    # ------------------------------------------------------------------
-    # SLIDE 1: DOR — 1 APP SÓ (LUCRO TRAVADO)
-    # ------------------------------------------------------------------
-    img1, d1 = _new_clean_canvas()
-    # Cartão escuro centralizado (y=115..595) deixando y=0..100 livre para as legendas
-    d1.rounded_rectangle([46, 118, 674, 590], radius=30, fill=(15, 20, 28), outline=(235, 77, 75), width=3)
-    # Pill vermelha superior
-    d1.rounded_rectangle([146, 146, 574, 192], radius=23, fill=(65, 20, 26), outline=(255, 82, 82), width=2)
-    _draw_centered_text(d1, "RODANDO 1 APP SÓ (SEM MESCLAR)", 159, _load_font(19, True), (255, 130, 130), 146, 574)
+    # 1. Cut 1: Banner Amarelo/Preto estilo Gabriel Adamuchi na divisória (y=465..588)
+    ov1 = Image.new("RGBA", (VIDEO_W, VIDEO_H), (0, 0, 0, 0))
+    d1 = ImageDraw.Draw(ov1)
+    # Tag discreta @RadarCoordinator no canto superior esquerdo
+    d1.rounded_rectangle([26, 48, 266, 86], radius=12, fill=(10, 14, 18, 195))
+    d1.text((42, 57), "@RadarCoordinator", font=_load_font(20, True), fill=(255, 255, 255, 245))
+    # Faixa 1 Amarela
+    d1.rounded_rectangle([46, 466, 674, 526], radius=10, fill=(255, 224, 0, 255))
+    _draw_centered_text(d1, sd["headline_top"], 479, _load_font(31, True), (10, 12, 14, 255), 46, 674)
+    # Faixa 2 Preta
+    d1.rounded_rectangle([36, 526, 684, 588], radius=10, fill=(12, 14, 18, 248), outline=(255, 224, 0, 220), width=2)
+    _draw_centered_text(d1, sd["headline_bottom"], 541, _load_font(30, True), (255, 255, 255, 255), 36, 684)
+    p1 = os.path.join(work_dir, "ov_cut1.png")
+    ov1.save(p1, "PNG")
+    overlays["cut1"] = p1
 
-    _draw_centered_text(d1, sd["single_app"], 226, _load_font(26, False), (185, 198, 212), 46, 674)
-    _draw_centered_text(d1, sd["single_val"], 276, _load_font(66, True), (255, 255, 255), 46, 674)
+    # 2. Cut 3: Cartão flutuante translúcido da Mesclagem Multi-App sobre o B-Roll em movimento
+    ov3 = Image.new("RGBA", (VIDEO_W, VIDEO_H), (0, 0, 0, 0))
+    d3 = ImageDraw.Draw(ov3)
+    d3.rounded_rectangle([38, 175, 682, 695], radius=30, fill=(10, 15, 22, 226), outline=(0, 230, 118, 255), width=3)
+    d3.rounded_rectangle([60, 198, 660, 248], radius=16, fill=(16, 42, 34, 240))
+    d3.ellipse([78, 213, 98, 233], fill=(0, 230, 118, 255))
+    d3.text((110, 211), "MESCLAGEM MULTI-APP AO VIVO", font=_load_font(21, True), fill=(0, 240, 130, 255))
 
-    d1.line([(96, 376), (624, 376)], fill=(42, 52, 66), width=2)
-    d1.rounded_rectangle([118, 404, 602, 476], radius=24, fill=(235, 64, 52))
-    _draw_centered_text(d1, f"{sd['single_rate']}  •  LUCRO TRAVADO", 425, _load_font(26, True), (255, 255, 255), 118, 602)
+    # Rota 1
+    d3.rounded_rectangle([60, 268, 660, 356], radius=18, fill=(22, 30, 42, 238), outline=(65, 80, 98, 220), width=2)
+    d3.rounded_rectangle([76, 289, 176, 335], radius=12, fill=(234, 29, 44, 255))
+    _draw_centered_text(d3, sd["route1_app"][:8], 300, _load_font(21, True), (255, 255, 255, 255), 76, 176)
+    d3.text((194, 284), "ROTA 1 ATIVA", font=_load_font(15, True), fill=(160, 178, 196, 255))
+    d3.text((194, 309), sd["route1_desc"][:23], font=_load_font(22, False), fill=(242, 248, 255, 255))
+    d3.text((524, 296), sd["route1_val"], font=_load_font(28, True), fill=(255, 255, 255, 255))
 
-    _draw_centered_text(d1, "Mesmo trânsito, mesma gasolina...", 508, _load_font(22, False), (170, 184, 198), 46, 674)
-    _draw_centered_text(d1, "deixando dinheiro na mesa todo turno.", 538, _load_font(22, True), (255, 195, 113), 46, 674)
+    # Conector amarelo/verde
+    d3.rounded_rectangle([144, 368, 576, 408], radius=20, fill=(255, 224, 0, 255))
+    _draw_centered_text(d3, "+  MESMA DIREÇÃO NO FONE  +", 378, _load_font(19, True), (10, 14, 12, 255), 144, 576)
 
-    p1 = os.path.join(work_dir, "slide_01_pain.png")
-    img1.save(p1, "PNG")
-    slides.append(p1)
+    # Rota 2
+    d3.rounded_rectangle([60, 420, 660, 508], radius=18, fill=(22, 30, 42, 238), outline=(0, 230, 118, 255), width=2)
+    d3.rounded_rectangle([76, 441, 176, 487], radius=12, fill=(255, 196, 0, 255))
+    _draw_centered_text(d3, sd["route2_app"][:8], 452, _load_font(21, True), (12, 16, 20, 255), 76, 176)
+    d3.text((194, 436), "ROTA 2 COMBINADA", font=_load_font(15, True), fill=(0, 235, 125, 255))
+    d3.text((194, 461), sd["route2_desc"][:23], font=_load_font(22, False), fill=(242, 248, 255, 255))
+    d3.text((524, 448), sd["route2_val"], font=_load_font(28, True), fill=(0, 240, 130, 255))
 
-    # ------------------------------------------------------------------
-    # SLIDE 2: A MÁGICA DA MESCLAGEM MULTI-APP (TELA PRINCIPAL DO APP)
-    # ------------------------------------------------------------------
-    img2, d2 = _new_clean_canvas()
-    d2.rounded_rectangle([38, 108, 682, 622], radius=30, fill=(11, 17, 24), outline=(0, 230, 118), width=3)
+    # Total combinado
+    d3.rounded_rectangle([60, 528, 660, 650], radius=22, fill=(0, 225, 118, 255))
+    d3.text((86, 545), "TOTAL DA MESCLAGEM", font=_load_font(18, True), fill=(8, 42, 22, 255))
+    d3.text((86, 572), sd["merged_total"], font=_load_font(48, True), fill=(6, 18, 12, 255))
+    d3.rounded_rectangle([392, 548, 642, 628], radius=18, fill=(10, 18, 16, 255))
+    _draw_centered_text(d3, sd["new_rate"], 560, _load_font(31, True), (0, 245, 130, 255), 392, 642)
+    _draw_centered_text(d3, sd["merged_km"], 598, _load_font(18, False), (200, 226, 212, 255), 392, 642)
 
-    # Cabeçalho do Radar Coordinator
-    d2.rounded_rectangle([58, 126, 662, 174], radius=16, fill=(16, 36, 32))
-    # Bolinha radar verde
-    d2.ellipse([76, 140, 96, 160], fill=(0, 230, 118))
-    d2.text((108, 138), "RADAR MESCLAGEM MULTI-APP", font=_load_font(20, True), fill=(0, 230, 118))
-    d2.rounded_rectangle([534, 134, 648, 166], radius=14, fill=(0, 230, 118))
-    _draw_centered_text(d2, "98% MATCH", 141, _load_font(16, True), (8, 20, 14), 534, 648)
+    p3 = os.path.join(work_dir, "ov_cut3.png")
+    ov3.save(p3, "PNG")
+    overlays["cut3"] = p3
 
-    # Cartão Rota 1
-    d2.rounded_rectangle([58, 190, 662, 276], radius=18, fill=(22, 31, 43), outline=(48, 64, 82), width=2)
-    d2.rounded_rectangle([74, 210, 178, 254], radius=12, fill=(234, 29, 44))
-    _draw_centered_text(d2, sd["route1_app"], 221, _load_font(20, True), (255, 255, 255), 74, 178)
-    d2.text((194, 206), "ROTA 1 ATIVA", font=_load_font(15, True), fill=(130, 150, 170))
-    d2.text((194, 229), sd["route1_desc"][:24], font=_load_font(21, False), fill=(235, 242, 248))
-    d2.text((528, 216), sd["route1_val"], font=_load_font(28, True), fill=(255, 255, 255))
+    # 3. Cut 4: Comparativo de impacto com PREÇO RISCADO EM VERMELHO (igual ao Vídeo 2!)
+    ov4 = Image.new("RGBA", (VIDEO_W, VIDEO_H), (0, 0, 0, 0))
+    d4 = ImageDraw.Draw(ov4)
+    d4.rounded_rectangle([44, 215, 676, 680], radius=30, fill=(8, 12, 18, 215), outline=(255, 255, 255, 60), width=2)
+    _draw_centered_text(d4, "GANHO POR KM NA MESMA RUA", 248, _load_font(23, True), (205, 216, 228, 255), 44, 676)
 
-    # Conector + MESCLAGEM NA MESMA DIREÇÃO
-    d2.rounded_rectangle([144, 286, 576, 324], radius=19, fill=(208, 255, 36))
-    _draw_centered_text(d2, "+  MESCLA NA MESMA DIREÇÃO  +", 295, _load_font(18, True), (10, 18, 12), 144, 576)
+    # Preço antigo (cinza claro) com risco diagonal VERMELHO grosso!
+    _draw_centered_text(d4, sd["old_rate"], 302, _load_font(62, True), (190, 198, 208, 235), 44, 676)
+    d4.line([(135, 360), (585, 310)], fill=(255, 59, 48, 255), width=11)
 
-    # Cartão Rota 2
-    d2.rounded_rectangle([58, 334, 662, 420], radius=18, fill=(22, 31, 43), outline=(0, 230, 118), width=2)
-    d2.rounded_rectangle([74, 354, 178, 398], radius=12, fill=(255, 196, 0))
-    _draw_centered_text(d2, sd["route2_app"][:9], 365, _load_font(19, True), (15, 20, 25), 74, 178)
-    d2.text((194, 350), "ROTA 2 COMBINADA", font=_load_font(15, True), fill=(0, 230, 118))
-    d2.text((194, 373), sd["route2_desc"][:24], font=_load_font(21, False), fill=(235, 242, 248))
-    d2.text((528, 360), sd["route2_val"], font=_load_font(28, True), fill=(0, 230, 118))
+    # Preço novo gigante (branco puro / neon)
+    _draw_centered_text(d4, sd["new_rate"], 408, _load_font(78, True), (255, 255, 255, 255), 44, 676)
 
-    # Bloco TOTAL COMBINADO (Neon Emerald)
-    d2.rounded_rectangle([58, 438, 662, 548], radius=22, fill=(0, 220, 112))
-    d2.text((84, 452), "TOTAL DA MESCLAGEM", font=_load_font(17, True), fill=(10, 42, 24))
-    d2.text((84, 476), sd["merged_total"], font=_load_font(44, True), fill=(6, 18, 12))
-    d2.rounded_rectangle([388, 456, 642, 530], radius=18, fill=(10, 20, 16))
-    _draw_centered_text(d2, sd["merged_rate"], 466, _load_font(31, True), (0, 245, 130), 388, 642)
-    _draw_centered_text(d2, sd["merged_km"], 502, _load_font(17, False), (190, 220, 205), 388, 642)
+    # Faixa vibrante de multiplicador
+    d4.rounded_rectangle([88, 535, 632, 610], radius=16, fill=(255, 92, 24, 255))
+    _draw_centered_text(d4, sd["multiplier_badge"], 556, _load_font(26, True), (255, 255, 255, 255), 88, 632)
+    _draw_centered_text(d4, "7 DIAS GRÁTIS  •  R$ 25/SEMANA NO PIX", 630, _load_font(20, True), (210, 230, 220, 240), 44, 676)
 
-    # Rodapé aviso por voz no fone
-    _draw_centered_text(
-        d2,
-        'Aviso no fone: "Mesclagem top! Pode aceitar!"',
-        568,
-        _load_font(21, True),
-        (210, 248, 226),
-        58,
-        662,
-    )
+    p4 = os.path.join(work_dir, "ov_cut4.png")
+    ov4.save(p4, "PNG")
+    overlays["cut4"] = p4
 
-    p2 = os.path.join(work_dir, "slide_02_mesclagem.png")
-    img2.save(p2, "PNG")
-    slides.append(p2)
-
-    # ------------------------------------------------------------------
-    # SLIDE 3: CONTA NA PONTA DO LÁPIS (ESTILO INFOGRAFICO VÍDEO 2)
-    # ------------------------------------------------------------------
-    img3, d3 = _new_clean_canvas()
-    _draw_centered_text(d3, "NA PONTA DO LÁPIS (MESMO TURNO)", 122, _load_font(22, True), (95, 110, 126))
-
-    # Card cinza claro: Sem Mesclagem
-    d3.rounded_rectangle([52, 168, 668, 258], radius=22, fill=(230, 235, 242), outline=(200, 208, 218), width=2)
-    d3.text((82, 198), "Sem Mesclagem (1 app)", font=_load_font(24, False), fill=(85, 96, 110))
-    d3.text((430, 194), sd["without_day"], font=_load_font(30, True), fill=(100, 110, 122))
-
-    # Card escuro: Com Radar Mesclagem
-    d3.rounded_rectangle([52, 276, 668, 376], radius=22, fill=(14, 20, 28), outline=(0, 220, 112), width=3)
-    d3.text((82, 308), "Com Radar Mesclagem", font=_load_font(25, True), fill=(245, 250, 255))
-    d3.text((414, 304), sd["with_day"], font=_load_font(32, True), fill=(0, 235, 122))
-
-    # Faixa gigante Neon Lime (impacto visual igual ao "US$ 5.000" do Vídeo 2!)
-    d3.rounded_rectangle([52, 404, 668, 516], radius=26, fill=(208, 255, 28))
-    _draw_centered_text(d3, sd["extra_gain"], 434, _load_font(44, True), (10, 16, 12), 52, 668)
-
-    # Garantia 7 dias grátis + preço PIX
-    d3.rounded_rectangle([76, 540, 644, 608], radius=20, fill=(255, 255, 255), outline=(212, 220, 230), width=2)
-    _draw_centered_text(
-        d3,
-        "7 DIAS GRÁTIS  •  DEPOIS R$ 25/SEMANA NO PIX",
-        562,
-        _load_font(21, True),
-        (18, 26, 36),
-        76,
-        644,
-    )
-
-    p3 = os.path.join(work_dir, "slide_03_math.png")
-    img3.save(p3, "PNG")
-    slides.append(p3)
-
-    # ------------------------------------------------------------------
-    # SLIDE 4: FINAL COMENTÁRIO -> DIRECT AUTOMÁTICO (IGUAL VÍDEO 2)
-    # ------------------------------------------------------------------
-    img4, d4 = _new_clean_canvas()
+    # 4. Cut 5: Fechamento Influencer + CTA Amarelo + Selo Seguir (igual ao final do Vídeo 2!)
+    ov5 = Image.new("RGBA", (VIDEO_W, VIDEO_H), (0, 0, 0, 0))
+    d5 = ImageDraw.Draw(ov5)
     cta_kw = sd.get("cta_keyword", "MESCLA")
+    # Faixa amarela chamativa de comentário
+    d5.rounded_rectangle([96, 895, 624, 968], radius=14, fill=(255, 224, 0, 255))
+    _draw_centered_text(d5, f'COMENTE "{cta_kw}"', 913, _load_font(36, True), (10, 12, 14, 255), 96, 624)
 
-    # Banner notificação Direct chegando no topo do card
-    d4.rounded_rectangle([52, 118, 668, 218], radius=24, fill=(255, 255, 255), outline=(0, 214, 108), width=3)
-    d4.ellipse([76, 140, 132, 196], fill=(10, 22, 20), outline=(0, 230, 118), width=3)
-    d4.ellipse([90, 154, 118, 182], outline=(0, 230, 118), width=2)
-    d4.ellipse([101, 165, 107, 171], fill=(0, 230, 118))
-    d4.text((150, 138), "copiloto_tatico_para_motoboys  •  agora", font=_load_font(19, True), fill=(18, 24, 32))
-    d4.text((150, 168), "Te mandei o link dos 7 dias grátis no Direct!", font=_load_font(20, False), fill=(0, 145, 72))
+    # Selo estilo perfil Instagram (SEGUIR @copiloto_tatico_para_motoboys)
+    d5.rounded_rectangle([82, 990, 638, 1068], radius=39, fill=(10, 14, 18, 228), outline=(0, 230, 118, 230), width=2)
+    d5.ellipse([98, 1004, 148, 1054], fill=(10, 24, 20, 255), outline=(0, 230, 118, 255), width=3)
+    d5.ellipse([113, 1019, 133, 1039], fill=(0, 230, 118, 255))
+    d5.text((166, 1004), "SEGUIR  •  7 DIAS GRÁTIS", font=_load_font(17, True), fill=(0, 235, 125, 255))
+    d5.text((166, 1028), "@copiloto_tatico_para_motoboys", font=_load_font(21, True), fill=(255, 255, 255, 255))
 
-    # Modal de Comentários do Instagram
-    d4.rounded_rectangle([52, 240, 668, 608], radius=28, fill=(255, 255, 255), outline=(218, 224, 232), width=2)
-    d4.rounded_rectangle([322, 256, 398, 263], radius=3, fill=(205, 212, 220))
-    _draw_centered_text(d4, "Comentários", 276, _load_font(22, True), (24, 30, 38), 52, 668)
-    d4.line([(52, 314), (668, 314)], fill=(232, 236, 242), width=2)
+    p5 = os.path.join(work_dir, "ov_cut5.png")
+    ov5.save(p5, "PNG")
+    overlays["cut5"] = p5
 
-    # Comentário 1 (usuário comentando a palavra-chave)
-    d4.ellipse([78, 338, 128, 388], fill=(30, 41, 59))
-    _draw_centered_text(d4, "JM", 352, _load_font(19, True), (255, 255, 255), 78, 128)
-    d4.text((146, 338), "joao.motoboy  •  agora", font=_load_font(19, True), fill=(24, 30, 38))
-    d4.text((146, 366), cta_kw, font=_load_font(28, True), fill=(0, 155, 78))
-
-    # Comentário 2 (prova social natural)
-    d4.ellipse([78, 424, 128, 474], fill=(100, 116, 139))
-    _draw_centered_text(d4, "RF", 438, _load_font(19, True), (255, 255, 255), 78, 128)
-    d4.text((146, 424), "rafa.entregas  •  3 min", font=_load_font(19, True), fill=(65, 76, 88))
-    d4.text((146, 452), "mesclei 2 hoje e deu R$ 31 em 5 km!", font=_load_font(20, False), fill=(85, 96, 110))
-
-    # Caixa de input simulada embaixo
-    d4.rounded_rectangle([76, 518, 644, 582], radius=32, fill=(244, 247, 250), outline=(210, 218, 228), width=2)
-    d4.text((104, 537), f'Comente "{cta_kw}" para receber o link...', font=_load_font(20, True), fill=(35, 45, 58))
-    d4.ellipse([584, 526, 636, 574], fill=(0, 149, 246))
-    _draw_centered_text(d4, "↑", 533, _load_font(28, True), (255, 255, 255), 584, 636)
-
-    p4 = os.path.join(work_dir, "slide_04_dm.png")
-    img4.save(p4, "PNG")
-    slides.append(p4)
-
-    return slides
+    return overlays
 
 
-def _render_top_panel(
+def _build_master_influencer_track(
     total_duration: float,
     work_dir: str,
-    influencer_video_path: Optional[str] = None,
-) -> Tuple[str, str]:
-    """Renderiza a metade superior (720x448): vídeo real do influencer OU apresentador HD com micro-movimento."""
-    out_top = os.path.join(work_dir, "top_panel.mp4")
-
-    if influencer_video_path and os.path.isfile(influencer_video_path):
-        src_vid = influencer_video_path
-        mode = "custom_influencer_video"
-    else:
-        inf_vids, pres_imgs = find_top_media_sources()
-        if inf_vids:
-            slot = int(time.time() // 21600) % len(inf_vids)
-            src_vid = inf_vids[slot]
-            mode = "influencer_video"
-        else:
-            src_vid = ""
-            slot = int(time.time() // 21600) % len(pres_imgs)
-            src_img = pres_imgs[slot]
-            mode = "presenter_studio"
-
-    dur_pad = total_duration + 0.55
-
-    if src_vid:
-        cmd = [
-            "ffmpeg", "-y",
-            "-stream_loop", "-1",
-            "-i", src_vid,
-            "-t", f"{dur_pad:.2f}",
-            "-vf", (
-                f"scale={VIDEO_W}:{TOP_H}:force_original_aspect_ratio=increase,"
-                f"crop={VIDEO_W}:{TOP_H}:(iw-{VIDEO_W})/2:(ih-{TOP_H})*0.25,"
-                f"fps={VIDEO_FPS},eq=contrast=1.04:saturation=1.05,format=yuv420p"
-            ),
-            "-an",
-            "-c:v", "libx264", "-preset", "veryfast", "-crf", "22", "-pix_fmt", "yuv420p",
-            "-threads", "2",
-            out_top,
-        ]
-        subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=120)
-        return out_top, mode
-
-    # Apresentador foto-realista com zoom suave de câmera + micro movimento orgânico
-    frames = max(int(round(dur_pad * VIDEO_FPS)), 60)
-    vf = (
-        "scale=864:538:force_original_aspect_ratio=increase,"
-        "crop=864:538,"
-        f"zoompan=z='min(zoom+0.00028,1.10)':x='iw/2-(iw/zoom/2)':y='ih*0.44-(ih/zoom/2)':d={frames}:s={VIDEO_W}x{TOP_H}:fps={VIDEO_FPS},"
-        "eq=contrast=1.04:saturation=1.05,format=yuv420p"
-    )
-    cmd = [
-        "ffmpeg", "-y",
-        "-loop", "1",
-        "-i", src_img,
-        "-t", f"{dur_pad:.2f}",
-        "-vf", vf,
-        "-r", str(VIDEO_FPS),
-        "-c:v", "libx264", "-preset", "veryfast", "-crf", "22", "-pix_fmt", "yuv420p",
-        "-threads", "2",
-        out_top,
-    ]
-    subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=120)
-    return out_top, mode
-
-
-def _render_bottom_storyboard(
-    slides: List[str],
-    total_duration: float,
-    work_dir: str,
+    influencer_video_path: Optional[str],
+    presenter_img_path: Optional[str],
 ) -> str:
-    """Anima os 4 slides de Mesclagem na parte inferior (720x832) com transição swipe suave."""
-    out_bottom = os.path.join(work_dir, "bottom_panel.mp4")
-    fade = 0.28
-    # Proporções sincronizadas com o ritmo do roteiro: Dor (22%), Mesclagem (36%), Conta (22%), Comentário->DM (20%)
-    t1 = max(2.2, total_duration * 0.22)
-    t2 = max(3.5, total_duration * 0.36)
-    t3 = max(2.2, total_duration * 0.22)
-    t4 = max(2.2, total_duration - (t1 + t2 + t3) + 0.65)
+    """Normaliza o vídeo do Influencer Real (ou apresentador local) em 720x1280 @ 30fps."""
+    out_inf = os.path.join(work_dir, "master_influencer.mp4")
+    dur = total_duration + 0.5
+    if influencer_video_path and os.path.isfile(influencer_video_path):
+        subprocess.run(
+            [
+                "ffmpeg", "-y",
+                "-stream_loop", "-1", "-i", influencer_video_path,
+                "-t", f"{dur:.2f}",
+                "-vf", (
+                    f"scale={VIDEO_W}:{VIDEO_H}:force_original_aspect_ratio=increase,"
+                    f"crop={VIDEO_W}:{VIDEO_H}:(iw-{VIDEO_W})/2:(ih-{VIDEO_H})*0.22,"
+                    f"fps={VIDEO_FPS},eq=contrast=1.05:saturation=1.06,format=yuv420p"
+                ),
+                "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-pix_fmt", "yuv420p",
+                "-threads", "2", out_inf,
+            ],
+            check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=120,
+        )
+        return out_inf
 
-    d1 = t1 + fade
-    d2 = t2 + fade
-    d3 = t3 + fade
-    d4 = t4
-
-    off1 = t1
-    off2 = t1 + t2
-    off3 = t1 + t2 + t3
-
-    filter_complex = (
-        f"[0:v]fps={VIDEO_FPS},format=yuv420p,settb=AVTB[v0];"
-        f"[1:v]fps={VIDEO_FPS},format=yuv420p,settb=AVTB[v1];"
-        f"[2:v]fps={VIDEO_FPS},format=yuv420p,settb=AVTB[v2];"
-        f"[3:v]fps={VIDEO_FPS},format=yuv420p,settb=AVTB[v3];"
-        f"[v0][v1]xfade=transition=slideup:duration={fade:.2f}:offset={off1:.2f}[x1];"
-        f"[x1][v2]xfade=transition=slideup:duration={fade:.2f}:offset={off2:.2f}[x2];"
-        f"[x2][v3]xfade=transition=slideup:duration={fade:.2f}:offset={off3:.2f}[vout]"
+    # Fallback apresentador HD com zoom suave
+    frames = max(int(round(dur * VIDEO_FPS)), 60)
+    subprocess.run(
+        [
+            "ffmpeg", "-y",
+            "-loop", "1", "-i", presenter_img_path,
+            "-t", f"{dur:.2f}",
+            "-vf", (
+                "scale=864:1536:force_original_aspect_ratio=increase,crop=864:1536,"
+                f"zoompan=z='min(zoom+0.00035,1.10)':x='iw/2-(iw/zoom/2)':y='ih*0.35-(ih/zoom/2)':d={frames}:s={VIDEO_W}x{VIDEO_H}:fps={VIDEO_FPS},"
+                "eq=contrast=1.05:saturation=1.06,format=yuv420p"
+            ),
+            "-r", str(VIDEO_FPS),
+            "-c:v", "libx264", "-preset", "veryfast", "-crf", "22", "-pix_fmt", "yuv420p",
+            "-threads", "2", out_inf,
+        ],
+        check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=120,
     )
-
-    cmd = [
-        "ffmpeg", "-y",
-        "-loop", "1", "-framerate", str(VIDEO_FPS), "-t", f"{d1:.2f}", "-i", slides[0],
-        "-loop", "1", "-framerate", str(VIDEO_FPS), "-t", f"{d2:.2f}", "-i", slides[1],
-        "-loop", "1", "-framerate", str(VIDEO_FPS), "-t", f"{d3:.2f}", "-i", slides[2],
-        "-loop", "1", "-framerate", str(VIDEO_FPS), "-t", f"{d4:.2f}", "-i", slides[3],
-        "-filter_complex", filter_complex,
-        "-map", "[vout]",
-        "-c:v", "libx264", "-preset", "veryfast", "-crf", "22", "-pix_fmt", "yuv420p",
-        "-r", str(VIDEO_FPS),
-        "-threads", "2",
-        out_bottom,
-    ]
-    subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=120)
-    return out_bottom
+    return out_inf
 
 
-def _compose_final_split_screen(
-    top_mp4: str,
-    bottom_mp4: str,
-    audio_path: str,
+def _build_master_broll_track(
+    total_duration: float,
+    work_dir: str,
+    broll_clips: List[str],
+    street_images: List[str],
+) -> str:
+    """Monta trilha B-Roll 720x1280 @ 30fps usando vídeos reais em movimento (ou Ken Burns nas fotos POV)."""
+    out_broll = os.path.join(work_dir, "master_broll.mp4")
+    dur = total_duration + 0.5
+
+    if broll_clips:
+        slot = int(time.time() // 21600) % len(broll_clips)
+        ordered = broll_clips[slot:] + broll_clips[:slot]
+        concat_txt = os.path.join(work_dir, "broll_concat.txt")
+        segs: List[str] = []
+        rem = dur
+        idx = 0
+        while rem > 0.1 and idx < 8:
+            src = ordered[idx % len(ordered)]
+            seg_d = min(rem, 5.0)
+            seg_p = os.path.join(work_dir, f"broll_seg_{idx:02d}.mp4")
+            subprocess.run(
+                [
+                    "ffmpeg", "-y",
+                    "-stream_loop", "-1", "-i", src,
+                    "-t", f"{seg_d:.2f}",
+                    "-vf", (
+                        f"scale={VIDEO_W}:{VIDEO_H}:force_original_aspect_ratio=increase,"
+                        f"crop={VIDEO_W}:{VIDEO_H},fps={VIDEO_FPS},eq=contrast=1.08:saturation=1.10,format=yuv420p"
+                    ),
+                    "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-pix_fmt", "yuv420p",
+                    "-threads", "2", seg_p,
+                ],
+                check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=90,
+            )
+            segs.append(seg_p)
+            rem -= seg_d
+            idx += 1
+
+        with open(concat_txt, "w", encoding="utf-8") as f:
+            for s in segs:
+                f.write(f"file '{s}'\n")
+        subprocess.run(
+            ["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", concat_txt, "-c", "copy", out_broll],
+            check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=60,
+        )
+        return out_broll
+
+    # Fallback Ken Burns rápido nas 4 cenas reais POV de rua
+    selected = street_images[: min(3, len(street_images))]
+    seg_d = dur / max(len(selected), 1)
+    seg_frames = max(int(round(seg_d * VIDEO_FPS)), 30)
+    segs = []
+    for idx, img in enumerate(selected):
+        seg_p = os.path.join(work_dir, f"kb_seg_{idx:02d}.mp4")
+        subprocess.run(
+            [
+                "ffmpeg", "-y", "-loop", "1", "-i", img, "-t", f"{seg_d:.2f}",
+                "-vf", (
+                    "scale=960:1706:force_original_aspect_ratio=increase,crop=960:1706,"
+                    f"zoompan=z='min(zoom+0.0010,1.14)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d={seg_frames}:s={VIDEO_W}x{VIDEO_H}:fps={VIDEO_FPS},"
+                    "eq=contrast=1.08:saturation=1.10,format=yuv420p"
+                ),
+                "-r", str(VIDEO_FPS), "-c:v", "libx264", "-preset", "veryfast", "-crf", "22", "-pix_fmt", "yuv420p",
+                "-threads", "2", seg_p,
+            ],
+            check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=120,
+        )
+        segs.append(seg_p)
+
+    concat_txt = os.path.join(work_dir, "kb_concat.txt")
+    with open(concat_txt, "w", encoding="utf-8") as f:
+        for s in segs:
+            f.write(f"file '{s}'\n")
+    subprocess.run(
+        ["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", concat_txt, "-c", "copy", out_broll],
+        check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=60,
+    )
+    return out_broll
+
+
+def _render_v3_dynamic_5cuts(
+    inf_master: str,
+    broll_master: str,
+    overlays: Dict[str, str],
+    audio_src: str,
     ass_path: Optional[str],
     total_duration: float,
     out_mp4: str,
+    work_dir: str,
 ) -> None:
-    """Empilha topo + base, adiciona onda de voz em tempo real + legendas sincronizadas + áudio broadcast."""
-    ass_filter = ""
-    if ass_path and os.path.isfile(ass_path):
-        safe_ass = ass_path.replace("\\", "/")
-        ass_filter = f",ass={safe_ass}"
+    """
+    Monta os 5 cortes dinâmicos mantendo 100% de sincronia labial do influencer +
+    trilha sonora moderna de estúdio (112 BPM) + legendas amarelas virais!
+    """
+    dur = total_duration + 0.45
+    t1 = round(dur * 0.24, 2)
+    t2 = round(dur * 0.44, 2)
+    t3 = round(dur * 0.66, 2)
+    t4 = round(dur * 0.82, 2)
 
-    # Onda sonora verde esmeralda transparente ao vivo no canto inferior esquerdo do apresentador
-    filter_complex = (
-        "[0:v][1:v]vstack=inputs=2[v_stack];"
-        "[2:a]asplit=2[a_norm][a_wave];"
-        f"[a_wave]showwaves=s=168x28:mode=cline:rate={VIDEO_FPS}:colors=0x00E676,format=rgba,colorkey=0x000000:0.12:0.12[wave];"
-        f"[v_stack][wave]overlay=x=24:y={TOP_H - 42}:eof_action=pass{ass_filter}[v_final];"
-        "[a_norm]loudnorm=I=-14:TP=-1.5:LRA=11,apad=pad_dur=0.45[a_final]"
+    cuts: List[str] = []
+
+    # CUT 1 (0..t1): Split-screen B-Roll TOPO (720x520) + Influencer BASE (720x760) + Banner Amarelo/Preto
+    c1 = os.path.join(work_dir, "cut_01.mp4")
+    subprocess.run(
+        [
+            "ffmpeg", "-y",
+            "-ss", "0", "-t", f"{t1:.2f}", "-i", broll_master,
+            "-ss", "0", "-t", f"{t1:.2f}", "-i", inf_master,
+            "-i", overlays["cut1"],
+            "-filter_complex", (
+                "[0:v]scale=720:520:force_original_aspect_ratio=increase,crop=720:520[top];"
+                "[1:v]scale=720:760:force_original_aspect_ratio=increase,crop=720:760:0:0[bot];"
+                "[top][bot]vstack=inputs=2[st];"
+                "[st][2:v]overlay=0:0,format=yuv420p[v]"
+            ),
+            "-map", "[v]", "-r", str(VIDEO_FPS),
+            "-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-pix_fmt", "yuv420p", "-threads", "2", c1,
+        ],
+        check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=90,
+    )
+    cuts.append(c1)
+
+    # CUT 2 (t1..t2): Influencer TELA CHEIA com jump-cut leve (1.07x)
+    c2 = os.path.join(work_dir, "cut_02.mp4")
+    subprocess.run(
+        [
+            "ffmpeg", "-y",
+            "-ss", f"{t1:.2f}", "-t", f"{t2 - t1:.2f}", "-i", inf_master,
+            "-vf", (
+                "scale=770:1370,crop=720:1280:25:20,format=yuv420p"
+            ),
+            "-r", str(VIDEO_FPS),
+            "-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-pix_fmt", "yuv420p", "-threads", "2", c2,
+        ],
+        check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=90,
+    )
+    cuts.append(c2)
+
+    # CUT 3 (t2..t3): B-Roll escuro em movimento + Cartão translúcido Mesclagem Multi-App
+    c3 = os.path.join(work_dir, "cut_03.mp4")
+    subprocess.run(
+        [
+            "ffmpeg", "-y",
+            "-ss", f"{t2:.2f}", "-t", f"{t3 - t2:.2f}", "-i", broll_master,
+            "-i", overlays["cut3"],
+            "-filter_complex", "[0:v]eq=brightness=-0.22:contrast=1.12[bg];[bg][1:v]overlay=0:0,format=yuv420p[v]",
+            "-map", "[v]", "-r", str(VIDEO_FPS),
+            "-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-pix_fmt", "yuv420p", "-threads", "2", c3,
+        ],
+        check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=90,
+    )
+    cuts.append(c3)
+
+    # CUT 4 (t3..t4): B-Roll escuro + Preço antigo RISCADO EM VERMELHO -> Novo R$/km!
+    c4 = os.path.join(work_dir, "cut_04.mp4")
+    subprocess.run(
+        [
+            "ffmpeg", "-y",
+            "-ss", f"{t3:.2f}", "-t", f"{t4 - t3:.2f}", "-i", broll_master,
+            "-i", overlays["cut4"],
+            "-filter_complex", "[0:v]eq=brightness=-0.26:contrast=1.14[bg];[bg][1:v]overlay=0:0,format=yuv420p[v]",
+            "-map", "[v]", "-r", str(VIDEO_FPS),
+            "-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-pix_fmt", "yuv420p", "-threads", "2", c4,
+        ],
+        check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=90,
+    )
+    cuts.append(c4)
+
+    # CUT 5 (t4..dur): Influencer TELA CHEIA + CTA Amarelo "COMENTE MESCLA" + Selo Seguir
+    c5 = os.path.join(work_dir, "cut_05.mp4")
+    subprocess.run(
+        [
+            "ffmpeg", "-y",
+            "-ss", f"{t4:.2f}", "-t", f"{max(dur - t4, 1.0):.2f}", "-i", inf_master,
+            "-i", overlays["cut5"],
+            "-filter_complex", "[0:v][1:v]overlay=0:0,format=yuv420p[v]",
+            "-map", "[v]", "-r", str(VIDEO_FPS),
+            "-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-pix_fmt", "yuv420p", "-threads", "2", c5,
+        ],
+        check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=90,
+    )
+    cuts.append(c5)
+
+    # Concatena os 5 cortes mantendo sincronia de quadro exata
+    concat_file = os.path.join(work_dir, "v3_cuts.txt")
+    with open(concat_file, "w", encoding="utf-8") as f:
+        for p in cuts:
+            f.write(f"file '{p}'\n")
+    merged_video = os.path.join(work_dir, "v3_video_only.mp4")
+    subprocess.run(
+        ["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", concat_file, "-c", "copy", merged_video],
+        check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=60,
     )
 
-    cmd = [
-        "ffmpeg", "-y",
-        "-i", top_mp4,
-        "-i", bottom_mp4,
-        "-i", audio_path,
-        "-filter_complex", filter_complex,
-        "-map", "[v_final]",
-        "-map", "[a_final]",
-        "-t", f"{total_duration + 0.45:.2f}",
-        "-c:v", "libx264",
-        "-profile:v", "main",
-        "-level", "3.1",
-        "-preset", "veryfast",
-        "-crf", "23",
-        "-pix_fmt", "yuv420p",
-        "-r", str(VIDEO_FPS),
-        "-c:a", "aac",
-        "-ar", "44100",
-        "-ac", "2",
-        "-b:a", "128k",
-        "-movflags", "+faststart",
-        "-threads", "2",
-        out_mp4,
-    ]
-    subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=180)
+    # Gera trilha sonora moderna sutil (112 BPM deep pulse + pad suave, 100% livre de direitos autorais)
+    bgm_wav = os.path.join(work_dir, "studio_groove.wav")
+    fade_out_st = max(dur - 0.8, 0.5)
+    bgm_ok = False
+    try:
+        subprocess.run(
+            [
+                "ffmpeg", "-y",
+                "-f", "lavfi",
+                "-i", (
+                    f"aevalsrc='0.22*sin(2*PI*55*t)*exp(-4.8*mod(t,0.5357))"
+                    f"+0.08*sin(2*PI*110*t)*exp(-3.2*mod(t,1.0714))"
+                    f"+0.04*sin(2*PI*164.81*t)+0.03*sin(2*PI*220*t)':s=44100:d={dur:.2f}"
+                ),
+                "-af", f"lowpass=f=460,highpass=f=42,volume=0.19,afade=t=in:d=0.35,afade=t=out:st={fade_out_st:.2f}:d=0.75",
+                "-ac", "2", bgm_wav,
+            ],
+            check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=30,
+        )
+        bgm_ok = os.path.isfile(bgm_wav) and os.path.getsize(bgm_wav) > 10_000
+    except Exception as exc:
+        logger.warning(f"Trilha sintetizada ignorada ({exc}); seguindo com voz limpa normalizada.")
+
+    # Mux final: Vídeo 5 cortes + Legendas Amarelas (.ass) + Voz normalizada + Trilha de estúdio
+    v_filter = f"ass={ass_path.replace(chr(92), '/')}" if (ass_path and os.path.isfile(ass_path)) else "null"
+    if bgm_ok:
+        filter_complex = (
+            f"[0:v]{v_filter}[v_final];"
+            "[1:a]loudnorm=I=-14:TP=-1.5:LRA=11,apad=pad_dur=0.45[voice];"
+            "[2:a]volume=0.85[bgm];"
+            "[voice][bgm]amix=inputs=2:duration=first:dropout_transition=0,dynaudnorm=f=150:g=11[a_final]"
+        )
+        mux_inputs = ["-i", merged_video, "-i", audio_src, "-i", bgm_wav]
+    else:
+        filter_complex = (
+            f"[0:v]{v_filter}[v_final];"
+            "[1:a]loudnorm=I=-14:TP=-1.5:LRA=11,apad=pad_dur=0.45[a_final]"
+        )
+        mux_inputs = ["-i", merged_video, "-i", audio_src]
+
+    subprocess.run(
+        [
+            "ffmpeg", "-y",
+            *mux_inputs,
+            "-filter_complex", filter_complex,
+            "-map", "[v_final]",
+            "-map", "[a_final]",
+            "-t", f"{dur:.2f}",
+            "-c:v", "libx264", "-profile:v", "main", "-level", "3.1",
+            "-preset", "veryfast", "-crf", "22", "-pix_fmt", "yuv420p", "-r", str(VIDEO_FPS),
+            "-c:a", "aac", "-ar", "44100", "-ac", "2", "-b:a", "128k",
+            "-movflags", "+faststart", "-threads", "2",
+            out_mp4,
+        ],
+        check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=180,
+    )
 
 
 def cleanup_old_reels(generated_dir: str, max_age_days: int = 14) -> None:
@@ -1045,23 +826,17 @@ def render_reels_video(
     keep_influencer_audio: bool = False,
     output_prefix: str = "reels",
     allow_fal_avatar: bool = True,
+    force_fal: bool = False,
 ) -> Dict[str, Any]:
-    """
-    Renderiza um Reels 9:16 inteligente focado em MESCLAGEM MULTI-APP:
-      1) Consulta o Cérebro de Inteligência (Instagram Insights + Asaas PIX) para escolher o pilar vencedor
-      2) Gera roteiro otimizado pelo Gemini + locução PT-BR sincronizada
-      3) Se FAL_KEY estiver configurada (e dentro do limite diário), gera VÍDEO REAL DE INFLUENCER
-         falando com boca, expressões e gestos sincronizados via fal.ai Kling Avatar v2!
-      4) Monta o vídeo final com as 4 telas animadas de Mesclagem + legendas + onda de voz.
-    """
+    """Pipeline completo Estúdio V3: Pesquisa -> Voz ElevenLabs -> Influencer Real + B-Roll -> 5 Cortes -> Trilha."""
     ready, reason = is_reels_factory_ready()
     if not ready and not (influencer_video and os.path.isfile(influencer_video)):
-        return {"success": False, "error": f"Fábrica de Reels não está pronta: {reason}"}
+        return {"success": False, "error": f"Fábrica V3 não pronta: {reason}"}
 
-    # 1. Cérebro de Inteligência de Marketing (métricas reais Instagram + Asaas)
+    # 1. Cérebro de Métricas + Diretor Criativo (Pesquisa + Torneio de 3 Ganchos)
     strategy_mode = "ROTATION"
     intelligence_brief = ""
-    chosen_pillar = pick_pillar(pillar)
+    chosen_pillar = pillar.upper() if (pillar and pillar.upper() in PILLARS) else PILLARS[int(time.time() // 21600) % len(PILLARS)]
     try:
         from marketing_intelligence import choose_next_strategic_brief
 
@@ -1071,19 +846,24 @@ def render_reels_video(
         intelligence_brief = strat["intelligence_brief"]
         logger.info(f"Cérebro de Marketing escolheu {chosen_pillar} ({strategy_mode}).")
     except Exception as exc:
-        logger.warning(f"Cérebro de Marketing em fallback ({exc}).")
+        logger.warning(f"Cérebro de Marketing fallback: {exc}")
 
-    script_data, ai_provider = generate_mesclagem_script(
-        chosen_pillar,
+    from creative_director_v3 import build_researched_v3_script
+
+    script_data, ai_provider = build_researched_v3_script(
+        pillar=chosen_pillar,
         intelligence_brief=intelligence_brief,
+        public_base_url=get_public_base_url(),
     )
 
-    work_dir = tempfile.mkdtemp(prefix="radar_split_reels_")
+    work_dir = tempfile.mkdtemp(prefix="radar_studio_v3_")
     try:
+        generated_dir = get_generated_dir()
+        broll_dir = get_broll_library_dir()
         ass_path: Optional[str] = None
         voice_used = "real_human_voice"
-        generated_dir = get_generated_dir()
 
+        # 2. Voz Humana Expressiva (ElevenLabs via fal.ai ou voz real gravada)
         if influencer_video and os.path.isfile(influencer_video) and keep_influencer_audio and has_audio_stream(influencer_video):
             audio_src = os.path.join(work_dir, "real_voice.wav")
             subprocess.run(
@@ -1091,79 +871,102 @@ def render_reels_video(
                 check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=60,
             )
             audio_dur = min(probe_duration(audio_src), 45.0)
-            logger.info(f"Usando áudio REAL do vídeo do influencer ({audio_dur:.1f}s).")
         else:
             audio_src = os.path.join(work_dir, "voice.mp3")
             ass_path = os.path.join(work_dir, "subs.ass")
-            logger.info(f"Sintetizando locução PT-BR de Mesclagem ({chosen_pillar})...")
-            word_timings, voice_used = synthesize_voiceover(script_data["spoken_script"], audio_src)
+            word_timings, voice_used = synthesize_studio_voice(
+                script_data["spoken_script"],
+                audio_src,
+                allow_fal=allow_fal_avatar,
+            )
             audio_dur = probe_duration(audio_src)
-            logger.info(f"Voz {voice_used} pronta ({audio_dur:.1f}s, {len(word_timings)} palavras marcadas).")
-            build_ass_subtitles(word_timings, script_data["spoken_script"], audio_dur, ass_path)
+            logger.info(f"Áudio {voice_used} pronto ({audio_dur:.1f}s).")
+            build_viral_yellow_subtitles(word_timings, script_data["spoken_script"], audio_dur, ass_path)
 
-        # 2. Motor Influencer Real (fal.ai Kling Avatar v2) quando FAL_KEY ativa e dentro do limite diário
-        resolved_influencer_vid = influencer_video
-        fal_meta: Dict[str, Any] = {"used": False, "reason": "não solicitado"}
-        if not resolved_influencer_vid and allow_fal_avatar and audio_src.endswith(".mp3"):
+        inf_vids, pres_imgs = find_top_media_sources()
+        street_imgs = find_street_bg_images()
+        chosen_presenter = pres_imgs[int(time.time() // 21600) % len(pres_imgs)] if pres_imgs else (street_imgs[0] if street_imgs else None)
+
+        # 3. Influencer Real (Kling Avatar v2) + B-Roll Cinematográfico em Biblioteca
+        resolved_inf = influencer_video or (inf_vids[int(time.time() // 21600) % len(inf_vids)] if inf_vids else None)
+        fal_meta: Dict[str, Any] = {"avatar_used": False, "broll_meta": {}}
+        broll_clips: List[str] = []
+
+        if allow_fal_avatar and os.getenv("FAL_KEY", "").strip():
             try:
-                from fal_avatar_engine import generate_talking_influencer_video
+                from fal_avatar_engine import ensure_cinema_broll_clips, generate_talking_influencer_video
                 from marketing_intelligence import can_use_fal_avatar_today, record_fal_generation
 
-                can_fal, fal_reason = can_use_fal_avatar_today()
-                fal_meta = {"used": False, "reason": fal_reason}
-                if can_fal:
-                    _, pres_imgs = find_top_media_sources()
-                    if pres_imgs:
-                        slot = int(time.time() // 21600) % len(pres_imgs)
-                        chosen_presenter = pres_imgs[slot]
-                        fal_mp4 = os.path.join(work_dir, "fal_talking_influencer.mp4")
-                        fal_res = generate_talking_influencer_video(
-                            presenter_image_path=chosen_presenter,
-                            voice_mp3_path=audio_src,
-                            out_mp4_path=fal_mp4,
-                            public_base_url=get_public_base_url(),
-                            generated_dir=generated_dir,
-                            duration_seconds=audio_dur,
-                        )
-                        if fal_res.get("ok") and os.path.isfile(fal_mp4):
-                            resolved_influencer_vid = fal_mp4
-                            record_fal_generation(fal_res.get("model", "kling-avatar-v2"), audio_dur, status="OK")
-                            fal_meta = {
-                                "used": True,
-                                "model": fal_res.get("model"),
-                                "elapsed_seconds": fal_res.get("elapsed_seconds"),
-                            }
-                            logger.info(f"Influencer REAL fal.ai gerado em {fal_res.get('elapsed_seconds')}s!")
-                        else:
-                            record_fal_generation(fal_res.get("model", "kling-avatar-v2"), 0.0, status="FAILED")
-                            fal_meta = {"used": False, "reason": fal_res.get("error", "falha fal.ai")}
-                            logger.warning(f"fal.ai indisponível ({fal_meta['reason']}); seguindo com apresentador local.")
-            except Exception as exc:
-                fal_meta = {"used": False, "reason": str(exc)}
-                logger.warning(f"Fallback apresentador local após erro fal.ai: {exc}")
+                if force_fal:
+                    can_fal, fal_reason = True, "force_fal_manual"
+                else:
+                    can_fal, fal_reason = can_use_fal_avatar_today()
+                fal_meta["guard"] = fal_reason
 
-        slides = build_mesclagem_storyboard_slides(script_data, work_dir)
-        top_mp4, footage_mode = _render_top_panel(audio_dur, work_dir, influencer_video_path=resolved_influencer_vid)
-        if fal_meta.get("used"):
-            footage_mode = "fal_kling_avatar_v2_real"
-        bottom_mp4 = _render_bottom_storyboard(slides, audio_dur, work_dir)
+                # Biblioteca de B-Roll cinematográfico real (reutiliza grátis após 4 clipes!)
+                broll_clips, broll_info = ensure_cinema_broll_clips(
+                    bg_images=street_imgs,
+                    broll_library_dir=broll_dir,
+                    public_base_url=get_public_base_url(),
+                    generated_dir=generated_dir,
+                    motion_prompt=script_data["broll_motion_prompt"],
+                    allow_generate_new=can_fal,
+                )
+                fal_meta["broll_meta"] = broll_info
+
+                if (not resolved_inf) and can_fal and chosen_presenter and audio_src.endswith(".mp3"):
+                    fal_mp4 = os.path.join(work_dir, "fal_influencer_v3.mp4")
+                    av_res = generate_talking_influencer_video(
+                        presenter_image_path=chosen_presenter,
+                        voice_mp3_path=audio_src,
+                        out_mp4_path=fal_mp4,
+                        public_base_url=get_public_base_url(),
+                        generated_dir=generated_dir,
+                        duration_seconds=audio_dur,
+                    )
+                    if av_res.get("ok") and os.path.isfile(fal_mp4):
+                        resolved_inf = fal_mp4
+                        record_fal_generation(av_res.get("model", "kling-avatar-v2"), audio_dur, status="OK")
+                        fal_meta["avatar_used"] = True
+                        fal_meta["avatar_elapsed_s"] = av_res.get("elapsed_seconds")
+                    else:
+                        record_fal_generation(av_res.get("model", "kling-avatar-v2"), 0.0, status="FAILED")
+                        fal_meta["avatar_error"] = av_res.get("error")
+            except Exception as exc:
+                fal_meta["error"] = str(exc)
+                logger.warning(f"Falha parcial fal.ai ({exc}); continuando com assets locais.")
+        else:
+            # Mesmo sem fal.ai, aproveita qualquer B-Roll já salvo na biblioteca!
+            if os.path.isdir(broll_dir):
+                broll_clips = sorted(
+                    os.path.join(broll_dir, f)
+                    for f in os.listdir(broll_dir)
+                    if f.lower().endswith(".mp4") and os.path.getsize(os.path.join(broll_dir, f)) > 80_000
+                )
+
+        # 4. Edição Dinâmica V3 em 5 Cortes + Overlays + Trilha de Estúdio
+        overlays = build_v3_transparent_overlays(script_data, work_dir)
+        inf_master = _build_master_influencer_track(audio_dur, work_dir, resolved_inf, chosen_presenter)
+        broll_master = _build_master_broll_track(audio_dur, work_dir, broll_clips, street_imgs or ([chosen_presenter] if chosen_presenter else []))
 
         cleanup_old_reels(generated_dir)
         filename = f"{output_prefix}_{int(time.time())}_{uuid.uuid4().hex[:6]}.mp4"
         out_mp4 = os.path.join(generated_dir, filename)
 
-        logger.info(f"Compondo Reels final ({footage_mode} + 4 telas de Mesclagem)...")
-        _compose_final_split_screen(top_mp4, bottom_mp4, audio_src, ass_path, audio_dur, out_mp4)
+        footage_mode = "studio_v3_fal_real" if fal_meta.get("avatar_used") else "studio_v3_local"
+        logger.info(f"Editando Reels Estúdio V3 em 5 cortes ({footage_mode}, {len(broll_clips)} B-Rolls reais)...")
+        _render_v3_dynamic_5cuts(inf_master, broll_master, overlays, audio_src, ass_path, audio_dur, out_mp4, work_dir)
 
         if not os.path.isfile(out_mp4) or os.path.getsize(out_mp4) < 80_000:
             return {"success": False, "error": "Arquivo MP4 final inválido ou vazio."}
 
         size_mb = round(os.path.getsize(out_mp4) / (1024 * 1024), 2)
         public_url = f"{get_public_base_url()}/assets/generated/{filename}"
-        logger.info(f"Reels renderizado com sucesso: {public_url} ({size_mb} MB)")
+        logger.info(f"Reels Estúdio V3 pronto: {public_url} ({size_mb} MB)")
 
         return {
             "success": True,
+            "studio_version": "V3",
             "pillar": chosen_pillar,
             "strategy_mode": strategy_mode,
             "ai_provider": ai_provider,
@@ -1177,7 +980,7 @@ def render_reels_video(
             "script_data": script_data,
         }
     except Exception as exc:
-        logger.exception(f"Falha ao renderizar Reels Tela Dividida: {exc}")
+        logger.exception(f"Falha no Estúdio V3: {exc}")
         return {"success": False, "error": str(exc)}
     finally:
         shutil.rmtree(work_dir, ignore_errors=True)
@@ -1190,12 +993,14 @@ def create_and_publish_reels(
     influencer_video: Optional[str] = None,
     keep_influencer_audio: bool = False,
     allow_fal_avatar: bool = True,
+    force_fal: bool = False,
 ) -> Dict[str, Any]:
     render = render_reels_video(
         pillar=pillar,
         influencer_video=influencer_video,
         keep_influencer_audio=keep_influencer_audio,
         allow_fal_avatar=allow_fal_avatar,
+        force_fal=force_fal,
     )
     if not render.get("success"):
         return render
@@ -1219,6 +1024,7 @@ def create_and_publish_reels(
     return {
         "success": True,
         "render": {
+            "studio_version": "V3",
             "media_url": render["media_url"],
             "duration_seconds": render["duration_seconds"],
             "size_mb": render["size_mb"],
@@ -1234,13 +1040,14 @@ def create_and_publish_reels(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Radar Coordinator - Fábrica Inteligente de Reels (Mesclagem + fal.ai)")
-    parser.add_argument("--pillar", default="", help="Pilar opcional (MESCLAGEM_IFOOD_99, etc.)")
+    parser = argparse.ArgumentParser(description="Radar Coordinator - Estúdio V3 (Pesquisa + ElevenLabs + B-Roll + 5 Cortes)")
+    parser.add_argument("--pillar", default="", help="Pilar opcional")
     parser.add_argument("--channel", default="BOTH", choices=["BOTH", "INSTAGRAM", "FACEBOOK"])
-    parser.add_argument("--influencer", default="", help="Caminho de um vídeo .mp4 real de influencer para o topo")
-    parser.add_argument("--keep-audio", action="store_true", help="Mantém a voz real do vídeo do influencer")
-    parser.add_argument("--no-fal", action="store_true", help="Desliga fal.ai neste teste (usa apresentador local grátis)")
-    parser.add_argument("--render-only", action="store_true", help="Apenas renderiza o .mp4 sem publicar")
+    parser.add_argument("--influencer", default="", help="Vídeo .mp4 próprio para o apresentador")
+    parser.add_argument("--keep-audio", action="store_true", help="Preserva áudio original do vídeo próprio")
+    parser.add_argument("--no-fal", action="store_true", help="Desliga fal.ai neste teste")
+    parser.add_argument("--force-fal", action="store_true", help="Força geração fal.ai manual mesmo se o limite diário do cron já foi atingido")
+    parser.add_argument("--render-only", action="store_true", help="Apenas renderiza sem publicar")
     parser.add_argument("--publish", action="store_true", help="Renderiza e publica agora no Instagram + Facebook")
     args = parser.parse_args()
 
@@ -1251,6 +1058,7 @@ def main() -> None:
             influencer_video=inf_path,
             keep_influencer_audio=args.keep_audio,
             allow_fal_avatar=not args.no_fal,
+            force_fal=args.force_fal,
         )
     else:
         auto_pub = args.publish or (os.getenv("META_ORGANIC_AUTO_PUBLISH", "false").strip().lower() == "true")
@@ -1261,6 +1069,7 @@ def main() -> None:
             influencer_video=inf_path,
             keep_influencer_audio=args.keep_audio,
             allow_fal_avatar=not args.no_fal,
+            force_fal=args.force_fal,
         )
 
     print(json.dumps(res, ensure_ascii=False, indent=2))

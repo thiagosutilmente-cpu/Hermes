@@ -19,7 +19,7 @@ if [ ! -f /root/jarvis_backend/.env ] && [ -f /root/Hermes/deploy/.env.productio
     echo "📝 Arquivo /root/jarvis_backend/.env criado a partir do modelo. Preencha suas chaves!"
 fi
 
-mkdir -p /var/www/html/assets /var/www/html/assets/generated /root/jarvis_backend/assets /root/jarvis_backend/assets/generated
+mkdir -p /var/www/html/assets /var/www/html/assets/generated /var/www/html/assets/broll_library /root/jarvis_backend/assets /root/jarvis_backend/assets/generated /root/jarvis_backend/assets/broll_library
 [ -d /root/Hermes/public/assets ] && cp -rf /root/Hermes/public/assets/* /var/www/html/assets/ 2>/dev/null || true
 [ -d /root/Hermes/deploy/assets ] && cp -rf /root/Hermes/deploy/assets/* /var/www/html/assets/ 2>/dev/null || true
 [ -d /root/Hermes/deploy/assets ] && cp -rf /root/Hermes/deploy/assets/* /root/jarvis_backend/assets/ 2>/dev/null || true

@@ -27,11 +27,13 @@ echo ">>> [3/5] Garantindo pastas de apresentadores, influencers reais e saída.
 mkdir -p /var/www/html/assets/reels_bg \
          /var/www/html/assets/reels_presenter \
          /var/www/html/assets/influencers \
+         /var/www/html/assets/broll_library \
          /var/www/html/assets/clips \
          /var/www/html/assets/generated \
          /root/jarvis_backend/assets/reels_bg \
          /root/jarvis_backend/assets/reels_presenter \
          /root/jarvis_backend/assets/influencers \
+         /root/jarvis_backend/assets/broll_library \
          /root/jarvis_backend/assets/clips \
          /root/jarvis_backend/assets/generated
 
