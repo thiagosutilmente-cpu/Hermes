@@ -56,10 +56,11 @@ def main() -> None:
     print("==================================================================")
     print("🎬 CONECTAR FAL.AI (KLING AVATAR V2 - INFLUENCER REAL AUTOMÁTICO)")
     print("==================================================================")
-    raw_key = input("1) Cole sua chave FAL_KEY (ex: xxxxxxxx-xxxx:xxxxxxxx): ")
+    raw_key = input("1) Cole sua chave FAL_KEY (ex: fal_sk_... ou ID:SEGREDO): ")
     fal_key = sanitize_key(raw_key)
-    if len(fal_key) < 16 or ":" not in fal_key:
-        print("❌ Chave inválida. A chave da fal.ai tem o formato ID:SEGREDO (pegue em fal.ai/dashboard/keys).")
+    is_valid_format = fal_key.startswith("fal_") or (":" in fal_key)
+    if len(fal_key) < 16 or not is_valid_format:
+        print("❌ Chave inválida. Copie a chave completa em fal.ai/dashboard/keys (começa com fal_sk_ ou tem ID:SEGREDO).")
         sys.exit(1)
 
     raw_limit = input("2) Limite de vídeos reais por dia (Enter = 1 por dia para economizar saldo): ").strip()
