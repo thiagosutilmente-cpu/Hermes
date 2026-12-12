@@ -2247,27 +2247,27 @@
           </button>
         </div>
 
-        <!-- PLANO 2: MENSAL PRO (DESTAQUE MAIS ESCOLHIDO) -->
+        <!-- PLANO 2: MENSAL PRO (DESTAQUE MAIS ESCOLHIDO — PIX AUTOMÁTICO R$ 3,33/DIA) -->
         <div class="plan-card featured" id="card-plano-mensal">
-          <div class="plan-badge">⭐ MAIS ESCOLHIDO • MELHOR CUSTO-BENEFÍCIO</div>
+          <div class="plan-badge">⭐ MAIS ESCOLHIDO • PIX AUTOMÁTICO</div>
           <div>
             <h3 class="plan-name">Plano Mensal PRO</h3>
-            <p class="plan-sub">Rode o mês inteiro protegido com flexibilidade total e sem fidelidade.</p>
+            <p class="plan-sub">Apenas <strong>R$ 3,33/dia</strong> no Pix Automático (R$ 99,90/mês) • cancele quando quiser sem multa.</p>
             <div class="plan-price-row">
               <span class="plan-price">R$ 99,90</span>
               <span class="plan-cadence">/mês</span>
             </div>
-            <div class="plan-daily-badge" style="background: rgba(255, 215, 0, 0.15); color: var(--gold);">Apenas R$ 3,33 por dia • Aprovação instantânea</div>
+            <div class="plan-daily-badge" style="background: rgba(255, 215, 0, 0.15); color: var(--gold);">⚡ R$ 3,33/dia • Pix Automático Asaas</div>
             <ul class="plan-features-list">
-              <li><span class="check-icon">✓</span> <strong>Todos os recursos PRO liberados por 30 dias</strong></li>
-              <li><span class="check-icon">✓</span> Mesclagem inteligente com cálculo de desvio em metros</li>
+              <li><span class="check-icon">✓</span> <strong>Todos os recursos PRO liberados 24h por dia</strong></li>
+              <li><span class="check-icon">✓</span> <strong>Pix Automático:</strong> autoriza 1 vez no banco e nunca fica sem acesso</li>
+              <li><span class="check-icon">✓</span> Mesclagem inteligente iFood + 99 + Uber no mesmo sentido</li>
               <li><span class="check-icon">✓</span> Alertas sonoros personalizados no capacete</li>
-              <li><span class="check-icon">✓</span> Atualizações contínuas para iFood, 99, Uber e Rappi</li>
-              <li><span class="check-icon">✓</span> Cancele a qualquer momento sem multa</li>
+              <li><span class="check-icon">✓</span> Sem fidelidade: cancele a qualquer momento no app do seu banco</li>
             </ul>
           </div>
-          <button class="btn-plan-checkout btn-plan-gold" onclick="abrirCheckout('mensal', 'Plano Mensal PRO', 'R$ 99,90', 99.90)">
-            <span>ATIVAR MENSAL PRO NO PIX</span>
+          <button class="btn-plan-checkout btn-plan-gold" onclick="abrirCheckout('mensal', 'Plano Mensal PRO', 'R$ 99,90/mês (R$ 3,33/dia)', 99.90)">
+            <span>ATIVAR MENSAL PRO (PIX AUTOMÁTICO)</span>
             <span>⚡</span>
           </button>
         </div>
@@ -2646,6 +2646,13 @@
             <input type="tel" id="pix-payer-phone" class="pix-input" placeholder="WhatsApp (DDD + número)" required minlength="10" style="color: #fff; font-family: inherit; font-size: 13px;">
             <input type="text" id="pix-payer-cpf" class="pix-input" placeholder="CPF ou CNPJ (só números)" required minlength="11" maxlength="18" style="color: #fff; font-family: inherit; font-size: 13px;">
           </div>
+          <label id="pix-recurrent-box" style="display:flex; align-items:flex-start; gap:10px; background:rgba(0,255,136,0.07); border:1px solid rgba(0,255,136,0.28); border-radius:10px; padding:10px 12px; text-align:left; cursor:pointer;">
+            <input type="checkbox" id="pix-recurrent-toggle" checked style="margin-top:3px; accent-color:#00ff88; width:16px; height:16px; flex-shrink:0;">
+            <span style="font-size:12px; color:#e2e8f0; line-height:1.4;">
+              <strong style="color:#00ff88;">Pix Automático Recorrente (Asaas)</strong><br>
+              <span id="pix-recurrent-desc" style="color:#94a3b8;">Autorize 1 vez no seu banco (R$ 99,90/mês = R$ 3,33/dia). Sem multa — cancele quando quiser.</span>
+            </span>
+          </label>
           <div id="pix-form-error" style="display:none; color:#ff4d6d; font-size:12px; font-weight:700; text-align:left;"></div>
           <button type="submit" id="btn-generate-real-pix" class="btn-action-primary" style="width:100%;">
             <span>⚡</span>
@@ -2655,6 +2662,10 @@
 
         <!-- Área do QR Code Real gerado pelo Asaas -->
         <div id="pix-generated-box" style="display: none; flex-direction: column; gap: 12px;">
+          <div id="pix-recurrent-active-pill" style="display:none; background:rgba(0,255,136,0.12); border:1px solid rgba(0,255,136,0.35); color:#00ff88; font-size:11.5px; font-weight:800; padding:8px 10px; border-radius:10px; text-align:center;">
+            🔄 Assinatura Pix Automático criada! Escaneie o QR Code ou abra a fatura Asaas para autorizar no seu banco.
+          </div>
+
           <div class="pix-qr-container">
             <img id="pix-qr-image" alt="QR Code PIX Oficial Asaas" style="width:100%; height:100%; object-fit:contain; border-radius:8px; display:none;" />
           </div>
@@ -2668,6 +2679,10 @@
             <input type="text" class="pix-input" id="pix-code-input" readonly value="">
             <button type="button" class="btn-copy-pix" id="btn-copy-pix" onclick="copiarPix()">Copiar Código</button>
           </div>
+
+          <a id="btn-pix-invoice-link" href="#" target="_blank" rel="noopener noreferrer" style="display:none; width:100%; padding:10px 14px; border-radius:10px; border:1px solid rgba(0,210,255,0.35); background:rgba(0,210,255,0.1); color:#00d2ff; font-size:12.5px; font-weight:700; text-decoration:none; text-align:center;">
+            🏦 Abrir Fatura Oficial / Pix Automático no Asaas ↗
+          </a>
 
           <div class="pix-status-radar" id="pix-status-banner">
             <span class="pulse-dot"></span>
@@ -2784,6 +2799,23 @@
       document.getElementById('pix-generated-box').style.display = 'none';
       document.getElementById('pix-activation-result').style.display = 'none';
       document.getElementById('pix-form-error').style.display = 'none';
+      const recToggle = document.getElementById('pix-recurrent-toggle');
+      const recBox = document.getElementById('pix-recurrent-box');
+      const recDesc = document.getElementById('pix-recurrent-desc');
+      if (recToggle && recBox && recDesc) {
+        if (planId === 'mensal') {
+          recBox.style.display = 'flex';
+          recToggle.checked = true;
+          recDesc.innerText = 'Autorize 1 vez no seu banco (R$ 99,90/mês = R$ 3,33/dia). Sem multa — cancele quando quiser.';
+        } else if (planId === 'semanal') {
+          recBox.style.display = 'flex';
+          recToggle.checked = false;
+          recDesc.innerText = 'Opcional: renove automaticamente R$ 25,00 toda semana no banco (ou deixe desmarcado para PIX avulso).';
+        } else {
+          recBox.style.display = 'none';
+          recToggle.checked = false;
+        }
+      }
       const cardErrEl = document.getElementById('card-form-error');
       if (cardErrEl) cardErrEl.style.display = 'none';
       document.getElementById('pix-code-input').value = '';
@@ -2807,8 +2839,13 @@
         return;
       }
 
+      const recToggle = document.getElementById('pix-recurrent-toggle');
+      const isRecurrent = Boolean(recToggle && recToggle.checked && (currentPlanId === 'mensal' || currentPlanId === 'semanal'));
+
       btnEl.disabled = true;
-      btnEl.innerHTML = '<span>⏳</span><span>Gerando cobrança oficial no Asaas...</span>';
+      btnEl.innerHTML = isRecurrent
+        ? '<span>⏳</span><span>Criando Assinatura Pix Automático no Asaas...</span>'
+        : '<span>⏳</span><span>Gerando cobrança oficial no Asaas...</span>';
 
       const planMap = { 'semanal': 'PRO_WEEKLY', 'mensal': 'PRO_MONTHLY', 'anual': 'PRO_ANNUAL' };
       try {
@@ -2820,7 +2857,7 @@
             phone: phone,
             cpfCnpj: cpfCnpj,
             plan: planMap[currentPlanId] || 'PRO_WEEKLY',
-            recurrent: false,
+            recurrent: isRecurrent,
             billingType: 'PIX'
           })
         });
@@ -2843,9 +2880,23 @@
           imgEl.style.display = 'none';
         }
 
+        const recPill = document.getElementById('pix-recurrent-active-pill');
+        if (recPill) recPill.style.display = data.recurrent ? 'block' : 'none';
+        const invBtn = document.getElementById('btn-pix-invoice-link');
+        if (invBtn) {
+          if (currentInvoiceUrl && data.recurrent) {
+            invBtn.href = currentInvoiceUrl;
+            invBtn.style.display = 'block';
+          } else {
+            invBtn.style.display = 'none';
+          }
+        }
+
         document.getElementById('pix-checkout-form').style.display = 'none';
         document.getElementById('pix-generated-box').style.display = 'flex';
-        document.getElementById('pix-status-text').innerText = 'Aguardando confirmação bancária do Pix...';
+        document.getElementById('pix-status-text').innerText = data.recurrent
+          ? 'Aguardando confirmação do 1º pagamento + autorização Pix Automático...'
+          : 'Aguardando confirmação bancária do Pix...';
         iniciarTimerPix();
         iniciarPollingPixStatus();
       } catch (err) {

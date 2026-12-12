@@ -2074,7 +2074,8 @@ def _execute_real_asaas_pix_checkout(data: CreatePixCheckoutRequest) -> Dict[str
             "value": amount,
             "nextDueDate": due_date,
             "cycle": plan_spec["cycle"],
-            "description": plan_spec["label"]
+            "description": f"{plan_spec['label']} (Pix Automático)",
+            "externalReference": f"plan_{plan_key}"
         }
         if split_entries:
             sub_payload["split"] = split_entries
@@ -2082,10 +2083,15 @@ def _execute_real_asaas_pix_checkout(data: CreatePixCheckoutRequest) -> Dict[str
         subscription_id = str(sub_res.get("id") or "")
         if not subscription_id:
             raise HTTPException(status_code=502, detail="Asaas não retornou ID da assinatura.")
-        sub_payments = _asaas_request("GET", f"/subscriptions/{subscription_id}/payments")
-        pay_list = sub_payments.get("data") if isinstance(sub_payments, dict) else None
+        pay_list = None
+        for _attempt in range(3):
+            sub_payments = _asaas_request("GET", f"/subscriptions/{subscription_id}/payments")
+            pay_list = sub_payments.get("data") if isinstance(sub_payments, dict) else None
+            if isinstance(pay_list, list) and pay_list:
+                break
+            time.sleep(0.8)
         if not isinstance(pay_list, list) or not pay_list:
-            raise HTTPException(status_code=502, detail="Asaas criou a assinatura, mas ainda não disponibilizou a cobrança.")
+            raise HTTPException(status_code=502, detail="Asaas criou a assinatura, mas ainda não disponibilizou a primeira cobrança.")
         payment_obj = pay_list[0]
     else:
         pay_payload: Dict[str, Any] = {
@@ -2157,6 +2163,8 @@ def _execute_real_asaas_pix_checkout(data: CreatePixCheckoutRequest) -> Dict[str
         "success": True,
         "paymentId": payment_id,
         "subscriptionId": subscription_id or payment_id,
+        "recurrent": bool(subscription_id),
+        "cycle": plan_spec["cycle"],
         "customerId": customer_id,
         "plan": plan_key,
         "billingType": billing_type,

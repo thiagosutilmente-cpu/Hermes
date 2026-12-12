@@ -15,4 +15,6 @@ deploy/.env
 tools/*.jar
 release_bundle/
 public/assets/aistudio/
+__pycache__/
+*.pyc
 
