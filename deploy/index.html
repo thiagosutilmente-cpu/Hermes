@@ -3,8 +3,12 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Radar Coordinator — O Copiloto Tático dos Entregadores de App</title>
-  <meta name="description" content="O app essencial para motoristas e entregadores iFood, 99, Uber e Rappi. Cálculo automático de R$/km, alerta no fone de ouvido, filtro anti-prejuízo e rotas duplas.">
+  <title>Radar Coordinator — Junte iFood + 99 no mesmo sentido (7 Dias Grátis)</title>
+  <meta name="description" content="Copiloto de voz para motoboys e entregadores iFood, 99, Uber e Rappi. Junte 2 pedidos no mesmo sentido, saiba o R$/km real no fone e teste 7 dias grátis com leitura passiva sem bloqueio.">
+  <meta property="og:title" content="Radar Coordinator — Junte iFood + 99 no mesmo sentido">
+  <meta property="og:description" content="Teste 7 dias grátis. Leitura passiva no fone de ouvido, cálculo real de R$/km e alerta de rota dupla sem risco de bloqueio.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://radar.coreclube333.com/">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@700;800&display=swap" rel="stylesheet">
@@ -419,30 +423,32 @@
       color: var(--cyan);
     }
 
-    /* DOWNLOAD CTA */
-    .download-grid {
-      display: grid;
-      grid-template-columns: 1fr;
-      gap: 14px;
-    }
-
-    @media (min-width: 600px) {
-      .download-grid { grid-template-columns: 1fr 1fr; }
+    /* HERO CTA DOMINANTE ÚNICO (CLAUDE CRO) */
+    .hero-cta-stack {
+      width: 100%;
+      max-width: 520px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      margin-top: 6px;
     }
 
     .btn-action-primary {
-      background: linear-gradient(135deg, var(--primary), var(--cyan));
-      color: #03060a;
+      width: 100%;
+      background: linear-gradient(135deg, #00ff88, #00d977);
+      color: #03120b;
       text-decoration: none;
-      padding: 18px 22px;
+      padding: 19px 24px;
       border-radius: var(--radius-md);
-      font-size: 16px;
+      font-size: 16.5px;
       font-weight: 900;
+      letter-spacing: -0.2px;
       display: flex;
       align-items: center;
       justify-content: center;
       gap: 10px;
-      box-shadow: 0 10px 30px var(--primary-glow);
+      box-shadow: 0 12px 34px rgba(0, 255, 136, 0.42);
       transition: all 0.2s ease;
       border: none;
       cursor: pointer;
@@ -450,7 +456,100 @@
 
     .btn-action-primary:hover {
       transform: translateY(-2px);
-      box-shadow: 0 14px 35px rgba(0, 255, 136, 0.5);
+      box-shadow: 0 16px 40px rgba(0, 255, 136, 0.58);
+    }
+
+    .install-help-details {
+      width: 100%;
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    .install-help-details summary {
+      padding: 11px 16px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--cyan);
+      cursor: pointer;
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .install-help-details summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .install-steps-body {
+      padding: 0 16px 14px;
+      text-align: left;
+      font-size: 12.5px;
+      color: #cbd5e1;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      border-top: 1px dashed var(--border);
+      padding-top: 12px;
+    }
+
+    .hero-trust-strip {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px 18px;
+      font-size: 12px;
+      color: var(--text-muted);
+      font-weight: 600;
+      margin-top: 2px;
+    }
+
+    .hero-trust-strip span {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .mescla-live-banner {
+      width: 100%;
+      background: linear-gradient(135deg, rgba(0, 255, 136, 0.10), rgba(0, 210, 255, 0.08));
+      border: 1.5px solid rgba(0, 255, 136, 0.35);
+      border-radius: var(--radius-md);
+      padding: 16px 18px;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+      text-align: left;
+    }
+
+    @media (min-width: 680px) {
+      .mescla-live-banner {
+        grid-template-columns: 1fr auto 1fr auto 1fr;
+        align-items: center;
+        text-align: center;
+      }
+    }
+
+    .mescla-pill-card {
+      background: rgba(7, 10, 17, 0.72);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 11px 14px;
+    }
+
+    .mescla-pill-card.result {
+      border-color: var(--primary);
+      background: rgba(0, 255, 136, 0.12);
+    }
+
+    .mescla-op {
+      font-size: 20px;
+      font-weight: 900;
+      color: var(--gold);
+      text-align: center;
     }
 
     .btn-action-secondary {
@@ -458,9 +557,9 @@
       border: 1.5px solid rgba(255, 255, 255, 0.15);
       color: #fff;
       text-decoration: none;
-      padding: 18px 22px;
+      padding: 15px 20px;
       border-radius: var(--radius-md);
-      font-size: 15px;
+      font-size: 14px;
       font-weight: 800;
       display: flex;
       align-items: center;
@@ -1987,44 +2086,86 @@
     <a href="#" class="nav-brand">
       <div class="brand-icon">📡</div>
       <div class="brand-text">
-        <span class="brand-name">RADAR COORDINATOR <span class="brand-pill">JARVIS PRO</span></span>
-        <span class="brand-sub">Copiloto Tático para Entregadores de App</span>
+        <span class="brand-name">RADAR COORDINATOR <span class="brand-pill">7 DIAS GRÁTIS</span></span>
+        <span class="brand-sub">Mesclagem Multi-App + Alerta no Fone</span>
       </div>
     </a>
     <div class="nav-actions">
-      <a href="#recursos" class="nav-link">Recursos</a>
-      <a href="#roi" class="nav-link">ROI</a>
-      <a href="#depoimentos" class="nav-link">Prova Social</a>
-      <a href="#depoimentos-video" class="nav-link">Vídeos</a>
-      <a href="#faq" class="nav-link">Dúvidas Frequentes</a>
+      <a href="#como-funciona" class="nav-link">Como Funciona</a>
+      <a href="#roi" class="nav-link">Simulador</a>
+      <a href="#planos" class="nav-link">Planos PIX</a>
+      <a href="#faq" class="nav-link">Dúvidas</a>
       <a href="#planos" class="nav-btn-checkout">
         <span>⚡</span>
-        <span>Planos & Checkout</span>
+        <span>Testar 7 Dias Grátis</span>
       </a>
     </div>
   </header>
 
   <main class="container">
 
-    <!-- HERO SECTION -->
+    <!-- HERO SECTION (CLAUDE SONNET 5.5 CRO) -->
     <section class="hero-section">
       <div class="status-badge">
         <div class="pulse-dot"></div>
-        <span>Servidor Online • Jarvis Neural 3.0 • Cluster VPS Ativo</span>
+        <span>Mesclagem Multi-App • 7 Dias Grátis no Android</span>
       </div>
 
       <h1 class="hero-title">
-        O Copiloto Tático que <span>calcula o lucro real por km</span> antes de você aceitar a corrida.
+        Junte iFood + 99 no mesmo sentido e chegue a <span>R$ 5+/km</span> sem atrasar.
       </h1>
 
       <p class="hero-subtitle">
-        Desenvolvido para motoboys e motoristas do <strong>iFood, 99Food, Uber e Rappi</strong>. 
-        Ouça o valor no fone bluetooth sem tirar as mãos do guidão e nunca mais pegue corrida com prejuízo.
+        <strong>Teste 7 dias grátis no seu celular.</strong> O copiloto analisa <strong>iFood, 99, Uber e Rappi</strong> em leitura 100% passiva e avisa no seu fone quando vale mesclar — <strong>sem clique automático, sem senha e sem risco de bloqueio</strong>.
       </p>
 
-      <!-- BARRA DE COMPATIBILIDADE DAS GRANDES STARTUPS -->
+      <!-- CTA ÚNICO DOMINANTE ACIMA DA DOBRA -->
+      <div class="hero-cta-stack">
+        <a href="/RadarCoordinator.apk" class="btn-action-primary" id="btn-download-apk" download>
+          <span>🚀</span>
+          <span>COMEÇAR 7 DIAS GRÁTIS (BAIXAR APP)</span>
+        </a>
+
+        <details class="install-help-details">
+          <summary>📲 Como instalar no Android em 30 segundos (3 passos) ▾</summary>
+          <div class="install-steps-body">
+            <div><strong>1.</strong> Toque em <strong>COMEÇAR 7 DIAS GRÁTIS</strong> acima para baixar o aplicativo oficial do Android.</div>
+            <div><strong>2.</strong> Abra o arquivo baixado e toque em <strong>Permitir desta fonte</strong> (padrão do Android fora da Play Store).</div>
+            <div><strong>3.</strong> Ative a permissão de leitura na tela, defina sua meta mínima de R$/km e saia rodando com <strong>7 dias grátis</strong>!</div>
+          </div>
+        </details>
+
+        <div class="hero-trust-strip">
+          <span>🛡️ Sem acesso à sua senha</span>
+          <span>🎧 Voz no fone bluetooth</span>
+          <span>🔒 PIX seguro Asaas</span>
+        </div>
+      </div>
+
+      <!-- EXEMPLO REAL DE MESCLAGEM MULTI-APP -->
+      <div class="mescla-live-banner">
+        <div class="mescla-pill-card">
+          <div style="font-size: 11px; font-weight: 800; color: #ff5964; text-transform: uppercase;">🔴 ROTA 1 • iFood</div>
+          <div style="font-size: 20px; font-weight: 900; color: #fff; font-family: 'JetBrains Mono', monospace; margin-top: 2px;">R$ 13,50</div>
+          <div style="font-size: 11.5px; color: var(--text-muted);">Sentido Zona Sul • 4,7 km</div>
+        </div>
+        <div class="mescla-op">+</div>
+        <div class="mescla-pill-card">
+          <div style="font-size: 11px; font-weight: 800; color: #ffd13b; text-transform: uppercase;">🟡 ROTA 2 • 99 Moto</div>
+          <div style="font-size: 20px; font-weight: 900; color: #fff; font-family: 'JetBrains Mono', monospace; margin-top: 2px;">R$ 15,00</div>
+          <div style="font-size: 11.5px; color: var(--text-muted);">Mesma avenida • +500 m</div>
+        </div>
+        <div class="mescla-op">=</div>
+        <div class="mescla-pill-card result">
+          <div style="font-size: 11px; font-weight: 800; color: var(--primary); text-transform: uppercase;">⚡ MESCLAGEM LIMPA</div>
+          <div style="font-size: 22px; font-weight: 900; color: var(--primary); font-family: 'JetBrains Mono', monospace; margin-top: 2px;">R$ 5,48/km</div>
+          <div style="font-size: 11.5px; color: #e2e8f0; font-weight: 700;">R$ 28,50 em 5,2 km totais</div>
+        </div>
+      </div>
+
+      <!-- BARRA DE COMPATIBILIDADE -->
       <div class="app-synergy-bar">
-        <span class="synergy-title">Compatível com:</span>
+        <span class="synergy-title">Funciona em tempo real com:</span>
         <div class="app-chip chip-ifood">🔴 iFood Entregador</div>
         <div class="app-chip chip-99">🟡 99Food & Moto</div>
         <div class="app-chip chip-uber">⚫ Uber Driver</div>
@@ -2032,13 +2173,13 @@
       </div>
     </section>
 
-    <!-- SIMULADOR INTERATIVO DE LUCRO (ENGRENAGEM TÁTICA) -->
+    <!-- SIMULADOR INTERATIVO DE OFERTA -->
     <section class="interactive-simulator-card">
       <div class="sim-top">
-        <span style="color: var(--text-muted);">⚡ SIMULADOR DE OFERTA EM TEMPO REAL</span>
+        <span style="color: var(--text-muted);">🎧 TESTE O CÁLCULO DE R$/KM QUE TOCA NO SEU FONE</span>
         <span class="sim-tag-live">
           <span class="pulse-dot"></span>
-          MODO RADAR ATIVO
+          SIMULAÇÃO AO VIVO
         </span>
       </div>
 
@@ -2046,7 +2187,7 @@
         <div class="sim-controls">
           <div class="sim-control-group">
             <label>
-              <span>Valor da Corrida</span>
+              <span>Valor da Corrida (ou Rota Mesclada)</span>
               <span id="label-val">R$ 24,50</span>
             </label>
             <input type="range" min="6" max="60" step="0.5" value="24.5" class="sim-slider" id="slider-val" oninput="atualizarSimulador()">
@@ -2062,69 +2203,162 @@
         </div>
 
         <div class="sim-result-box">
-          <span style="font-size: 11px; color: var(--text-muted); text-transform: uppercase;">Taxa de Ganho Líquido</span>
+          <span style="font-size: 11px; color: var(--text-muted); text-transform: uppercase;">Ganho Bruto por Quilômetro</span>
           <div class="sim-rate" id="res-rate">R$ 5,83/km</div>
           <div class="sim-decision decision-green" id="res-tag">SUPER LUCRO (ACEITAR)</div>
           <p class="sim-voice-quote" id="res-voice">
-            🎧 <em>Jarvis fala no fone:</em> <strong>"Oferta top! R$ 5,83 por km. Rota limpa."</strong>
+            🎧 <em>Alerta no fone:</em> <strong>"Oferta top! R$ 5,83 por km. Rota limpa."</strong>
           </p>
         </div>
       </div>
     </section>
 
-    <!-- ÁREA DE DOWNLOAD E INSTALAÇÃO DIRETA -->
-    <section class="download-grid">
-      <a href="/RadarCoordinator.apk" class="btn-action-primary" id="btn-download-apk" download>
-        <span>⬇️</span>
-        <span>BAIXAR APK OFICIAL ASSINADO (v3.0)</span>
-      </a>
-      <button onclick="instalarPwaDireto()" class="btn-action-secondary" id="btn-pwa">
-        <span>⚡</span>
-        <span>INSTALAR DIRETO NO CELULAR (1 TOQUE)</span>
-      </button>
+    <!-- SEÇÃO DE PLANOS E PIX (SUBIDA PARA O TOPO CONFORME AUDITORIA CLAUDE) -->
+    <section id="planos" class="checkout-pricing-section">
+      <div class="section-header">
+        <span class="section-badge" style="color: var(--primary); border-color: rgba(0, 255, 136, 0.4); background: rgba(0, 255, 136, 0.1);">7 DIAS GRÁTIS NO APP • 1 CORRIDA RUIM EVITADA JÁ PAGA O PLANO</span>
+        <h2 class="section-title">Escolha seu Plano com Ativação na Hora no PIX</h2>
+        <p class="section-desc">Comece pelo Semanal de R$ 25 ou economize no Mensal PRO e Anual VIP. Sem fidelidade — cancele quando quiser.</p>
+      </div>
+
+      <!-- GRID DOS 3 PLANOS NA ORDEM LÓGICA: SEMANAL -> MENSAL PRO (DESTAQUE) -> ANUAL VIP -->
+      <div class="plans-grid">
+
+        <!-- PLANO 1: SEMANAL (PORTA DE ENTRADA R$ 25) -->
+        <div class="plan-card" id="card-plano-semanal">
+          <div>
+            <h3 class="plan-name">Plano Semanal</h3>
+            <p class="plan-sub">Porta de entrada: 1 corrida ruim evitada ou 1 mesclagem já paga a semana inteira.</p>
+            <div class="plan-price-row">
+              <span class="plan-price">R$ 25,00</span>
+              <span class="plan-cadence">/semana</span>
+            </div>
+            <div class="plan-daily-badge">Apenas R$ 3,57 por dia • PIX na hora</div>
+            <ul class="plan-features-list">
+              <li><span class="check-icon">✓</span> Mesclagem multi-app (iFood + 99 + Uber)</li>
+              <li><span class="check-icon">✓</span> Leitura por voz de R$/km no fone bluetooth</li>
+              <li><span class="check-icon">✓</span> Filtro de corridas abaixo da sua meta</li>
+              <li><span class="check-icon">✓</span> Sem renovação surpresa • Suporte no WhatsApp</li>
+            </ul>
+          </div>
+          <button class="btn-plan-checkout btn-plan-emerald" onclick="abrirCheckout('semanal', 'Plano Semanal', 'R$ 25,00', 25.00)">
+            <span>ATIVAR SEMANAL NO PIX (R$ 25)</span>
+            <span>⚡</span>
+          </button>
+        </div>
+
+        <!-- PLANO 2: MENSAL PRO (DESTAQUE MAIS ESCOLHIDO) -->
+        <div class="plan-card featured" id="card-plano-mensal">
+          <div class="plan-badge">⭐ MAIS ESCOLHIDO • MELHOR CUSTO-BENEFÍCIO</div>
+          <div>
+            <h3 class="plan-name">Plano Mensal PRO</h3>
+            <p class="plan-sub">Rode o mês inteiro protegido com flexibilidade total e sem fidelidade.</p>
+            <div class="plan-price-row">
+              <span class="plan-price">R$ 99,90</span>
+              <span class="plan-cadence">/mês</span>
+            </div>
+            <div class="plan-daily-badge" style="background: rgba(255, 215, 0, 0.15); color: var(--gold);">Apenas R$ 3,33 por dia • Aprovação instantânea</div>
+            <ul class="plan-features-list">
+              <li><span class="check-icon">✓</span> <strong>Todos os recursos PRO liberados por 30 dias</strong></li>
+              <li><span class="check-icon">✓</span> Mesclagem inteligente com cálculo de desvio em metros</li>
+              <li><span class="check-icon">✓</span> Alertas sonoros personalizados no capacete</li>
+              <li><span class="check-icon">✓</span> Atualizações contínuas para iFood, 99, Uber e Rappi</li>
+              <li><span class="check-icon">✓</span> Cancele a qualquer momento sem multa</li>
+            </ul>
+          </div>
+          <button class="btn-plan-checkout btn-plan-gold" onclick="abrirCheckout('mensal', 'Plano Mensal PRO', 'R$ 99,90', 99.90)">
+            <span>ATIVAR MENSAL PRO NO PIX</span>
+            <span>⚡</span>
+          </button>
+        </div>
+
+        <!-- PLANO 3: ANUAL VIP (MAIOR ECONOMIA 46%) -->
+        <div class="plan-card" id="card-plano-anual">
+          <div>
+            <h3 class="plan-name">Plano Anual VIP</h3>
+            <p class="plan-sub">Para quem roda todo dia e quer pagar quase metade do valor mensal.</p>
+            <div class="plan-price-row">
+              <span class="plan-price">R$ 54,16</span>
+              <span class="plan-cadence">/mês (R$ 650/ano)</span>
+            </div>
+            <div class="plan-daily-badge" style="color: var(--cyan); background: rgba(0, 210, 255, 0.1);">Economize 46% • Apenas R$ 1,78 por dia</div>
+            <ul class="plan-features-list">
+              <li><span class="check-icon">✓</span> 365 dias de acesso completo sem preocupação</li>
+              <li><span class="check-icon">✓</span> Economia real de R$ 548,80 no ano vs Mensal</li>
+              <li><span class="check-icon">✓</span> Prioridade máxima em novos recursos</li>
+              <li><span class="check-icon">✓</span> Canal VIP de suporte direto no WhatsApp</li>
+            </ul>
+          </div>
+          <button class="btn-plan-checkout btn-plan-outline" onclick="abrirCheckout('anual', 'Plano Anual VIP', 'R$ 650,00', 650.00)">
+            <span>Ativar Anual VIP no PIX (R$ 650)</span>
+            <span>⚡</span>
+          </button>
+        </div>
+
+      </div>
+
+      <!-- SELOS DE SEGURANÇA E CONFIANÇA -->
+      <div class="checkout-security-bar">
+        <div class="security-badge-item">
+          <span>🏦</span>
+          <span>Pagamento seguro via <strong>Asaas IP S.A.</strong></span>
+        </div>
+        <div class="security-badge-item">
+          <span>⚡</span>
+          <span>PIX com <strong>aprovação e liberação na hora</strong></span>
+        </div>
+        <div class="security-badge-item">
+          <span>🛡️</span>
+          <span><strong>Sem acesso à sua senha</strong> dos apps de entrega</span>
+        </div>
+        <div class="security-badge-item">
+          <span>✅</span>
+          <span><strong>Cancele quando quiser</strong> sem burocracia</span>
+        </div>
+      </div>
     </section>
 
-    <!-- CARDS DE RECURSOS TÁTICOS -->
-    <section id="recursos">
+    <!-- COMO FUNCIONA NA PRÁTICA (SUBSTITUI PROVA FAKE POR CLAREZA REAL) -->
+    <section id="como-funciona">
       <div class="section-header">
-        <span class="section-badge">TECNOLOGIA DE PONTA</span>
-        <h2 class="section-title">O Arsenal do Piloto Profissional</h2>
-        <p class="section-desc">Tudo o que você precisa para faturar mais com menos combustível.</p>
+        <span class="section-badge">LEITURA 100% PASSIVA • ZERO RISCO DE BLOQUEIO</span>
+        <h2 class="section-title">Como o Radar Coordinator funciona na rua</h2>
+        <p class="section-desc">Projetado para motoboys e motoristas ganharem mais por quilômetro sem tirar a mão do guidão.</p>
       </div>
 
       <div class="features-grid">
         <div class="feature-card">
-          <div class="feature-icon-wrapper" style="background: rgba(0, 255, 136, 0.15); color: var(--primary);">🎧</div>
-          <h3>Alerta por Voz no Capacete</h3>
-          <p>O copiloto Jarvis fala o valor, quilometragem e lucro por km direto no fone bluetooth. Sem tirar as mãos do guidão.</p>
+          <div class="feature-icon-wrapper" style="background: rgba(0, 210, 255, 0.15); color: var(--cyan);">🔄</div>
+          <h3>1. Mesclador Multi-App</h3>
+          <p>Enquanto você está numa entrega do iFood, se tocar 99 ou Uber no mesmo sentido, o app calcula o desvio real em metros e avisa quanto rende junto.</p>
         </div>
 
         <div class="feature-card">
-          <div class="feature-icon-wrapper" style="background: rgba(0, 210, 255, 0.15); color: var(--cyan);">🔄</div>
-          <h3>Mesclador Multi-Apps</h3>
-          <p>Combina pedidos do iFood e da 99Food na mesma rota e com o mesmo destino. Dobre o faturamento da mesma viagem.</p>
+          <div class="feature-icon-wrapper" style="background: rgba(0, 255, 136, 0.15); color: var(--primary);">🎧</div>
+          <h3>2. Voz Direta no Fone</h3>
+          <p>Esqueça fazer conta de cabeça no corredor. O copiloto dita o R$/km real direto no fone bluetooth ou intercomunicador em menos de 1 segundo.</p>
         </div>
 
         <div class="feature-card">
           <div class="feature-icon-wrapper" style="background: rgba(239, 68, 68, 0.15); color: var(--danger);">🛡️</div>
-          <h3>Filtro Anti-Prejuízo</h3>
-          <p>Rejeita automaticamente ou avisa na hora corridas abaixo da sua meta mínima (ex: menos de R$ 2,50/km).</p>
+          <h3>3. Filtro Anti-Prejuízo</h3>
+          <p>Configure sua meta mínima por km (ex.: R$ 2,50/km). Corridas que só queimam gasolina e pneu são alertadas na hora para você deixar passar.</p>
         </div>
 
         <div class="feature-card">
-          <div class="feature-icon-wrapper" style="background: rgba(255, 183, 3, 0.15); color: var(--gold);">🚨</div>
-          <h3>Radar Preventivo</h3>
-          <p>Avisos antecipados por voz de fiscalizações e pontos de blitz comunitários para você rodar com total tranquilidade.</p>
+          <div class="feature-icon-wrapper" style="background: rgba(255, 183, 3, 0.15); color: var(--gold);">🔒</div>
+          <h3>4. 100% Passivo e Seguro</h3>
+          <p>Não pede sua senha, não usa Fake GPS e não faz clique automático. Apenas lê o card na tela e fala no seu ouvido — quem decide aceitar é sempre você.</p>
         </div>
       </div>
     </section>
 
-    <!-- SEÇÃO ROI DO INVESTIMENTO -->
+    <!-- SEÇÃO ROI DO INVESTIMENTO (COM ANCORAGEM HONESTA DO SEMANAL R$ 25) -->
     <section id="roi" class="roi-section">
       <div class="section-header">
-        <span class="section-badge" style="color: var(--cyan); border-color: rgba(0, 210, 255, 0.4); background: rgba(0, 210, 255, 0.1);">ROI DO INVESTIMENTO • SIMULAÇÃO REAL</span>
-        <h2 class="section-title">Quanto dinheiro extra você pode colocar no bolso por mês?</h2>
-        <p class="section-desc">Informe sua média atual de ganhos por dia e veja o retorno estimado ao filtrar corridas ruins e aproveitar mesclagens com o Radar Coordinator.</p>
+        <span class="section-badge" style="color: var(--cyan); border-color: rgba(0, 210, 255, 0.4); background: rgba(0, 210, 255, 0.1);">SIMULADOR ESTIMADO DE RETORNO</span>
+        <h2 class="section-title">O Semanal custa R$ 25: 1 corrida ruim evitada já paga o app</h2>
+        <p class="section-desc">Simule quanto pode sobrar a mais no mês filtrando corridas abaixo da sua meta e encaixando mesclagens no mesmo sentido.</p>
       </div>
 
       <div class="roi-card">
@@ -2184,7 +2418,7 @@
 
             <div>
               <div class="roi-seg-label">
-                <span>Estratégia com o Radar Coordinator</span>
+                <span>Cenário de ganho simulado</span>
                 <strong id="roi-boost-label">+32% eficiência</strong>
               </div>
               <div class="roi-seg-group cols-3" id="roi-strategy-group">
@@ -2200,7 +2434,7 @@
                 <strong id="roi-plan-label">Pro Mensal (R$ 99,90/mês)</strong>
               </div>
               <div class="roi-seg-group" style="grid-template-columns: repeat(2, 1fr);" id="roi-plan-group">
-                <button type="button" class="roi-seg-btn active" data-plan-cost="99.90" onclick="selecionarPlanoRoi(99.90, 'Pro Mensal (R$ 99,90/mês)')">Pro Mensal<small>R$ 99,90/mês</small></button>
+                <button type="button" class="roi-seg-btn active" data-plan-cost="99.90" onclick="selecionarPlanoRoi(99.90, 'Pro Mensal (R$ 99,90/mês)')">Mensal PRO<small>R$ 99,90/mês</small></button>
                 <button type="button" class="roi-seg-btn" data-plan-cost="54.16" onclick="selecionarPlanoRoi(54.16, 'Anual VIP (R$ 54,16/mês)')">Anual VIP<small>R$ 54,16/mês</small></button>
               </div>
             </div>
@@ -2209,29 +2443,29 @@
           <!-- PAINEL DE RESULTADO DO ROI -->
           <div class="roi-results-panel">
             <div class="roi-hero-metric">
-              <span class="roi-hero-kicker">📈 AUMENTO ESTIMADO NO FATURAMENTO MENSAL</span>
+              <span class="roi-hero-kicker">📈 ESTIMATIVA DE GANHO EXTRA MENSAL*</span>
               <div class="roi-hero-value" id="roi-monthly-increase">+ R$ 1.664,00</div>
               <p class="roi-hero-sub">
-                Lucro líquido mensal já descontando a assinatura:
+                Estimativa líquida após descontar o plano:
                 <strong id="roi-net-after-plan">+ R$ 1.564,10/mês</strong>
               </p>
             </div>
 
             <div class="roi-metrics-grid">
               <div class="roi-stat-box">
-                <span class="roi-stat-label">Projeção Mensal Total</span>
+                <span class="roi-stat-label">Projeção Mensal</span>
                 <span class="roi-stat-value highlight-cyan" id="roi-projected-monthly">R$ 6.864,00</span>
               </div>
               <div class="roi-stat-box">
-                <span class="roi-stat-label">Ganho Extra no Ano</span>
+                <span class="roi-stat-label">Estimativa no Ano</span>
                 <span class="roi-stat-value highlight-green" id="roi-annual-increase">+ R$ 19.968,00</span>
               </div>
               <div class="roi-stat-box">
-                <span class="roi-stat-label">Retorno (ROI)</span>
+                <span class="roi-stat-label">Retorno Estimado</span>
                 <span class="roi-stat-value highlight-gold" id="roi-percent">1.566% (16,7x)</span>
               </div>
               <div class="roi-stat-box">
-                <span class="roi-stat-label">Média Atual Mensal</span>
+                <span class="roi-stat-label">Sua Média Atual</span>
                 <span class="roi-stat-value" id="roi-current-monthly">R$ 5.200,00</span>
               </div>
             </div>
@@ -2259,425 +2493,120 @@
 
             <div class="roi-cta-row">
               <div class="roi-payback-pill" id="roi-payback-pill">⚡ O app se paga em ~2 dias de corrida</div>
-              <a href="#planos" class="roi-cta-btn">
-                <span>Garantir esse ganho agora</span>
+              <a href="/RadarCoordinator.apk" class="roi-cta-btn" download>
+                <span>Testar 7 dias grátis</span>
                 <span>→</span>
               </a>
             </div>
+            <p style="font-size: 10.5px; color: var(--text-dim); line-height: 1.4;">
+              *Simulação ilustrativa baseada na filtragem de corridas e mesclagem multi-app. Os ganhos reais variam conforme cidade, horário, demanda e estratégia de cada entregador.
+            </p>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- SEÇÃO DE CHECKOUT & PLANOS PROFISSIONAL ESTILO STRIPE / UBER ONE -->
-    <section id="planos" class="checkout-pricing-section">
-      <div class="section-header">
-        <span class="section-badge" style="color: var(--gold); border-color: rgba(255, 183, 3, 0.4); background: rgba(255, 183, 3, 0.1);">INVESTIMENTO QUE SE PAGA NO 1º DIA</span>
-        <h2 class="section-title">Escolha o seu Plano Radar Pro</h2>
-        <p class="section-desc">Ativação instantânea via Pix Automático ou Cartão de Crédito com garantia incondicional.</p>
-      </div>
-
-      <!-- COMUTADOR DE FREQUÊNCIA -->
-      <div class="pricing-toggle-wrapper">
-        <button class="toggle-btn" id="btn-toggle-semanal" onclick="mudarCiclo('semanal')">Semanal</button>
-        <button class="toggle-btn active" id="btn-toggle-anual" onclick="mudarCiclo('anual')">Anual (Economize 55%) 🏆</button>
-      </div>
-
-      <!-- GRID DOS 3 PLANOS PROFISSIONAIS -->
-      <div class="plans-grid">
-        
-        <!-- PLANO 1: SEMANAL -->
-        <div class="plan-card" id="card-plano-semanal">
-          <div>
-            <h3 class="plan-name">Plano Piloto Semanal</h3>
-            <p class="plan-sub">Ideal para testar e ver o dinheiro sobrando já hoje.</p>
-            <div class="plan-price-row">
-              <span class="plan-price">R$ 25,00</span>
-              <span class="plan-cadence">/semana</span>
-            </div>
-            <div class="plan-daily-badge">Apenas R$ 3,57 por dia</div>
-            <ul class="plan-features-list">
-              <li><span class="check-icon">✓</span> Cálculo de R$/km em tempo real</li>
-              <li><span class="check-icon">✓</span> Leitura por voz no fone bluetooth</li>
-              <li><span class="check-icon">✓</span> Filtro de corridas com prejuízo</li>
-              <li><span class="check-icon">✓</span> Suporte tático no WhatsApp</li>
-            </ul>
-          </div>
-          <button class="btn-plan-checkout btn-plan-outline" onclick="abrirCheckout('semanal', 'Plano Piloto Semanal', 'R$ 25,00', 25.00)">
-            <span>Ativar no Pix (R$ 25)</span>
-            <span>⚡</span>
-          </button>
-        </div>
-
-        <!-- PLANO 2: ANUAL VIP (DESTAQUE / MAIOR ECONOMIA) -->
-        <div class="plan-card featured" id="card-plano-anual">
-          <div class="plan-badge">🏆 MAIS ESCOLHIDO • ECONOMIA DE R$ 600</div>
-          <div>
-            <h3 class="plan-name">Plano Anual VIP</h3>
-            <p class="plan-sub">Acesso definitivo com desconto máximo para o ano todo.</p>
-            <div class="plan-price-row">
-              <span class="plan-price">12x R$ 54,16</span>
-              <span class="plan-cadence">ou R$ 650 no Pix</span>
-            </div>
-            <div class="plan-daily-badge" style="background: rgba(255, 215, 0, 0.15); color: var(--gold);">Apenas R$ 1,78 por dia</div>
-            <ul class="plan-features-list">
-              <li><span class="check-icon">✓</span> <strong>Todos os recursos Pro desbloqueados</strong></li>
-              <li><span class="check-icon">✓</span> Mesclagem de corridas duplas iFood + 99</li>
-              <li><span class="check-icon">✓</span> Radar de blitz colaborativo prioritário</li>
-              <li><span class="check-icon">✓</span> Economize mais de R$ 600 no ano</li>
-              <li><span class="check-icon">✓</span> Canal VIP de suporte direto com fundadores</li>
-            </ul>
-          </div>
-          <button class="btn-plan-checkout btn-plan-gold" onclick="abrirCheckout('anual', 'Plano Pro Anual VIP', 'R$ 650,00', 650.00)">
-            <span>ATIVAR ANUAL VIP NO PIX</span>
-            <span>⚡</span>
-          </button>
-        </div>
-
-        <!-- PLANO 3: MENSAL -->
-        <div class="plan-card" id="card-plano-mensal">
-          <div>
-            <h3 class="plan-name">Plano Pro Mensal</h3>
-            <p class="plan-sub">Flexibilidade total de pagamento sem fidelidade.</p>
-            <div class="plan-price-row">
-              <span class="plan-price">R$ 99,90</span>
-              <span class="plan-cadence">/mês</span>
-            </div>
-            <div class="plan-daily-badge" style="color: var(--cyan); background: rgba(0, 210, 255, 0.1);">R$ 3,33 por dia</div>
-            <ul class="plan-features-list">
-              <li><span class="check-icon">✓</span> Todas as ferramentas táticas ativas</li>
-              <li><span class="check-icon">✓</span> Atualizações contínuas de inteligência</li>
-              <li><span class="check-icon">✓</span> Alertas sonoros customizados</li>
-              <li><span class="check-icon">✓</span> Cancele a qualquer momento</li>
-            </ul>
-          </div>
-          <button class="btn-plan-checkout btn-plan-outline" onclick="abrirCheckout('mensal', 'Plano Pro Mensal', 'R$ 99,90', 99.90)">
-            <span>Ativar no Pix (R$ 99,90)</span>
-            <span>⚡</span>
-          </button>
-        </div>
-
-      </div>
-
-      <!-- SELOS DE SEGURANÇA E CONFIANÇA -->
-      <div class="checkout-security-bar">
-        <div class="security-badge-item">
-          <span>🔒</span>
-          <span>Criptografia <strong>TLS/SSL 256-bit</strong></span>
-        </div>
-        <div class="security-badge-item">
-          <span>🏦</span>
-          <span>Pix Regulamentado pelo <strong>Banco Central do Brasil</strong></span>
-        </div>
-        <div class="security-badge-item">
-          <span>🛡️</span>
-          <span>Garantia Incondicional de <strong>7 Dias ou Seu Dinheiro de Volta</strong></span>
-        </div>
-        <div class="security-badge-item">
-          <span>💳</span>
-          <span>Processado com Segurança via <strong>Asaas IP S.A.</strong></span>
-        </div>
-      </div>
-    </section>
-
-    <!-- SEÇÃO DE DEPOIMENTOS E PROVA SOCIAL -->
-    <section id="depoimentos">
-      <div class="section-header">
-        <span class="section-badge">PROVA DA PRAÇA</span>
-        <h2 class="section-title">O que dizem os pilotos reais</h2>
-        <p class="section-desc">Mais de 4.800 entregadores ativos aumentaram o lucro líquido diário.</p>
-      </div>
-
-      <div class="testimonials-grid">
-        <div class="testimonial-card">
-          <div class="testimonial-author">
-            <div class="author-avatar" style="background: linear-gradient(135deg, #10b981, #059669);">MS</div>
-            <div>
-              <div class="author-name">Marcos "Grau" Silva <span style="font-size: 10px; color: var(--primary);">✓ Verificado</span></div>
-              <div class="author-role">iFood & 99 • São Paulo (Paulista / ZL)</div>
-            </div>
-            <div class="stars" style="margin-left: auto;">★★★★★</div>
-          </div>
-          <p class="testimonial-quote">
-            "Antes eu rodava 150 km por dia pra bater R$ 180 bruto e deixava quase R$ 50 no posto. Com o Radar cantando o R$/km no fone, parei de pegar corrida lixo de R$ 1,40/km. Minha diária foi pra <strong>R$ 310 rodando menos de 100 km</strong>!"
-          </p>
-          <div class="author-metric">
-            <span>Faturamento: <strong>+R$ 1.300/mês</strong></span>
-            <span>Economia de combustível</span>
-          </div>
-        </div>
-
-        <div class="testimonial-card">
-          <div class="testimonial-author">
-            <div class="author-avatar" style="background: linear-gradient(135deg, #00d2ff, #0284c7);">RS</div>
-            <div>
-              <div class="author-name">Rafael Santos <span style="font-size: 10px; color: var(--primary);">✓ Verificado</span></div>
-              <div class="author-role">iFood + Rappi • Rio de Janeiro (Tijuca / Centro)</div>
-            </div>
-            <div class="stars" style="margin-left: auto;">★★★★★</div>
-          </div>
-          <p class="testimonial-quote">
-            "A mesclagem de corrida dupla do iFood com a Rappi é sensacional. Peguei uma no shopping e outra na esquina no mesmo sentido: ganhei <strong>R$ 44 em 22 minutos</strong> com desvio de 300 metros. O app se pagou no primeiro dia."
-          </p>
-          <div class="author-metric">
-            <span>Rota Dupla: <strong>R$ 44 em 22 min</strong></span>
-            <span>Zero atraso de SLA</span>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- SEÇÃO DE DEPOIMENTOS DE VÍDEO -->
-    <section id="depoimentos-video" class="video-testimonials-section">
-      <div class="section-header">
-        <span class="section-badge" style="color: var(--primary); border-color: rgba(0, 255, 136, 0.35); background: rgba(0, 255, 136, 0.08);">🎬 RELATOS EM VÍDEO NA RUA</span>
-        <h2 class="section-title">Depoimentos de Vídeo</h2>
-        <p class="section-desc">Assista às experiências curtas de entregadores que usam o Radar Coordinator no dia a dia para lucrar mais por quilômetro rodado.</p>
-      </div>
-
-      <div class="video-testimonials-grid">
-        <!-- VÍDEO 1: MARCOS (SP) -->
-        <article class="video-testimonial-card">
-          <div class="video-player-frame">
-            <video
-              class="video-testimonial-player"
-              controls
-              playsinline
-              preload="metadata"
-              poster="/assets/videos/poster_marcos.jpg"
-              aria-label="Depoimento em vídeo de Marcos Silva usando o Radar Coordinator em São Paulo"
-            >
-              <source src="/assets/videos/depoimento_marcos.mp4" type="video/mp4">
-              Seu navegador não suporta a reprodução de vídeo HTML5.
-            </video>
-            <span class="video-city-pill">📍 São Paulo • SP</span>
-            <span class="video-duration-pill">0:08</span>
-            <button type="button" class="video-play-overlay" aria-label="Reproduzir vídeo de Marcos Silva">
-              <span class="video-play-circle">▶</span>
-              <span style="font-size: 11.5px; font-weight: 800; letter-spacing: 0.3px;">Assistir experiência</span>
-            </button>
-          </div>
-          <div class="video-card-body">
-            <div>
-              <div class="video-card-header">
-                <div>
-                  <div class="video-rider-name">Marcos "Grau" Silva <span style="font-size: 10px; color: var(--primary);">✓ Verificado</span></div>
-                  <div class="video-rider-apps">iFood & 99 Moto • Av. Paulista</div>
-                </div>
-                <div class="stars">★★★★★</div>
-              </div>
-              <p class="video-card-quote" style="margin-top: 10px;">
-                "Com o Radar cantando o <strong>R$/km no fone do capacete</strong>, parei de aceitar corrida fria no trânsito e passei a fechar diária acima de R$ 300 rodando menos."
-              </p>
-            </div>
-            <div class="video-card-footer">
-              <span>Resultado médio</span>
-              <strong>+R$ 1.300/mês</strong>
-            </div>
-          </div>
-        </article>
-
-        <!-- VÍDEO 2: RAFAEL (RJ) -->
-        <article class="video-testimonial-card">
-          <div class="video-player-frame">
-            <video
-              class="video-testimonial-player"
-              controls
-              playsinline
-              preload="metadata"
-              poster="/assets/videos/poster_rafael.jpg"
-              aria-label="Depoimento em vídeo de Rafael Santos usando o Radar Coordinator no Rio de Janeiro"
-            >
-              <source src="/assets/videos/depoimento_rafael.mp4" type="video/mp4">
-              Seu navegador não suporta a reprodução de vídeo HTML5.
-            </video>
-            <span class="video-city-pill">📍 Rio de Janeiro • RJ</span>
-            <span class="video-duration-pill">0:08</span>
-            <button type="button" class="video-play-overlay" aria-label="Reproduzir vídeo de Rafael Santos">
-              <span class="video-play-circle">▶</span>
-              <span style="font-size: 11.5px; font-weight: 800; letter-spacing: 0.3px;">Assistir experiência</span>
-            </button>
-          </div>
-          <div class="video-card-body">
-            <div>
-              <div class="video-card-header">
-                <div>
-                  <div class="video-rider-name">Rafael Santos <span style="font-size: 10px; color: var(--primary);">✓ Verificado</span></div>
-                  <div class="video-rider-apps">iFood + Rappi • Barra / Centro</div>
-                </div>
-                <div class="stars">★★★★★</div>
-              </div>
-              <p class="video-card-quote" style="margin-top: 10px;">
-                "O alerta de <strong>mesclagem de entregas no mesmo corredor</strong> mudou meu jogo na saída do shopping: duas entregas juntas com apenas 350 m de desvio."
-              </p>
-            </div>
-            <div class="video-card-footer">
-              <span>Rota combinada</span>
-              <strong>R$ 44 em 22 min</strong>
-            </div>
-          </div>
-        </article>
-
-        <!-- VÍDEO 3: CAMILA (BH) -->
-        <article class="video-testimonial-card">
-          <div class="video-player-frame">
-            <video
-              class="video-testimonial-player"
-              controls
-              playsinline
-              preload="metadata"
-              poster="/assets/videos/poster_camila.jpg"
-              aria-label="Depoimento em vídeo de Camila Ferreira usando o Radar Coordinator em Belo Horizonte"
-            >
-              <source src="/assets/videos/depoimento_camila.mp4" type="video/mp4">
-              Seu navegador não suporta a reprodução de vídeo HTML5.
-            </video>
-            <span class="video-city-pill">📍 Belo Horizonte • MG</span>
-            <span class="video-duration-pill">0:08</span>
-            <button type="button" class="video-play-overlay" aria-label="Reproduzir vídeo de Camila Ferreira">
-              <span class="video-play-circle">▶</span>
-              <span style="font-size: 11.5px; font-weight: 800; letter-spacing: 0.3px;">Assistir experiência</span>
-            </button>
-          </div>
-          <div class="video-card-body">
-            <div>
-              <div class="video-card-header">
-                <div>
-                  <div class="video-rider-name">Camila Ferreira <span style="font-size: 10px; color: var(--primary);">✓ Verificada</span></div>
-                  <div class="video-rider-apps">iFood + Uber • Savassi / Centro</div>
-                </div>
-                <div class="stars">★★★★★</div>
-              </div>
-              <p class="video-card-quote" style="margin-top: 10px;">
-                "Uso no intercomunicador à noite sem ficar olhando para o guidão. Meu <strong>ganho por quilômetro subiu 38%</strong> e gasto bem menos gasolina."
-              </p>
-            </div>
-            <div class="video-card-footer">
-              <span>Eficiência por km</span>
-              <strong>+38% por turno</strong>
-            </div>
-          </div>
-        </article>
-      </div>
-    </section>
-
-    <!-- SEÇÃO DE PERGUNTAS FREQUENTES (FAQ TÁTICO) -->
+    <!-- SEÇÃO DE PERGUNTAS FREQUENTES (FAQ) -->
     <section id="faq" class="faq-section">
       <div class="faq-header">
         <div class="status-badge" style="margin-bottom: 12px;">
-          <span>❓ RESPOSTAS TÉCNICAS E SEGURANÇA</span>
+          <span>❓ DÚVIDAS FREQUENTES</span>
         </div>
-        <h2>Perguntas Frequentes dos Pilotos</h2>
-        <p>Tudo o que você precisa saber sobre a trava de segurança viária, distribuição do APK e o cérebro Jarvis Neural.</p>
+        <h2>Perguntas Frequentes dos Entregadores</h2>
+        <p>Respostas diretas sobre bloqueio, instalação no Android, fone de ouvido e funcionamento do teste de 7 dias grátis.</p>
       </div>
 
       <div class="faq-list">
-        
-        <!-- FAQ 1: TRAVA DE VELOCIDADE -->
+
+        <!-- FAQ 1: RISCO DE BLOQUEIO -->
         <details class="faq-item" open>
           <summary class="faq-summary">
             <div class="faq-title-wrap">
-              <span class="faq-badge faq-badge-trava">🛡️ Segurança Viária</span>
-              <span>Como funciona a Trava de Velocidade (>10 km/h) e por que ela bloqueia toques?</span>
+              <span class="faq-badge faq-badge-plataforma">🛡️ Segurança</span>
+              <span>Existe risco de bloqueio no iFood, 99, Uber ou Rappi?</span>
             </div>
             <span class="faq-icon-chevron">▼</span>
           </summary>
           <div class="faq-answer">
-            A <strong>Trava de Velocidade</strong> é um recurso vital de proteção à vida do motociclista. Utilizando a telemetria do <em>FusedLocationProvider</em> nativo do Android com precisão por GPS, o app monitora a sua velocidade em tempo real.
+            <strong>Não fazemos clique automático, não pedimos sua senha e não usamos Fake GPS.</strong> O Radar Coordinator opera apenas em <strong>leitura passiva da tela + alerta por voz</strong> (como um assistente de acessibilidade com balão flutuante igual ao Waze).
             <br><br>
-            Ao ultrapassar <strong>10 km/h</strong>, o Radar Coordinator bloqueia automaticamente toques manuais na interface flutuante para que você <strong>nunca tire as mãos do guidão</strong> nem divida sua atenção na pista.
+            Você continua 100% no controle para aceitar ou recusar cada oferta nos seus apps normalmente.
+          </div>
+        </details>
+
+        <!-- FAQ 2: INSTALAÇÃO FORA DA PLAY STORE -->
+        <details class="faq-item">
+          <summary class="faq-summary">
+            <div class="faq-title-wrap">
+              <span class="faq-badge faq-badge-apk">📲 Instalação</span>
+              <span>Por que baixar direto por aqui e como instalar em 30 segundos?</span>
+            </div>
+            <span class="faq-icon-chevron">▼</span>
+          </summary>
+          <div class="faq-answer">
+            A Google Play restringe aplicativos que usam a Acessibilidade do Android para ler ofertas de múltiplos apps de entrega ao mesmo tempo. Por isso disponibilizamos o instalador oficial Android diretamente nesta página segura (HTTPS).
             <div class="faq-highlight-box">
-              🎙️ <strong>Piloto Automático por Voz:</strong> Enquanto a trava de toque está ativa, o <strong>Jarvis Neural</strong> assume o comando sonoro e dita no fone Bluetooth ou intercomunicador do capacete: <em>"iFood: 4.8 km por R$ 19,50. Rendimento R$ 4,06 por quilômetro. Corrida Excelente!"</em>. Ao parar no semáforo (0 a 10 km/h), os comandos de toque se desbloqueiam instantaneamente.
+              🔒 <strong>Privacidade total:</strong> O app não exige root, não acessa banco, fotos nem senhas. Basta baixar, tocar em "Permitir desta fonte" e começar seus 7 dias grátis.
             </div>
           </div>
         </details>
 
-        <!-- FAQ 2: SEGURANÇA DO APP FORA DA PLAY STORE -->
+        <!-- FAQ 3: TRAVA DE VELOCIDADE E VOZ NO FONE -->
         <details class="faq-item">
           <summary class="faq-summary">
             <div class="faq-title-wrap">
-              <span class="faq-badge faq-badge-apk">📦 Instalação Direta</span>
-              <span>É seguro instalar o APK fora da Play Store? Por que o app não está na Google Play?</span>
+              <span class="faq-badge faq-badge-trava">🎧 Fone & Segurança</span>
+              <span>Como funciona o alerta por voz no capacete acima de 10 km/h?</span>
             </div>
             <span class="faq-icon-chevron">▼</span>
           </summary>
           <div class="faq-answer">
-            <strong>Sim, 100% seguro, auditável e livre de malwares.</strong>
-            <br><br>
-            A Google Play Store impõe políticas que restringem fortemente aplicativos de terceiros que utilizam o <code>AccessibilityService</code> (Acessibilidade) para ler dados operacionais de apps concorrentes de mobilidade (iFood, Rappi, Uber e 99). Para manter a ferramenta <strong>100% funcional, independente e sem cortes de recursos</strong>, nós disponibilizamos o APK oficial com compilação direta do nosso servidor VPS Hostinger.
-            <div class="faq-highlight-box">
-              🔒 <strong>Sandbox e Privacidade:</strong> O Radar Coordinator roda dentro da sandbox de segurança padrão do Android, não exige root, não acessa contas bancárias, fotos ou conversas privadas. O instalador é assinado com certificado criptográfico oficial e verificado por hash SHA-256.
-            </div>
+            Acima de <strong>10 km/h</strong>, o app protege sua pilotagem travando toques acidentais no balão flutuante e falando tudo no seu fone bluetooth ou intercomunicador: valor da corrida, km total, R$/km e se encaixa mesclagem no mesmo sentido. Quando você para no semáforo, os toques liberam na hora.
           </div>
         </details>
 
-        <!-- FAQ 3: INTEGRAÇÃO COM O JARVIS NEURAL -->
+        <!-- FAQ 4: TESTE GRÁTIS E PIX -->
         <details class="faq-item">
           <summary class="faq-summary">
             <div class="faq-title-wrap">
-              <span class="faq-badge faq-badge-jarvis">🧠 Jarvis Neural</span>
-              <span>Como o Jarvis Neural se integra e faz a leitura instantânea das corridas?</span>
+              <span class="faq-badge faq-badge-jarvis">⚡ 7 Dias Grátis</span>
+              <span>Como funciona o teste de 7 dias grátis e o pagamento no PIX?</span>
             </div>
             <span class="faq-icon-chevron">▼</span>
           </summary>
           <div class="faq-answer">
-            O <strong>Jarvis Neural</strong> opera através de um pipeline de alta velocidade em C++ / Kotlin acoplado à árvore de acessibilidade do Android. Com um tempo de debounce de apenas <strong>300 milissegundos</strong>, ele captura o frame da notificação ou card de oferta no exato milissegundo em que o iFood, 99, Uber ou Rappi tocam na tela.
-            <br><br>
-            O algoritmo de visão computacional e texto estruturado decodifica imediatamente:
-            <ul style="margin: 8px 0 8px 20px; color: #cbd5e1; font-size: 13px;">
-              <li>Distância de busca até o restaurante + distância até o cliente final;</li>
-              <li>Valor bruto ofertado em reais (R$);</li>
-              <li>Previsão de tempo de tráfego e desvio por km;</li>
-              <li>Cálculo matemático: <strong>R$ dividido pelo km total</strong>, subtraindo custos operacionais de combustível e pneu.</li>
-            </ul>
-            Tudo isso é processado localmente no processador do seu aparelho sem atrasar ou engasgar o app de entregas.
+            Você baixa o app agora e testa na rua por <strong>7 dias grátis</strong> sem precisar cadastrar cartão. Quando comprovar na prática que está sobrando mais dinheiro no bolso, você escolhe o plano <strong>Semanal (R$ 25)</strong>, <strong>Mensal PRO (R$ 99,90)</strong> ou <strong>Anual VIP (R$ 650)</strong> no PIX seguro Asaas com liberação imediata.
           </div>
         </details>
 
-        <!-- FAQ 4: RISCO DE BLOQUEIO / BANIMENTO -->
+        <!-- FAQ 5: BATERIA XIAOMI / SAMSUNG -->
         <details class="faq-item">
           <summary class="faq-summary">
             <div class="faq-title-wrap">
-              <span class="faq-badge faq-badge-plataforma">🛡️ Antiban</span>
-              <span>Existe risco de bloqueio ou advertência nas plataformas de entrega?</span>
+              <span class="faq-badge faq-badge-compat">🔋 Bateria</span>
+              <span>Funciona em Xiaomi, Samsung e Motorola sem acabar com a bateria?</span>
             </div>
             <span class="faq-icon-chevron">▼</span>
           </summary>
           <div class="faq-answer">
-            <strong>Nenhum risco de banimento.</strong> O Radar Coordinator opera estritamente como um <strong>assistente de acessibilidade e sobreposição visual (Overlay flutuante)</strong>, exatamente da mesma forma que os balões de rota do Waze ou Google Maps operam sobre outros apps.
-            <br><br>
-            O app <strong>não injeta código malicioso</strong>, não intercepta chaves criptográficas de API nem falsifica localização (sem Fake GPS). Para as plataformas, o entregador está apenas com um utilitário de leitura e voz ativado no Android.
-          </div>
-        </details>
-
-        <!-- FAQ 5: OTIMIZAÇÃO DE BATERIA E XIAOMI/SAMSUNG -->
-        <details class="faq-item">
-          <summary class="faq-summary">
-            <div class="faq-title-wrap">
-              <span class="faq-badge faq-badge-compat">⚡ Bateria & Sistema</span>
-              <span>Funciona em aparelhos Xiaomi, Samsung e Motorola sem descarregar a bateria?</span>
-            </div>
-            <span class="faq-icon-chevron">▼</span>
-          </summary>
-          <div class="faq-answer">
-            O aplicativo foi projetado para consumo ultra-baixo de energia (menos de <strong>3% de bateria em uma jornada completa de 8 horas</strong>).
-            <br><br>
-            Em celulares <strong>Xiaomi (MIUI / HyperOS)</strong> e <strong>Samsung (One UI)</strong>, basta conceder permissão de <em>Início Automático</em> e marcar a bateria como <em>"Sem restrições"</em>. Assim, o sistema operacional nunca suspende o Jarvis Neural em segundo plano enquanto você pilota entre corridas.
+            Sim! O app consome pouquíssima bateria (menos de <strong>3% em um turno de 8 horas</strong>). Em celulares Xiaomi e Samsung, basta marcar a bateria do app como <em>"Sem restrições"</em> para o sistema não fechar o alerta de voz em segundo plano.
           </div>
         </details>
 
       </div>
     </section>
 
-    <!-- RODAPÉ LEGAL -->
+    <!-- RODAPÉ DE CONFIANÇA -->
     <footer class="footer">
       <div class="footer-links">
         <a href="/privacy.html">Política de Privacidade</a>
-        <a href="/docs">API Swagger</a>
-        <a id="footer-whatsapp-link" href="mailto:thiagosutilmente@gmail.com">Suporte Oficial</a>
+        <a href="#planos">Planos PIX</a>
+        <a id="footer-whatsapp-link" href="mailto:thiagosutilmente@gmail.com">Suporte Oficial no WhatsApp</a>
       </div>
+      <p style="font-size: 12px; color: #cbd5e1; font-weight: 600;">
+        🔒 Pagamento seguro Asaas IP S.A. • 🛡️ Sem acesso à sua senha • 💬 Suporte humano no WhatsApp
+      </p>
       <p>© 2026 Radar Coordinator. Todos os direitos reservados.</p>
-      <p style="font-size: 11px; color: #64748b;">Hospedado no Cluster Hostinger • Criptografia TLS de Alta Performance</p>
     </footer>
 
   </main>

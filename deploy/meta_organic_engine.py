@@ -73,7 +73,13 @@ def _clean_secret(value: Optional[str]) -> str:
 
 def _get_public_base_url() -> str:
     raw = os.getenv("PUBLIC_BASE_URL", "https://radar.coreclube333.com").strip().rstrip("/")
-    return raw or "https://radar.coreclube333.com"
+    if not raw:
+        return "https://radar.coreclube333.com"
+    if re.match(r"^https?://\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?$", raw, re.IGNORECASE):
+        return "https://radar.coreclube333.com"
+    if raw.lower().startswith("http://radar.coreclube333.com"):
+        return "https://radar.coreclube333.com"
+    return raw
 
 
 def _get_apk_download_url() -> str:
@@ -209,72 +215,98 @@ def init_meta_organic_db() -> None:
             """
         )
 
+        # Triggers otimizados pelo Claude Chief Growth Officer:
+        # 1 link HTTPS único e limpo (sem URLs duplicadas ou http://IP), foco em 7 dias grátis + Mesclagem + 3 passos de instalação.
         default_triggers = [
             (
-                "MOTO",
-                "Te mandei o link oficial no Direct agora, irmão! Confere lá.",
+                "MESCLA",
+                "Te mandei no Direct como ativar a mesclagem iFood + 99 com 7 dias grátis! Confere lá.",
                 (
-                    f"Salve guerreiro! Vi seu comentário. Baixe o APK oficial do Radar Coordinator aqui: {apk_url}\n"
-                    f"E para liberar o PRO (Semanal R$ 25, Mensal R$ 99,90 ou Anual R$ 650): {plans_url}"
+                    f"Salve guerreiro! Vi que você comentou MESCLA.\n\n"
+                    f"O Radar Coordinator junta iFood + 99 no mesmo sentido e fala o R$/km real no seu fone (leitura passiva, sem clique automático).\n\n"
+                    f"Teste 7 dias grátis agora:\n{public_url}\n\n"
+                    f"Como instalar em 30s:\n"
+                    f"1) Toque em Baixar App Android no link acima\n"
+                    f"2) Libere 'Instalar apps desconhecidos' no celular\n"
+                    f"3) Abra, ative a leitura passiva e teste no fone.\n\n"
+                    f"Qualquer dúvida na instalação, me chama aqui que eu te ajudo!"
                 ),
-                plans_url,
+                public_url,
+            ),
+            (
+                "MOTO",
+                "Te mandei o link oficial dos 7 dias grátis no Direct agora, irmão! Confere lá.",
+                (
+                    f"Salve guerreiro! Vi seu comentário MOTO.\n\n"
+                    f"Comece seus 7 dias grátis no Radar Coordinator (cálculo de R$/km no fone + alerta de mesclagem iFood e 99):\n"
+                    f"{public_url}\n\n"
+                    f"Instala em 30 segundos:\n"
+                    f"1) Baixe o app oficial no botão verde\n"
+                    f"2) Autorize 'Fontes desconhecidas'\n"
+                    f"3) Ative a leitura passiva e rode com o Jarvis no fone.\n\n"
+                    f"Depois dos 7 dias, o Semanal sai só R$ 25 no PIX (1 corrida ruim evitada já paga). Se precisar de ajuda pra instalar, manda aqui!"
+                ),
+                public_url,
             ),
             (
                 "RADAR",
-                "Enviei no seu Direct o passo a passo pra ativar o Radar no fone!",
+                "Enviei no seu Direct o link dos 7 dias grátis pra ativar o Radar no fone!",
                 (
-                    f"Fala parceiro! O Radar Coordinator calcula seu R$/km em tempo real no fone de ouvido.\n"
-                    f"Baixe o app: {apk_url}\nPlanos e PIX instantâneo: {plans_url}"
+                    f"Fala parceiro! O Radar Coordinator calcula seu R$/km real em tempo real no fone de ouvido e avisa quando dá pra mesclar iFood + 99.\n\n"
+                    f"Baixe e teste 7 dias grátis aqui:\n{public_url}\n\n"
+                    f"Leitura 100% passiva (sem clique automático e sem pedir senha dos apps). Se travar em qualquer passo, responde aqui que te guio!"
                 ),
-                plans_url,
+                public_url,
             ),
             (
                 "CHUVA",
-                "Mandei no privado o link pra você lucrar nas entregas na chuva!",
+                "Mandei no privado o link dos 7 dias grátis pra parar de perder dinheiro na chuva!",
                 (
-                    f"Irmão, na chuva o app barra corrida furada e te avisa o valor/km real sem tirar a mão do guidão.\n"
-                    f"Download direto: {apk_url}\nEscolha seu plano: {plans_url}"
+                    f"Irmão, na chuva cada corrida errada custa caro. O Radar barra corrida furada, calcula o R$/km real e avisa no fone sem você tirar a mão do guidão.\n\n"
+                    f"Baixe e teste 7 dias grátis:\n{public_url}\n\n"
+                    f"Instala em 30s no Android e não pede sua senha do iFood/99. Qualquer dúvida, responde aqui!"
                 ),
-                plans_url,
-            ),
-            (
-                "MESCLA",
-                "Te enviei no Direct como ativar a mesclagem inteligente!",
-                (
-                    f"Com a mesclagem do Radar Coordinator você avalia rota dupla + perfil do veículo sem arriscar sua nota.\n"
-                    f"Baixe agora: {apk_url}\nPlanos PRO: {plans_url}"
-                ),
-                plans_url,
+                public_url,
             ),
             (
                 "QUERO",
-                "Acabei de mandar o link oficial no seu Direct!",
+                "Acabei de mandar seu acesso de 7 dias grátis no Direct! Confere lá.",
                 (
-                    f"Fechou parceiro! Aqui está o download oficial do Radar Coordinator: {apk_url}\n"
-                    f"Para ativar sua licença no Semanal R$ 25, Mensal R$ 99,90 ou Anual R$ 650: {plans_url}"
+                    f"Fechou parceiro! Aqui está o link oficial para baixar o Radar Coordinator e testar 7 dias grátis:\n"
+                    f"{public_url}\n\n"
+                    f"Em 30 segundos você instala:\n"
+                    f"1) Toque no botão verde para baixar o app Android\n"
+                    f"2) Libere 'Fontes desconhecidas' no Android\n"
+                    f"3) Ative o alerta de voz e veja o R$/km real no fone.\n\n"
+                    f"Depois do teste grátis: Semanal R$ 25 | Mensal PRO R$ 99,90 | Anual R$ 650 no PIX. Me avisa aqui se precisar de ajuda!"
                 ),
-                plans_url,
+                public_url,
             ),
             (
                 "LINK",
-                "Link oficial enviado no seu Direct! Dá uma olhada lá.",
+                "Link oficial com 7 dias grátis enviado no seu Direct! Dá uma olhada lá.",
                 (
-                    f"Segue o link oficial do Radar Coordinator:\nAPK Android: {apk_url}\n"
-                    f"Checkout Oficial (PIX/Cartão/Boleto): {plans_url}"
+                    f"Segue o link oficial e seguro (HTTPS) do Radar Coordinator para testar 7 dias grátis:\n"
+                    f"{public_url}\n\n"
+                    f"Lá tem o download oficial do app Android, o passo a passo de 30 segundos e os planos PIX Asaas com liberação imediata."
                 ),
-                plans_url,
+                public_url,
             ),
             (
                 "PRECO",
-                "Mandei os valores dos planos no seu Direct agora!",
+                "Mandei os valores dos planos e o link dos 7 dias grátis no seu Direct!",
                 (
-                    f"Valores oficiais do Radar Coordinator:\n"
-                    f"- Semanal PIX: R$ 25,00 (7 dias)\n- Mensal PRO: R$ 99,90 (30 dias)\n"
-                    f"- Anual VIP: R$ 650,00 (365 dias)\nAcesse: {plans_url}"
+                    f"Você testa 7 dias grátis antes de pagar! Depois, escolhe o plano no PIX (liberação na hora via Asaas):\n\n"
+                    f"- Semanal: R$ 25,00 (7 dias)\n"
+                    f"- Mensal PRO (Mais escolhido): R$ 99,90 (R$ 3,33/dia)\n"
+                    f"- Anual VIP: R$ 650,00 (R$ 54,16/mês)\n\n"
+                    f"Veja os planos e baixe o app oficial aqui:\n{plans_url}"
                 ),
                 plans_url,
             ),
         ]
+        default_map = {kw: (comment_rep, dm_msg, url) for kw, comment_rep, dm_msg, url in default_triggers}
+
         for kw, comment_rep, dm_msg, url in default_triggers:
             c.execute(
                 """
@@ -282,6 +314,53 @@ def init_meta_organic_db() -> None:
                 VALUES (?, ?, ?, ?, 1)
                 """,
                 (kw, comment_rep, dm_msg, url),
+            )
+
+        # Migração automática de segurança & conversão (Claude CRO v2):
+        # 1) Troca qualquer link legado http://<IP> ou http:// inseguro por HTTPS oficial
+        # 2) Atualiza triggers padrão antigos com URLs duplicadas ou texto truncado, preservando hits_count
+        c.execute("SELECT value FROM organic_config WHERE key = 'dm_triggers_cro_v2_migrated'")
+        migrated_row = c.fetchone()
+        already_migrated = bool(migrated_row and (migrated_row[0] or "").strip() == "1")
+
+        ip_url_re = re.compile(r"https?://\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?", re.IGNORECASE)
+        insecure_domain_re = re.compile(r"http://radar\.coreclube333\.com", re.IGNORECASE)
+
+        c.execute("SELECT keyword, comment_reply, dm_message, target_url FROM comment_dm_triggers")
+        existing_rows = c.fetchall()
+        for kw, cur_reply, cur_dm, cur_url in existing_rows:
+            cur_dm_s = cur_dm or ""
+            cur_url_s = cur_url or ""
+            has_legacy_ip = bool(ip_url_re.search(cur_dm_s) or ip_url_re.search(cur_url_s))
+            has_insecure_http = bool(insecure_domain_re.search(cur_dm_s) or insecure_domain_re.search(cur_url_s))
+            has_dup_links = cur_dm_s.count("http") > 1
+            looks_truncated = len(cur_dm_s.strip()) < 40 or cur_dm_s.rstrip().endswith(("...", ":", "-"))
+
+            if kw in default_map and (not already_migrated or has_legacy_ip or has_insecure_http or has_dup_links or looks_truncated):
+                new_reply, new_dm, new_url = default_map[kw]
+                c.execute(
+                    """
+                    UPDATE comment_dm_triggers
+                    SET comment_reply = ?, dm_message = ?, target_url = ?, updated_at = CURRENT_TIMESTAMP
+                    WHERE keyword = ?
+                    """,
+                    (new_reply, new_dm, new_url, kw),
+                )
+            elif has_legacy_ip or has_insecure_http:
+                clean_dm = insecure_domain_re.sub(public_url, ip_url_re.sub(public_url, cur_dm_s))
+                clean_url = insecure_domain_re.sub(public_url, ip_url_re.sub(public_url, cur_url_s))
+                c.execute(
+                    """
+                    UPDATE comment_dm_triggers
+                    SET dm_message = ?, target_url = ?, updated_at = CURRENT_TIMESTAMP
+                    WHERE keyword = ?
+                    """,
+                    (clean_dm, clean_url, kw),
+                )
+
+        if not already_migrated:
+            c.execute(
+                "INSERT OR REPLACE INTO organic_config (key, value) VALUES ('dm_triggers_cro_v2_migrated', '1')"
             )
         conn.commit()
 
