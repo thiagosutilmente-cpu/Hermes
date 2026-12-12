@@ -1,10 +1,10 @@
 # ==============================================================================
-# RADAR COORDINATOR - PROVEDOR UNIFICADO DE IA PARA MARKETING (CHAVE ÚNICA)
+# RADAR COORDINATOR - PROVEDOR UNIFICADO DE IA PARA MARKETING (CLAUDE + BACKUP)
 # ==============================================================================
-# Funciona com APENAS UMA chave de API configurada no .env da VPS:
-#   - Meta Muse (MODEL_API_KEY) via Meta Model API (https://api.meta.ai/v1)
-#   - OU Google Gemini (GEMINI_API_KEY) via Gemini REST API
-# Sem dependência obrigatória da Anthropic/Claude.
+# Hierarquia automática (AI_PROVIDER=auto):
+#   1) Anthropic Claude (ANTHROPIC_API_KEY) -> Diretor de Marketing, Copy e Growth
+#   2) Meta Muse (MODEL_API_KEY) -> se configurado
+#   3) Google Gemini (GEMINI_API_KEY) -> backup automático zero-downtime
 # ==============================================================================
 
 import json
@@ -27,7 +27,7 @@ def _http_post_json(
     url: str,
     payload: Dict[str, Any],
     headers: Optional[Dict[str, str]] = None,
-    timeout: int = 25,
+    timeout: int = 45,
 ) -> Tuple[int, str]:
     req_headers = {"Content-Type": "application/json", **(headers or {})}
     if _requests is not None:
@@ -43,6 +43,7 @@ def _http_post_json(
         err_body = http_err.read().decode("utf-8", errors="replace") if http_err.fp else str(http_err)
         return http_err.code, err_body
 
+
 _PLACEHOLDER_PREFIXES = (
     "sua_",
     "seu_",
@@ -54,6 +55,7 @@ _PLACEHOLDER_PREFIXES = (
 
 REAL_PLAN_SUMMARY = (
     "Planos oficiais Radar Coordinator: "
+    "7 dias grátis para testar | "
     "Semanal PIX R$ 25,00 (7 dias) | "
     "Mensal PRO R$ 99,90 (30 dias) | "
     "Anual VIP R$ 650,00 (365 dias, equivalente a R$ 54,16/mês)."
@@ -62,9 +64,9 @@ REAL_PLAN_SUMMARY = (
 APP_MARKETING_CONTEXT = (
     "Produto: Radar Coordinator (APK Android focado em entregadores e motoristas de app no Brasil: "
     "iFood, 99, Uber, Lalamove). "
-    "Diferenciais reais: calcula ganho real por km (R$/km) e avisa por voz no fone de ouvido, "
-    "leitura passiva de ofertas sem cliques automáticos arriscados, detector de corrida furada/prejuízo, "
-    "e mesclagem inteligente de rotas (multi-app e entrega de pacote + passageiro com análise de perfil do veículo e SLA). "
+    "Diferencial #1: MESCLAGEM MULTI-APP inteligente (combina iFood + 99 + Uber no mesmo sentido sem atrasar entrega "
+    "e dobra o ganho para R$ 5+/km). Também calcula R$/km real no fone de ouvido em leitura 100% passiva "
+    "(zero clique automático, zero risco de bloqueio). "
     f"{REAL_PLAN_SUMMARY}"
 )
 
@@ -77,6 +79,12 @@ def _clean_secret(value: str) -> str:
     if any(lower.startswith(prefix) for prefix in _PLACEHOLDER_PREFIXES):
         return ""
     return val
+
+
+def get_claude_api_key() -> str:
+    return _clean_secret(
+        os.getenv("ANTHROPIC_API_KEY", "") or os.getenv("CLAUDE_API_KEY", "")
+    )
 
 
 def get_muse_api_key() -> str:
@@ -99,19 +107,26 @@ def get_muse_base_url() -> str:
 
 def resolve_ai_provider() -> str:
     """
-    Resolve automaticamente qual provedor de IA usar com apenas 1 chave:
-    - AI_PROVIDER=muse|gemini|auto (padrão: auto)
-    - Em auto, prioriza Meta Muse se MODEL_API_KEY existir; senão Gemini se GEMINI_API_KEY existir.
+    Resolve automaticamente o provedor de IA:
+    - AI_PROVIDER=claude|muse|gemini|auto (padrão: auto)
+    - Em auto: Claude (Anthropic) -> Meta Muse -> Google Gemini -> fallback.
     """
     forced = os.getenv("AI_PROVIDER", "auto").strip().lower()
+    claude_key = get_claude_api_key()
     muse_key = get_muse_api_key()
     gemini_key = get_gemini_api_key()
 
-    if forced == "muse":
-        return "muse" if muse_key else ("gemini" if gemini_key else "fallback")
-    if forced == "gemini":
+    if forced in ("claude", "anthropic"):
+        if claude_key:
+            return "claude"
         return "gemini" if gemini_key else ("muse" if muse_key else "fallback")
+    if forced == "muse":
+        return "muse" if muse_key else ("claude" if claude_key else ("gemini" if gemini_key else "fallback"))
+    if forced == "gemini":
+        return "gemini" if gemini_key else ("claude" if claude_key else ("muse" if muse_key else "fallback"))
 
+    if claude_key:
+        return "claude"
     if muse_key:
         return "muse"
     if gemini_key:
@@ -121,14 +136,17 @@ def resolve_ai_provider() -> str:
 
 def get_provider_status() -> Dict[str, Any]:
     active = resolve_ai_provider()
+    claude_key = get_claude_api_key()
     muse_key = get_muse_api_key()
     gemini_key = get_gemini_api_key()
     return {
         "active_provider": active,
-        "configured_single_key": active in ("muse", "gemini"),
+        "configured_single_key": active in ("claude", "muse", "gemini"),
+        "claude_configured": bool(claude_key),
         "muse_configured": bool(muse_key),
         "gemini_configured": bool(gemini_key),
-        "claude_required": False,
+        "claude_model": os.getenv("CLAUDE_MODEL", "claude-sonnet-4-6"),
+        "claude_fast_model": os.getenv("CLAUDE_FAST_MODEL", "claude-haiku-4-5"),
         "muse_text_model": os.getenv("MUSE_TEXT_MODEL", "muse-spark-1.1"),
         "muse_fast_model": os.getenv("MUSE_FAST_MODEL", "muse-ember-1.0"),
         "muse_image_model": os.getenv("MUSE_IMAGE_MODEL", "muse-image-1.0"),
@@ -284,50 +302,158 @@ def _call_gemini_text(
     return text
 
 
+def _call_claude_text(
+    system_prompt: str,
+    user_prompt: str,
+    fast: bool = False,
+    json_mode: bool = False,
+    temperature: float = 0.5,
+    max_tokens: int = 2048,
+    timeout: int = 60,
+) -> Tuple[str, str]:
+    """Chama a Anthropic Messages API (/v1/messages) com fallback automático de versão de modelo."""
+    api_key = get_claude_api_key()
+    if not api_key:
+        raise RuntimeError("ANTHROPIC_API_KEY não configurada.")
+
+    primary_model = (
+        os.getenv("CLAUDE_FAST_MODEL", "claude-haiku-4-5").strip()
+        if fast
+        else os.getenv("CLAUDE_MODEL", "claude-sonnet-4-6").strip()
+    )
+    fallback_models = (
+        ["claude-haiku-5-5", "claude-haiku-4-5", "claude-3-5-haiku-latest"]
+        if fast
+        else ["claude-sonnet-5-5", "claude-sonnet-4-6", "claude-sonnet-4-5", "claude-3-7-sonnet-latest", "claude-3-5-sonnet-latest"]
+    )
+    candidates: List[str] = []
+    for m in [primary_model, *fallback_models]:
+        if m and m not in candidates:
+            candidates.append(m)
+
+    sys_text = system_prompt.strip()
+    if json_mode:
+        sys_text += "\n\nIMPORTANTE: Responda EXCLUSIVAMENTE com JSON válido puro, sem texto fora do JSON."
+
+    headers = {
+        "x-api-key": api_key,
+        "anthropic-version": "2023-06-01",
+        "Content-Type": "application/json",
+    }
+    url = "https://api.anthropic.com/v1/messages"
+    last_err = ""
+
+    for model_id in candidates:
+        payload = {
+            "model": model_id,
+            "max_tokens": max(256, int(max_tokens)),
+            "temperature": min(max(float(temperature), 0.0), 1.0),
+            "system": sys_text,
+            "messages": [{"role": "user", "content": user_prompt}],
+        }
+        status_code, resp_text = _http_post_json(url, payload, headers=headers, timeout=timeout)
+        if status_code == 404 and "model" in resp_text.lower():
+            last_err = f"Modelo {model_id} indisponível (404)"
+            continue
+        if status_code >= 400:
+            raise RuntimeError(f"Claude HTTP {status_code}: {resp_text[:280]}")
+
+        data = json.loads(resp_text)
+        blocks = data.get("content") or []
+        parts = [
+            str(b.get("text") or "")
+            for b in blocks
+            if isinstance(b, dict) and b.get("type") == "text"
+        ]
+        text = "".join(parts).strip()
+        if not text:
+            raise RuntimeError(f"Claude ({model_id}) retornou resposta vazia.")
+        return text, model_id
+
+    raise RuntimeError(f"Nenhum modelo Claude disponível na conta ({last_err}).")
+
+
 def generate_text(
     system_prompt: str,
     user_prompt: str,
     fast: bool = False,
     json_mode: bool = False,
     temperature: float = 0.5,
+    max_tokens: int = 2048,
+    timeout: int = 60,
 ) -> Dict[str, Any]:
     """
-    Executa geração de texto com a única chave configurada (Meta Muse OU Gemini).
-    Retorna {"ok": bool, "provider": str, "text": str, "error": Optional[str]}.
+    Executa geração de texto priorizando Claude (Anthropic) e com fallback automático
+    para Gemini / Muse caso haja indisponibilidade temporária.
+    Retorna {"ok": bool, "provider": str, "model": str, "text": str, "error": Optional[str]}.
     """
-    provider = resolve_ai_provider()
-    if provider == "fallback":
+    primary = resolve_ai_provider()
+    if primary == "fallback":
         return {
             "ok": False,
             "provider": "fallback",
+            "model": "",
             "text": "",
-            "error": "Nenhuma chave (MODEL_API_KEY ou GEMINI_API_KEY) configurada.",
+            "error": "Nenhuma chave (ANTHROPIC_API_KEY, MODEL_API_KEY ou GEMINI_API_KEY) configurada.",
         }
 
-    try:
-        if provider == "muse":
-            model = (
-                os.getenv("MUSE_FAST_MODEL", "muse-ember-1.0")
-                if fast
-                else os.getenv("MUSE_TEXT_MODEL", "muse-spark-1.1")
-            )
-            text = _call_muse_text(
-                system_prompt=system_prompt,
-                user_prompt=user_prompt,
-                model=model,
-                temperature=temperature,
-            )
-        else:
+    # Monta ordem de tentativa (primário + backups configurados para nunca parar o funil)
+    order: List[str] = [primary]
+    for alt, has_key in (
+        ("claude", bool(get_claude_api_key())),
+        ("gemini", bool(get_gemini_api_key())),
+        ("muse", bool(get_muse_api_key())),
+    ):
+        if has_key and alt not in order:
+            order.append(alt)
+
+    last_err = ""
+    for prov in order:
+        try:
+            if prov == "claude":
+                text, used_model = _call_claude_text(
+                    system_prompt=system_prompt,
+                    user_prompt=user_prompt,
+                    fast=fast,
+                    json_mode=json_mode,
+                    temperature=temperature,
+                    max_tokens=max_tokens,
+                    timeout=timeout,
+                )
+                return {"ok": True, "provider": f"claude:{used_model}", "model": used_model, "text": text, "error": None}
+            if prov == "muse":
+                model = (
+                    os.getenv("MUSE_FAST_MODEL", "muse-ember-1.0")
+                    if fast
+                    else os.getenv("MUSE_TEXT_MODEL", "muse-spark-1.1")
+                )
+                text = _call_muse_text(
+                    system_prompt=system_prompt,
+                    user_prompt=user_prompt,
+                    model=model,
+                    temperature=temperature,
+                    timeout=timeout,
+                )
+                return {"ok": True, "provider": "muse", "model": model, "text": text, "error": None}
             text = _call_gemini_text(
                 system_prompt=system_prompt,
                 user_prompt=user_prompt,
                 json_mode=json_mode,
                 temperature=temperature,
+                timeout=timeout,
             )
-        return {"ok": True, "provider": provider, "text": text, "error": None}
-    except Exception as exc:
-        logger.warning(f"Falha no provedor {provider}: {exc}")
-        return {"ok": False, "provider": provider, "text": "", "error": str(exc)}
+            return {
+                "ok": True,
+                "provider": "gemini",
+                "model": os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite"),
+                "text": text,
+                "error": None,
+            }
+        except Exception as exc:
+            last_err = f"{prov}: {exc}"
+            logger.warning(f"Falha no provedor {prov} ({exc}); tentando próximo backup...")
+
+    return {"ok": False, "provider": primary, "model": "", "text": "", "error": last_err}
 
 
 def _fallback_marketing_batch(pillar: str, quantity: int) -> List[Dict[str, Any]]:

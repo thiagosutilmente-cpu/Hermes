@@ -404,6 +404,15 @@ def choose_next_strategic_brief(preferred_pillar: Optional[str] = None) -> Dict[
     else:
         brief_lines.append("PRIORIZE A PALAVRA-CHAVE 'MESCLA' PARA DISPARAR O FUNIL DE DIRECT.")
 
+    try:
+        from claude_growth_director import get_latest_reels_directive
+
+        cgo_dir = get_latest_reels_directive()
+        if cgo_dir:
+            brief_lines.append(f"DIRETRIZ ESTRATÉGICA DO CLAUDE CGO: {cgo_dir}")
+    except Exception:
+        pass
+
     return {
         "chosen_pillar": chosen_pillar,
         "strategy_mode": strategy_mode,

@@ -2943,6 +2943,24 @@ async def update_meta_budget(data: MetaBudgetRequest, request: Request):
     return result
 
 # -------------------------------------------------------------
+# ROTAS DO CLAUDE CHIEF GROWTH OFFICER (AUDITORIA 360° & CRO)
+# -------------------------------------------------------------
+@app.post("/api/growth/claude-audit")
+async def trigger_claude_growth_audit(request: Request, apply_safe: bool = True):
+    """Aciona auditoria 360° do Claude (Marketing, Design, App, Funil PIX) — Requer Token Admin."""
+    verify_admin_token(request)
+    from claude_growth_director import run_full_growth_audit
+    return run_full_growth_audit(apply_safe=apply_safe)
+
+@app.get("/api/growth/claude-latest")
+async def get_latest_claude_growth_audit(request: Request):
+    """Retorna o último plano de crescimento 360° do Claude CGO — Requer Token Admin."""
+    verify_admin_token(request)
+    from claude_growth_director import get_latest_growth_audit
+    latest = get_latest_growth_audit()
+    return {"success": bool(latest), "latest": latest}
+
+# -------------------------------------------------------------
 # ROTAS DE AUTOMAÇÃO DO WHATSAPP PESSOAL (EVOLUTION API / BAILEYS)
 # -------------------------------------------------------------
 try:
