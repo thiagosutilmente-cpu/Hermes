@@ -90,30 +90,57 @@ def main() -> int:
     )
     pages = acc_data.get("data") if isinstance(acc_data, dict) else None
 
-    if st_acc >= 400 or not pages:
-        print("\n⚠️ Nenhuma PÁGINA do Facebook encontrada nesse perfil!")
-        print("   (O perfil pessoal 'Radar Coordinator' ainda precisa criar uma Página de Empresa.)")
-        print("👉 Abra no Chrome: https://www.facebook.com/pages/create")
-        print("   Crie a Página 'Radar Coordinator', conecte seu Instagram a ela e rode este comando de novo.")
-        return 2
+    page_id = ""
+    page_name = "Radar Coordinator"
+    page_token = raw_token
+    ig_user_id = ""
 
-    chosen = pages[0]
-    for p in pages:
-        if "radar" in str(p.get("name", "")).lower():
-            chosen = p
-            break
-
-    page_id = str(chosen.get("id") or "").strip()
-    page_name = str(chosen.get("name") or "").strip()
-    page_token = str(chosen.get("access_token") or raw_token).strip()
-    ig_obj = chosen.get("instagram_business_account") or {}
-    ig_user_id = str(ig_obj.get("id") or "").strip()
-
-    print(f"✅ Página encontrada: {page_name} (ID: {page_id})")
-    if ig_user_id:
-        print(f"✅ Instagram Business encontrado! (IG ID: {ig_user_id})")
+    if st_acc < 400 and pages:
+        chosen = pages[0]
+        for p in pages:
+            if "radar" in str(p.get("name", "")).lower():
+                chosen = p
+                break
+        page_id = str(chosen.get("id") or "").strip()
+        page_name = str(chosen.get("name") or "Radar Coordinator").strip()
+        page_token = str(chosen.get("access_token") or raw_token).strip()
+        ig_obj = chosen.get("instagram_business_account") or {}
+        ig_user_id = str(ig_obj.get("id") or "").strip()
     else:
-        print("⚠️ Instagram ainda não vinculado a essa Página do Facebook (postará no Facebook; vincule o IG à Página para postar nos dois!).")
+        # Fallback para apps com Facebook Login for Business (granular scopes) ou Page Token direto
+        default_page_id = os.getenv("META_PAGE_ID", "").strip() or "1461572487050063"
+        default_ig_id = os.getenv("META_IG_USER_ID", "").strip() or "17841426942860672"
+        print(f"ℹ️ /me/accounts veio vazio (normal em apps novos da Meta). Consultando Página {default_page_id} diretamente...")
+
+        st_pg, pg_data = graph_get(
+            default_page_id,
+            {"fields": "id,name,access_token,instagram_business_account", "access_token": raw_token},
+        )
+        if st_pg < 400 and pg_data.get("id"):
+            page_id = str(pg_data.get("id")).strip()
+            page_name = str(pg_data.get("name") or "Radar Coordinator").strip()
+            page_token = str(pg_data.get("access_token") or raw_token).strip()
+            ig_obj = pg_data.get("instagram_business_account") or {}
+            ig_user_id = str(ig_obj.get("id") or default_ig_id).strip()
+        else:
+            # Caso o token já seja o Page Access Token direto (ex: me.id == page_id)
+            if str(me_data.get("id") or "") == default_page_id:
+                page_id = default_page_id
+                page_name = str(me_data.get("name") or "Radar Coordinator").strip()
+                page_token = raw_token
+                ig_user_id = default_ig_id
+            else:
+                err_msg = (pg_data.get("error") or {}).get("message") or str(pg_data)
+                print(f"⚠️ Resposta da Meta ao consultar Página {default_page_id}: {err_msg}")
+                print("ℹ️ Salvando com o Token + Page ID + IG ID informados para teste direto de publicação...")
+                page_id = default_page_id
+                ig_user_id = default_ig_id
+
+    print(f"✅ Página configurada: {page_name} (ID: {page_id})")
+    if ig_user_id:
+        print(f"✅ Instagram Business configurado! (IG ID: {ig_user_id})")
+    else:
+        print("⚠️ Instagram ainda não vinculado a essa Página do Facebook.")
 
     env_updates = {
         "META_ACCESS_TOKEN": page_token,
