@@ -133,7 +133,7 @@ def get_provider_status() -> Dict[str, Any]:
         "muse_fast_model": os.getenv("MUSE_FAST_MODEL", "muse-ember-1.0"),
         "muse_image_model": os.getenv("MUSE_IMAGE_MODEL", "muse-image-1.0"),
         "muse_video_model": os.getenv("MUSE_VIDEO_MODEL", "muse-video-1.0"),
-        "gemini_model": os.getenv("GEMINI_MODEL", "gemini-2.5-flash"),
+        "gemini_model": os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite"),
     }
 
 
@@ -252,7 +252,7 @@ def _call_gemini_text(
     if not api_key:
         raise RuntimeError("GEMINI_API_KEY não configurada.")
 
-    model_name = os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip()
+    model_name = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip()
     url = (
         f"https://generativelanguage.googleapis.com/v1beta/models/"
         f"{model_name}:generateContent?key={api_key}"
