@@ -150,36 +150,36 @@ enum class FintechPlanOption(
     ANNUAL(
         id = "annual",
         title = "Plano Pro Anual VIP",
-        badge = "🏆 MAIOR ECONOMIA • -55% OFF",
-        priceMain = "12x R$ 54,16",
-        cadence = "ou R$ 650/ano",
-        dailyPrice = "Apenas R$ 1,78 por dia",
-        description = "Economize mais de R$ 600 em relação ao semanal! Acesso VIP definitivo, prioridade máxima em rotas duplas e suporte prioritário.",
-        savingsBadge = "ECONOMIA DE R$ 600",
+        badge = "🏆 MAIOR ECONOMIA • -46% OFF",
+        priceMain = "R$ 650,00",
+        cadence = "/ano no PIX",
+        dailyPrice = "Equivale a R$ 54,16/mês • R$ 1,78/dia",
+        description = "Economize 46% em relação ao plano mensal! Acesso VIP o ano inteiro, mesclagem inteligente de rotas e suporte prioritário.",
+        savingsBadge = "46% DE ECONOMIA",
         priceValue = 650.00,
         accentColor = FintechGold
     ),
     WEEKLY(
         id = "weekly",
         title = "Plano Semanal",
-        badge = "⚡ MAIS ESCOLHIDO PARA QUEM RODA HOJE",
+        badge = "⚡ PORTA DE ENTRADA PARA QUEM RODA HOJE",
         priceMain = "R$ 25,00",
-        cadence = "/semana",
+        cadence = "/semana no PIX",
         dailyPrice = "Apenas R$ 3,57 por dia",
-        description = "Acesso imediato à inteligência de rotas duplas e alertas por voz. Se paga logo na primeira corrida mesclada.",
-        savingsBadge = "MAIS POPULAR",
+        description = "Acesso imediato ao Semáforo de R$/km, leitura passiva na tela e alertas por voz no capacete.",
+        savingsBadge = "TESTE RÁPIDO",
         priceValue = 25.00,
         accentColor = FintechEmerald
     ),
     MONTHLY(
         id = "monthly",
         title = "Plano Pro Mensal",
-        badge = "FLEXIBILIDADE MENSAL",
+        badge = "⭐ MAIS ESCOLHIDO • PIX AUTOMÁTICO ASAAS",
         priceMain = "R$ 99,90",
         cadence = "/mês",
-        dailyPrice = "R$ 3,33 por dia no mês",
-        description = "Flexibilidade total de pagamento mensal sem compromisso de fidelidade. Cancele quando quiser.",
-        savingsBadge = null,
+        dailyPrice = "R$ 3,33/dia • Pix Automático Asaas",
+        description = "Renovação prática mensal via Pix Automático Asaas sem fidelidade. Cancele quando quiser.",
+        savingsBadge = "R$ 3,33/DIA",
         priceValue = 99.90,
         accentColor = FintechCyan
     )
@@ -221,6 +221,7 @@ fun FintechPlansSelectionScreen(
     var activationKeyInput by remember { mutableStateOf("") }
     var isActivatingKey by remember { mutableStateOf(false) }
     var isStartingTrial by remember { mutableStateOf(false) }
+    var isTrialWhatsAppDialogVisible by remember { mutableStateOf(false) }
     var activationKeyError by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
@@ -326,23 +327,7 @@ fun FintechPlansSelectionScreen(
                 OutlinedButton(
                     onClick = {
                         if (isStartingTrial) return@OutlinedButton
-                        isStartingTrial = true
-                        coroutineScope.launch {
-                            val result = SubscriptionManager.startSevenDayTrialWithServer(context)
-                            isStartingTrial = false
-                            result.onSuccess { okMsg ->
-                                HapticFeedbackHelper.vibrateSuccess(context)
-                                Toast.makeText(context, okMsg, Toast.LENGTH_LONG).show()
-                                onDismiss()
-                            }.onFailure { err ->
-                                HapticFeedbackHelper.vibrateDecline(context)
-                                Toast.makeText(
-                                    context,
-                                    err.message ?: "Teste grátis já utilizado neste aparelho.",
-                                    Toast.LENGTH_LONG
-                                ).show()
-                            }
-                        }
+                        isTrialWhatsAppDialogVisible = true
                     },
                     enabled = !isStartingTrial,
                     modifier = Modifier
@@ -363,6 +348,40 @@ fun FintechPlansSelectionScreen(
                         fontSize = 12.sp
                     )
                 }
+            }
+
+            if (isTrialWhatsAppDialogVisible) {
+                TrialOptionalWhatsAppDialog(
+                    isLoading = isStartingTrial,
+                    onDismiss = { isTrialWhatsAppDialogVisible = false },
+                    onConfirmStartTrial = { optionalPhone ->
+                        if (isStartingTrial) return@TrialOptionalWhatsAppDialog
+                        if (optionalPhone.isNotBlank()) {
+                            payerWhatsapp = optionalPhone
+                        }
+                        isStartingTrial = true
+                        coroutineScope.launch {
+                            val result = SubscriptionManager.startSevenDayTrialWithServer(
+                                context = context,
+                                optionalPhone = optionalPhone
+                            )
+                            isStartingTrial = false
+                            isTrialWhatsAppDialogVisible = false
+                            result.onSuccess { okMsg ->
+                                HapticFeedbackHelper.vibrateSuccess(context)
+                                Toast.makeText(context, okMsg, Toast.LENGTH_LONG).show()
+                                onDismiss()
+                            }.onFailure { err ->
+                                HapticFeedbackHelper.vibrateDecline(context)
+                                Toast.makeText(
+                                    context,
+                                    err.message ?: "Teste grátis já utilizado neste aparelho.",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
+                        }
+                    }
+                )
             }
 
             Spacer(modifier = Modifier.height(18.dp))
@@ -879,7 +898,7 @@ private fun FintechHeroHeader() {
         Spacer(modifier = Modifier.height(4.dp))
 
         Text(
-            text = "Tecnologia de ponta para motoboys: libere a Rota Dupla iFood + 99, radar de blitz no fone e filtro anti-prejuízo.",
+            text = "Tecnologia para motoboys: veja o R$/km real antes de aceitar, mescle iFood + 99 no mesmo sentido e ouça tudo no fone.",
             color = FintechTextMuted,
             fontSize = 12.sp,
             textAlign = TextAlign.Center,

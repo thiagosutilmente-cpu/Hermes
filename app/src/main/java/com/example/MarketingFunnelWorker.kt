@@ -71,17 +71,17 @@ Com o Jarvis filtrando corridas lixo de R$ 6,00, a média dos entregadores econo
 
             STAGE_DAY_7_ANNUAL_CLOSE,
             SmartMarketingMilestoneManager.STAGE_AGGRESSIVE_CLOSING -> Triple(
-                "🚨 OFERTA AGRESSIVA: Seu Teste de 7 Dias Acabou!",
-                "Garanta o Plano Anual por R$ 650 (R$ 54/mês) ou Semanal de R$ 25 antes que o filtro expire!",
+                "🚨 Seu Teste de 7 Dias Encerra Hoje!",
+                "Continue com o filtro de R$/km e Rota Dupla a partir de R$ 25/semana no PIX!",
                 """
 🚨 ATENÇÃO, $userName! SEU TESTE GRÁTIS DE 7 DIAS ENCERRA HOJE! 🚨
 
-Nessa semana de teste, o Jarvis filtrou suas corridas, evitou prejuízos e te avisou de blitz no fone.
+Nessa semana de teste, o Jarvis calculou o R$/km real antes de aceitar e ajudou você a evitar corridas abaixo da sua meta.
 
 Pra não ficar na mão e continuar rodando com o copiloto:
-👉 PLANO ANUAL VIP (MAIOR ECONOMIA): Apenas R$ 650,00/ano (sai a R$ 54,16/mês via Pix!)
-👉 PLANO MENSAL: R$ 99,90/mês com flexibilidade total.
-👉 PLANO SEMANAL: Apenas R$ 25,00/semana no Pix Automático (menos que uma entrega curta).
+👉 PLANO SEMANAL: R$ 25,00/semana no PIX.
+👉 PLANO MENSAL PRO: R$ 99,90/mês (R$ 3,33/dia no Pix Automático Asaas).
+👉 PLANO ANUAL VIP: R$ 650,00/ano no PIX (46% de economia sobre o mensal).
 
 Abra o Jarvis agora e toque em 'Ativar Plano no Pix' para manter a Rota Dupla e o Filtro ativos. Boas corridas! 👊
                 """.trimIndent()
@@ -89,14 +89,14 @@ Abra o Jarvis agora e toque em 'Ativar Plano no Pix' para manter a Rota Dupla e 
 
             else -> Triple(
                 "🚀 Jarvis: Seu Teste de 7 Dias Começou!",
-                "Ative a bolha flutuante e conecte o fone Bluetooth para rodar protegido hoje.",
+                "Ative a leitura passiva na tela e conecte o fone Bluetooth para rodar com R$/km em tempo real.",
                 """
 Fala, $userName! 🚀 Aqui é o Jarvis.
 
 Seu teste grátis de 7 DIAS começou agora!
-1️⃣ Ative a Bolha Flutuante sobre os apps de entrega.
-2️⃣ Ligue o fone Bluetooth para alertas de Blitz e Radar.
-3️⃣ Deixe o Filtro Inteligente barrar corridas abaixo de R$ 4,50/km.
+1️⃣ Ative a leitura passiva de tela sobre os apps de entrega (sem senha, sem clique automático).
+2️⃣ Ligue o fone Bluetooth para ouvir o R$/km e alertas de Rota Dupla no capacete.
+3️⃣ Configure sua meta mínima de R$/km no painel.
 Boas corridas!
                 """.trimIndent()
             )

@@ -241,12 +241,27 @@ object SubscriptionManager {
      * Solicita e valida a liberação única do teste grátis de 7 dias diretamente no servidor VPS.
      * Impede fraude de criar novas contas todo dia ou limpar dados do app no mesmo aparelho.
      */
-    suspend fun startSevenDayTrialWithServer(context: Context): Result<String> = withContext(Dispatchers.IO) {
+    suspend fun startSevenDayTrialWithServer(
+        context: Context,
+        optionalPhone: String = ""
+    ): Result<String> = withContext(Dispatchers.IO) {
         ensurePrefs(context)
         val deviceId = getStableDeviceFingerprint(context)
         val currentUser = try { Firebase.auth.currentUser } catch (_: Exception) { null }
         val userUid = currentUser?.uid.orEmpty()
         val email = currentUser?.email.orEmpty()
+        val cleanPhone = optionalPhone.filter { it.isDigit() }.takeIf { it.length >= 10 }.orEmpty()
+        if (cleanPhone.isNotBlank()) {
+            try {
+                context.applicationContext
+                    .getSharedPreferences("radar_payer_profile_prefs", Context.MODE_PRIVATE)
+                    .edit()
+                    .putString("payer_phone", optionalPhone.trim())
+                    .apply()
+            } catch (_: Exception) {
+                // Non-critical convenience persistence
+            }
+        }
         val apiService = com.example.network.NetworkModule.provideApiService()
 
         try {
@@ -254,7 +269,8 @@ object SubscriptionManager {
                 com.example.network.TrialStartRequest(
                     deviceId = deviceId,
                     userUid = userUid,
-                    email = email
+                    email = email,
+                    phone = cleanPhone
                 )
             )
 

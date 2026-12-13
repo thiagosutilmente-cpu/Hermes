@@ -1061,7 +1061,10 @@ data class TrialStartRequest(
     val userUid: String = "",
 
     @SerializedName("email")
-    val email: String = ""
+    val email: String = "",
+
+    @SerializedName("phone")
+    val phone: String = ""
 )
 
 data class TrialStatusResponse(

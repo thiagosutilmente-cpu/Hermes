@@ -541,7 +541,7 @@ fun AiSalesPilotCard(
                                 simResponse = "A IA responderia de forma persuasiva tirando dúvidas e enviando a chave Pix Asaas."
                             }
                         } catch (e: Exception) {
-                            simResponse = "Simulação local: Fala parceiro! O app avisa blitz com som no fone e celular no bolso. Custa menos de R$ 0,70/dia. Manda o 'quero' que libero seu Pix na hora!"
+                            simResponse = "Simulação local: Fala parceiro! O Radar lê o R$/km na tela antes de aceitar e ajuda a mesclar iFood + 99 no mesmo sentido. O Mensal PRO sai a R$ 3,33/dia no Pix Automático (ou R$ 25/semana). Manda o 'quero' que libero seu Pix na hora!"
                         } finally {
                             isSimulating = false
                         }

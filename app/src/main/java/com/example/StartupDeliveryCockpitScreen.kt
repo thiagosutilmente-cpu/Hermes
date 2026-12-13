@@ -1816,6 +1816,37 @@ private fun StartupFinanceAndProTab(
     val context = LocalContext.current
     val tabCoroutineScope = rememberCoroutineScope()
     var isStartingTrial by remember { mutableStateOf(false) }
+    var showTrialWhatsAppDialog by remember { mutableStateOf(false) }
+
+    if (showTrialWhatsAppDialog) {
+        TrialOptionalWhatsAppDialog(
+            isLoading = isStartingTrial,
+            onDismiss = { showTrialWhatsAppDialog = false },
+            onConfirmStartTrial = { optionalPhone ->
+                if (isStartingTrial) return@TrialOptionalWhatsAppDialog
+                isStartingTrial = true
+                tabCoroutineScope.launch {
+                    val result = SubscriptionManager.startSevenDayTrialWithServer(
+                        context = context,
+                        optionalPhone = optionalPhone
+                    )
+                    isStartingTrial = false
+                    showTrialWhatsAppDialog = false
+                    result.onSuccess { okMsg ->
+                        HapticFeedbackHelper.vibrateSuccess(context)
+                        Toast.makeText(context, okMsg, Toast.LENGTH_LONG).show()
+                    }.onFailure { err ->
+                        HapticFeedbackHelper.vibrateDecline(context)
+                        Toast.makeText(
+                            context,
+                            err.message ?: "Este aparelho ou conta já utilizou o teste grátis.",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }
+            }
+        )
+    }
 
     LazyColumn(
         modifier = Modifier
@@ -1830,22 +1861,7 @@ private fun StartupFinanceAndProTab(
                 onUpgrade = onOpenCheckout,
                 onStartTrial = {
                     if (isStartingTrial) return@StartupProFeatureBanner
-                    isStartingTrial = true
-                    tabCoroutineScope.launch {
-                        val result = SubscriptionManager.startSevenDayTrialWithServer(context)
-                        isStartingTrial = false
-                        result.onSuccess { okMsg ->
-                            HapticFeedbackHelper.vibrateSuccess(context)
-                            Toast.makeText(context, okMsg, Toast.LENGTH_LONG).show()
-                        }.onFailure { err ->
-                            HapticFeedbackHelper.vibrateDecline(context)
-                            Toast.makeText(
-                                context,
-                                err.message ?: "Este aparelho ou conta já utilizou o teste grátis.",
-                                Toast.LENGTH_LONG
-                            ).show()
-                        }
-                    }
+                    showTrialWhatsAppDialog = true
                 }
             )
         }

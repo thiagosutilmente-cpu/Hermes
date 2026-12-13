@@ -52,15 +52,15 @@ object ViralMarketingShareManager {
         return """
 🚨 *GALERA DA ENTREGA, SE LIGA NESSA!* 🚨
 
-Liberaram *7 DIAS GRÁTIS* do aplicativo do Jarvis que:
-✅ Calcula na hora se a corrida do iFood/99 dá lucro ou prejuízo (R$/km)
-✅ Recusa corrida lixo de R$ 6 que dá prejuízo na gasolina
-✅ Avisa *RADAR e BLITZ* no fone de ouvido antes de você passar
-✅ Junta corridas da mesma rota pra dobrar o ganho da hora
+Liberaram *7 DIAS GRÁTIS* do aplicativo Radar Coordinator que:
+✅ Calcula na hora o R$/km real do iFood e 99 antes de aceitar (Semáforo Verde/Vermelho)
+✅ Mostra rapidamente quando a corrida fica abaixo da sua meta de ganho
+✅ Avisa no fone de ouvido por voz sem precisar tirar os olhos da rua
+✅ Identifica oportunidades de mesclar iFood + 99 no mesmo sentido
 
-Tô usando aqui na pista e economizando mais de R$ 150 de gasolina por semana.
+Leitura passiva na tela (sem pedir senha e sem clique automático).
 
-👉 *Baixa grátis por 7 dias no link:*
+👉 *Baixa e testa grátis por 7 dias no link:*
 $link
         """.trimIndent()
     }
@@ -71,8 +71,8 @@ $link
     fun getDirectFriendMessage(context: Context): String {
         val link = getReferralLink(context)
         return """
-Fala parceiro! Baixa esse app do Jarvis que calcula o valor por km das corridas do iFood antes de aceitar e avisa blitz no fone. 
-Liberaram 7 dias de graça: $link
+Fala parceiro! Baixa o Radar Coordinator que mostra o R$/km real das corridas do iFood e 99 na tela antes de aceitar e ajuda a mesclar entregas no mesmo sentido.
+Liberaram 7 dias grátis pra testar: $link
         """.trimIndent()
     }
 
@@ -81,7 +81,7 @@ Liberaram 7 dias de graça: $link
      */
     fun getStatusStoryMessage(context: Context): String {
         val link = getReferralLink(context)
-        return "Cansado de corrida de R$ 6 no iFood? Tô usando o Jarvis com filtro de R$/km e aviso de blitz no fone. 7 dias grátis: $link"
+        return "Tô testando o Radar Coordinator pra ver o R$/km real antes de aceitar no iFood e 99 e juntar entregas no mesmo sentido. 7 dias grátis: $link"
     }
 
     /**

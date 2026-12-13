@@ -346,7 +346,7 @@ fun SuperAutomationsControlCard(
                     }
 
                     Text(
-                        text = "Dispara lembretes automáticos com aviso de blitz para motoboys que geraram Pix mas não pagaram.",
+                        text = "Dispara lembretes automáticos via WhatsApp para motoboys que geraram Pix mas ainda não pagaram.",
                         style = MaterialTheme.typography.bodySmall.copy(color = Color(0xFFB0BEC5), fontSize = 11.sp)
                     )
 
