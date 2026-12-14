@@ -11,14 +11,15 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -26,11 +27,23 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AltRoute
+import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Headphones
+import androidx.compose.material.icons.filled.Layers
+import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.VolumeUp
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -46,7 +59,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -57,8 +69,8 @@ import java.util.Locale
 /**
  * FcmRealtimeOfferAlertCard
  *
- * Card e Banner interativo para exibição em tempo real de novas ofertas despachadas
- * via Firebase Cloud Messaging (FCM) diretamente do backend VPS da Hostinger.
+ * Banners reativos de alertas em tempo real (Blitz, Mesclagem Multi-App e Oferta FCM),
+ * 100% integrados ao Design System (Noturno + Modo Sol), com alvos >= 48dp e texto >= 11sp.
  */
 @Composable
 fun FcmRealtimeOfferAlertCard(
@@ -66,12 +78,11 @@ fun FcmRealtimeOfferAlertCard(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val palette = LocalCockpitPalette.current
     val fcmAlert by RadarFirebaseMessagingService.latestPushOffer.collectAsState()
-    val fcmToken by RadarFirebaseMessagingService.fcmTokenState.collectAsState()
     var isDismissed by remember { mutableStateOf(false) }
     var currentOfferId by remember { mutableStateOf<String?>(null) }
 
-    // Quando chega uma nova oferta via FCM, reseta o estado de dispensado
     LaunchedEffect(fcmAlert?.offerId) {
         if (fcmAlert != null && fcmAlert?.offerId != currentOfferId) {
             currentOfferId = fcmAlert?.offerId
@@ -79,7 +90,6 @@ fun FcmRealtimeOfferAlertCard(
         }
     }
 
-    // Auto-dismiss após 25 segundos se o usuário não interagir
     LaunchedEffect(fcmAlert?.offerId, isDismissed) {
         if (fcmAlert != null && !isDismissed) {
             delay(25000L)
@@ -92,7 +102,7 @@ fun FcmRealtimeOfferAlertCard(
     val ttsEngine = remember { OfferTextToSpeechEngine.getInstance(context) }
     val ttsState by ttsEngine.engineState.collectAsState()
 
-    // 0.1 BANNER DE ALERTA CRÍTICO DE BLITZ / RADAR POLICIAL
+    // 1. BANNER DE ALERTA CRÍTICO DE BLITZ / INTERDIÇÃO
     AnimatedVisibility(
         visible = blitzAlert != null,
         enter = fadeIn(tween(200)) + slideInVertically(tween(250)) { -it },
@@ -103,10 +113,10 @@ fun FcmRealtimeOfferAlertCard(
         if (currentBlitz != null) {
             val infiniteTransition = rememberInfiniteTransition(label = "pulse_blitz")
             val pulseAlpha by infiniteTransition.animateFloat(
-                initialValue = 0.5f,
+                initialValue = 0.55f,
                 targetValue = 1.0f,
                 animationSpec = infiniteRepeatable(
-                    animation = tween(600, easing = FastOutSlowInEasing),
+                    animation = tween(650, easing = FastOutSlowInEasing),
                     repeatMode = RepeatMode.Reverse
                 ),
                 label = "pulse_blitz_border"
@@ -114,15 +124,15 @@ fun FcmRealtimeOfferAlertCard(
 
             Card(
                 shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF1E0E14)),
-                elevation = CardDefaults.cardElevation(defaultElevation = 10.dp),
+                colors = CardDefaults.cardColors(containerColor = palette.surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(vertical = 6.dp)
                     .border(
                         width = 2.dp,
                         brush = Brush.horizontalGradient(
-                            listOf(Color(0xFFEF4444).copy(alpha = pulseAlpha), Color(0xFFF59E0B).copy(alpha = pulseAlpha))
+                            listOf(palette.danger.copy(alpha = pulseAlpha), palette.amber.copy(alpha = pulseAlpha))
                         ),
                         shape = RoundedCornerShape(20.dp)
                     )
@@ -138,29 +148,38 @@ fun FcmRealtimeOfferAlertCard(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(text = "🚨", fontSize = 18.sp)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Warning,
+                                contentDescription = "Alerta crítico",
+                                tint = palette.danger,
+                                modifier = Modifier.size(18.dp)
+                            )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "ALERTA CRÍTICO: BLITZ POLICIAL CONFIRMADA",
-                                color = Color(0xFFEF4444),
+                                text = "ALERTA NA VIA: BLITZ CONFIRMADA",
+                                fontFamily = PlusJakartaFontFamily,
+                                color = palette.danger,
                                 fontSize = 12.sp,
-                                fontWeight = FontWeight.Black,
-                                letterSpacing = 0.8.sp
+                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = 0.5.sp
                             )
                         }
 
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(Color(0xFFEF4444).copy(alpha = 0.25f))
-                                .padding(horizontal = 8.dp, vertical = 3.dp)
+                        Surface(
+                            color = palette.dangerTint,
+                            shape = RoundedCornerShape(8.dp)
                         ) {
                             Text(
                                 text = currentBlitz.severity.uppercase(),
-                                color = Color(0xFFEF4444),
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold
+                                fontFamily = PlusJakartaFontFamily,
+                                color = palette.danger,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                             )
                         }
                     }
@@ -169,7 +188,8 @@ fun FcmRealtimeOfferAlertCard(
 
                     Text(
                         text = currentBlitz.location,
-                        color = Color.White,
+                        fontFamily = PlusJakartaFontFamily,
+                        color = palette.textPrimary,
                         fontSize = 17.sp,
                         fontWeight = FontWeight.ExtraBold
                     )
@@ -177,7 +197,8 @@ fun FcmRealtimeOfferAlertCard(
                     if (currentBlitz.direction.isNotEmpty()) {
                         Text(
                             text = "Sentido: ${currentBlitz.direction}",
-                            color = Color(0xFFF59E0B),
+                            fontFamily = PlusJakartaFontFamily,
+                            color = palette.amber,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -187,9 +208,10 @@ fun FcmRealtimeOfferAlertCard(
 
                     Text(
                         text = currentBlitz.details,
-                        color = Color(0xFFE2E8F0),
+                        fontFamily = PlusJakartaFontFamily,
+                        color = palette.textSecondary,
                         fontSize = 12.sp,
-                        lineHeight = 16.sp
+                        lineHeight = 17.sp
                     )
 
                     Spacer(modifier = Modifier.height(12.dp))
@@ -206,29 +228,40 @@ fun FcmRealtimeOfferAlertCard(
                                 )
                                 HapticFeedbackHelper.vibrateBlitzUrgent(context)
                             },
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFF59E0B)),
+                            border = BorderStroke(palette.borderWidth, palette.amber),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.amber),
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier
                                 .weight(1f)
                                 .height(50.dp)
                         ) {
-                            Text(text = "🔊 Ouvir", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Icon(
+                                imageVector = Icons.Default.VolumeUp,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "Ouvir",
+                                fontFamily = PlusJakartaFontFamily,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold
+                            )
                         }
 
                         Button(
-                            onClick = {
-                                RadarFirebaseMessagingService.clearLatestBlitz()
-                            },
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEF4444)),
+                            onClick = { RadarFirebaseMessagingService.clearLatestBlitz() },
+                            colors = ButtonDefaults.buttonColors(containerColor = palette.danger),
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier
                                 .weight(1.2f)
                                 .height(50.dp)
                         ) {
                             Text(
-                                text = "Entendido / Fechar",
+                                text = "Entendido",
+                                fontFamily = PlusJakartaFontFamily,
                                 color = Color.White,
-                                fontSize = 12.sp,
+                                fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold
                             )
                         }
@@ -238,7 +271,7 @@ fun FcmRealtimeOfferAlertCard(
         }
     }
 
-    // 0.2 BANNER DE NOVA OFERTA DE MESCLAGEM MULTI-APP VIA FCM PUSH
+    // 2. BANNER DE NOVA MESCLAGEM MULTI-APP VIA FCM PUSH
     AnimatedVisibility(
         visible = comboAlert != null,
         enter = fadeIn(tween(200)) + slideInVertically(tween(250)) { -it },
@@ -249,7 +282,7 @@ fun FcmRealtimeOfferAlertCard(
         if (currentCombo != null) {
             val infiniteTransition = rememberInfiniteTransition(label = "pulse_combo")
             val pulseAlpha by infiniteTransition.animateFloat(
-                initialValue = 0.5f,
+                initialValue = 0.55f,
                 targetValue = 1.0f,
                 animationSpec = infiniteRepeatable(
                     animation = tween(800, easing = FastOutSlowInEasing),
@@ -260,16 +293,14 @@ fun FcmRealtimeOfferAlertCard(
 
             Card(
                 shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF0A1E24)),
-                elevation = CardDefaults.cardElevation(defaultElevation = 10.dp),
+                colors = CardDefaults.cardColors(containerColor = palette.surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(vertical = 6.dp)
                     .border(
                         width = 2.dp,
-                        brush = Brush.horizontalGradient(
-                            listOf(Color(0xFF00FF88).copy(alpha = pulseAlpha), Color(0xFF00D2FF).copy(alpha = pulseAlpha))
-                        ),
+                        color = palette.emerald.copy(alpha = pulseAlpha),
                         shape = RoundedCornerShape(20.dp)
                     )
                     .testTag("fcm_merged_combo_alert_banner")
@@ -284,29 +315,38 @@ fun FcmRealtimeOfferAlertCard(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(text = "💎", fontSize = 18.sp)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Layers,
+                                contentDescription = "Mesclagem compatível",
+                                tint = palette.emerald,
+                                modifier = Modifier.size(18.dp)
+                            )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "COMBO DE MESCLAGEM MULTI-APP (FCM)",
-                                color = Color(0xFF00FF88),
+                                text = "MESCLAGEM COMPATÍVEL · 2 ENTREGAS",
+                                fontFamily = PlusJakartaFontFamily,
+                                color = palette.emerald,
                                 fontSize = 11.sp,
-                                fontWeight = FontWeight.Black,
-                                letterSpacing = 0.8.sp
+                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = 0.5.sp
                             )
                         }
 
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(Color(0xFF00D2FF).copy(alpha = 0.2f))
-                                .padding(horizontal = 8.dp, vertical = 3.dp)
+                        Surface(
+                            color = palette.emeraldTint,
+                            shape = RoundedCornerShape(8.dp)
                         ) {
                             Text(
                                 text = "${currentCombo.app1} + ${currentCombo.app2}".uppercase(),
-                                color = Color(0xFF00D2FF),
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold
+                                fontFamily = PlusJakartaFontFamily,
+                                color = palette.emerald,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                             )
                         }
                     }
@@ -316,85 +356,93 @@ fun FcmRealtimeOfferAlertCard(
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalAlignment = Alignment.Bottom
                     ) {
                         Column {
                             Text(
-                                text = "GANHO COMBINADO",
-                                color = TextGray,
-                                fontSize = 9.sp,
+                                text = "GANHO NA SAÍDA",
+                                fontFamily = PlusJakartaFontFamily,
+                                color = palette.textMuted,
+                                fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = String.format(Locale.GERMAN, "R$ %.2f", currentCombo.totalPayout),
-                                color = Color(0xFF00FF88),
-                                fontSize = 22.sp,
-                                fontWeight = FontWeight.Black,
-                                fontFamily = FontFamily.Monospace
+                                text = String.format(Locale("pt", "BR"), "R$ %.2f", currentCombo.totalPayout),
+                                fontFamily = JetBrainsMonoFontFamily,
+                                color = palette.emerald,
+                                fontSize = 26.sp,
+                                fontWeight = FontWeight.ExtraBold
                             )
                         }
 
                         Column(horizontalAlignment = Alignment.End) {
                             Text(
-                                text = "PROJEÇÃO / HORA",
-                                color = TextGray,
-                                fontSize = 9.sp,
+                                text = "ESTIMATIVA / HORA",
+                                fontFamily = PlusJakartaFontFamily,
+                                color = palette.textMuted,
+                                fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = String.format(Locale.GERMAN, "R$ %.0f/h", currentCombo.netProfitPerHour),
-                                color = Color(0xFF00D2FF),
+                                text = String.format(Locale("pt", "BR"), "R$ %.0f/h", currentCombo.netProfitPerHour),
+                                fontFamily = JetBrainsMonoFontFamily,
+                                color = palette.textPrimary,
                                 fontSize = 18.sp,
-                                fontWeight = FontWeight.Black
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    Surface(
+                        color = palette.cardSurface,
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(palette.borderWidth, palette.border),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = "1. ${currentCombo.app1}: ${currentCombo.restaurant1} (R$ ${String.format(Locale("pt", "BR"), "%.2f", currentCombo.payout1)})",
+                                fontFamily = PlusJakartaFontFamily,
+                                color = palette.textPrimary,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = "2. ${currentCombo.app2}: ${currentCombo.restaurant2} (R$ ${String.format(Locale("pt", "BR"), "%.2f", currentCombo.payout2)})",
+                                fontFamily = PlusJakartaFontFamily,
+                                color = palette.textPrimary,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
 
                     Spacer(modifier = Modifier.height(8.dp))
 
-                    // Detalhe dos pares
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(Color(0xFF142B34))
-                            .padding(8.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text = "1. ${currentCombo.app1}: ${currentCombo.restaurant1} (R$ ${String.format(Locale.GERMAN, "%.2f", currentCombo.payout1)})",
-                            color = Color.White,
-                            fontSize = 11.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(Color(0xFF142B34))
-                            .padding(8.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text = "2. ${currentCombo.app2}: ${currentCombo.restaurant2} (R$ ${String.format(Locale.GERMAN, "%.2f", currentCombo.payout2)})",
-                            color = Color.White,
-                            fontSize = 11.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(text = "📍 Desvio extra: +${currentCombo.extraDeviationMeters}m", color = Color(0xFFF59E0B), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(text = "• ${currentCombo.corridorLabel}", color = TextLight, fontSize = 11.sp)
+                        Icon(
+                            imageVector = Icons.Default.AltRoute,
+                            contentDescription = null,
+                            tint = palette.amber,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "Desvio de só ${currentCombo.extraDeviationMeters} m • ${currentCombo.corridorLabel}",
+                            fontFamily = PlusJakartaFontFamily,
+                            color = palette.textSecondary,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
                     }
 
                     Spacer(modifier = Modifier.height(12.dp))
@@ -404,21 +452,24 @@ fun FcmRealtimeOfferAlertCard(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         OutlinedButton(
-                            onClick = {
-                                RadarFirebaseMessagingService.clearLatestCombo()
-                            },
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = TextGray),
+                            onClick = { RadarFirebaseMessagingService.clearLatestCombo() },
+                            border = BorderStroke(palette.borderWidth, palette.border),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.textSecondary),
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier
                                 .weight(1f)
                                 .height(54.dp)
                         ) {
-                            Text(text = "Dispensar", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Text(
+                                text = "Recusar",
+                                fontFamily = PlusJakartaFontFamily,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold
+                            )
                         }
 
                         Button(
                             onClick = {
-                                // Aceita o combo e ativa transição assistida para os dois apps
                                 AssistedQuickSwitchManager.getInstance(context).executeComboQuickSwitch(
                                     primaryApp = currentCombo.app1,
                                     primaryPackage = when (currentCombo.app1.lowercase()) {
@@ -437,7 +488,10 @@ fun FcmRealtimeOfferAlertCard(
                                 )
                                 RadarFirebaseMessagingService.clearLatestCombo()
                             },
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00FF88)),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = palette.emerald,
+                                contentColor = palette.onPrimaryAction
+                            ),
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier
                                 .weight(1.8f)
@@ -445,10 +499,10 @@ fun FcmRealtimeOfferAlertCard(
                                 .testTag("fcm_accept_combo_button")
                         ) {
                             Text(
-                                text = "Aceitar Combo & Split",
-                                color = Color.Black,
+                                text = "ACEITAR MESCLAGEM",
+                                fontFamily = PlusJakartaFontFamily,
                                 fontSize = 13.sp,
-                                fontWeight = FontWeight.Black
+                                fontWeight = FontWeight.ExtraBold
                             )
                         }
                     }
@@ -457,6 +511,7 @@ fun FcmRealtimeOfferAlertCard(
         }
     }
 
+    // 3. BANNER DE OFERTA INDIVIDUAL EM TEMPO REAL (FCM)
     val alert = fcmAlert
 
     AnimatedVisibility(
@@ -466,32 +521,19 @@ fun FcmRealtimeOfferAlertCard(
         modifier = modifier
     ) {
         if (alert != null) {
-            val infiniteTransition = rememberInfiniteTransition(label = "pulse_fcm")
-            val pulseAlpha by infiniteTransition.animateFloat(
-                initialValue = 0.5f,
-                targetValue = 1.0f,
-                animationSpec = infiniteRepeatable(
-                    animation = tween(900, easing = FastOutSlowInEasing),
-                    repeatMode = RepeatMode.Reverse
-                ),
-                label = "pulse_fcm_border"
-            )
-
             val isGoodDeal = alert.decision == "ACCEPT" || alert.gainPerKm >= 2.0
-            val accentColor = if (isGoodDeal) NeonGreen else RedDecline
+            val accentColor = if (isGoodDeal) palette.emerald else palette.danger
 
             Card(
                 shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = DarkCard),
+                colors = CardDefaults.cardColors(containerColor = palette.surface),
                 elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(vertical = 6.dp)
                     .border(
                         width = 1.8.dp,
-                        brush = Brush.horizontalGradient(
-                            listOf(accentColor.copy(alpha = pulseAlpha), Color(0xFFFF9900).copy(alpha = 0.7f))
-                        ),
+                        color = accentColor,
                         shape = RoundedCornerShape(20.dp)
                     )
                     .testTag("fcm_realtime_offer_alert_card")
@@ -501,7 +543,6 @@ fun FcmRealtimeOfferAlertCard(
                         .fillMaxWidth()
                         .padding(16.dp)
                 ) {
-                    // 1. Cabeçalho FCM com badge de tempo real
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -516,43 +557,37 @@ fun FcmRealtimeOfferAlertCard(
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "⚡ NOVA OFERTA FCM EM TEMPO REAL",
-                                color = Color(0xFFFFB800),
+                                text = "NOVA OFERTA EM TEMPO REAL",
+                                fontFamily = PlusJakartaFontFamily,
+                                color = accentColor,
                                 fontSize = 11.sp,
-                                fontWeight = FontWeight.Black,
-                                letterSpacing = 0.8.sp
+                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = 0.5.sp
                             )
                         }
 
-                        // Badge da plataforma
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(
-                                    when (alert.appName.lowercase()) {
-                                        "ifood" -> RedDecline.copy(alpha = 0.25f)
-                                        "uber" -> DarkCardElevated
-                                        "99", "99food" -> Color(0xFFFFB800).copy(alpha = 0.25f)
-                                        else -> NeonGreen.copy(alpha = 0.2f)
-                                    }
-                                )
-                                .padding(horizontal = 8.dp, vertical = 3.dp)
+                        Surface(
+                            color = palette.cardSurface,
+                            shape = RoundedCornerShape(8.dp),
+                            border = BorderStroke(palette.borderWidth, palette.border)
                         ) {
                             Text(
                                 text = alert.appName.uppercase(),
-                                color = Color.White,
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold
+                                fontFamily = PlusJakartaFontFamily,
+                                color = palette.textPrimary,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                             )
                         }
                     }
 
                     Spacer(modifier = Modifier.height(10.dp))
 
-                    // 2. Restaurante / Origem da corrida
                     Text(
                         text = alert.restaurant,
-                        color = Color.White,
+                        fontFamily = PlusJakartaFontFamily,
+                        color = palette.textPrimary,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.ExtraBold,
                         maxLines = 1,
@@ -561,65 +596,75 @@ fun FcmRealtimeOfferAlertCard(
 
                     Spacer(modifier = Modifier.height(10.dp))
 
-                    // 3. Grid de Telemetria Financeira (Valor, Distância, R$/km)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        // Valor bruto
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(DarkCardElevated)
-                                .padding(vertical = 8.dp, horizontal = 10.dp)
+                        Surface(
+                            color = palette.cardSurface,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.weight(1f)
                         ) {
-                            Column {
-                                Text(text = "VALOR", color = TextGray, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                            Column(modifier = Modifier.padding(vertical = 8.dp, horizontal = 10.dp)) {
                                 Text(
-                                    text = String.format(Locale.GERMAN, "R$ %.2f", alert.value),
-                                    color = NeonGreen,
+                                    text = "VALOR",
+                                    fontFamily = PlusJakartaFontFamily,
+                                    color = palette.textMuted,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = String.format(Locale("pt", "BR"), "R$ %.2f", alert.value),
+                                    fontFamily = JetBrainsMonoFontFamily,
+                                    color = palette.emerald,
                                     fontSize = 16.sp,
-                                    fontWeight = FontWeight.Black,
-                                    fontFamily = FontFamily.Monospace
+                                    fontWeight = FontWeight.ExtraBold
                                 )
                             }
                         }
 
-                        // Distância
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(DarkCardElevated)
-                                .padding(vertical = 8.dp, horizontal = 10.dp)
+                        Surface(
+                            color = palette.cardSurface,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.weight(1f)
                         ) {
-                            Column {
-                                Text(text = "DISTÂNCIA", color = TextGray, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                            Column(modifier = Modifier.padding(vertical = 8.dp, horizontal = 10.dp)) {
                                 Text(
-                                    text = String.format(Locale.GERMAN, "%.1f km", alert.distanceKm),
-                                    color = Color.White,
+                                    text = "DISTÂNCIA",
+                                    fontFamily = PlusJakartaFontFamily,
+                                    color = palette.textMuted,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = String.format(Locale("pt", "BR"), "%.1f km", alert.distanceKm),
+                                    fontFamily = JetBrainsMonoFontFamily,
+                                    color = palette.textPrimary,
                                     fontSize = 16.sp,
-                                    fontWeight = FontWeight.Black
+                                    fontWeight = FontWeight.ExtraBold
                                 )
                             }
                         }
 
-                        // R$/km
-                        Box(
-                            modifier = Modifier
-                                .weight(1.1f)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(if (isGoodDeal) NeonGreen.copy(alpha = 0.15f) else RedDecline.copy(alpha = 0.15f))
-                                .padding(vertical = 8.dp, horizontal = 10.dp)
+                        Surface(
+                            color = if (isGoodDeal) palette.emeraldTint else palette.dangerTint,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.weight(1.1f)
                         ) {
-                            Column {
-                                Text(text = "RENTABILIDADE", color = TextGray, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                            Column(modifier = Modifier.padding(vertical = 8.dp, horizontal = 10.dp)) {
                                 Text(
-                                    text = String.format(Locale.GERMAN, "R$ %.2f/km", alert.gainPerKm),
-                                    color = if (isGoodDeal) NeonGreen else RedDecline,
+                                    text = "POR KM",
+                                    fontFamily = PlusJakartaFontFamily,
+                                    color = palette.textMuted,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = String.format(Locale("pt", "BR"), "R$ %.2f", alert.gainPerKm),
+                                    fontFamily = JetBrainsMonoFontFamily,
+                                    color = accentColor,
                                     fontSize = 15.sp,
-                                    fontWeight = FontWeight.Black
+                                    fontWeight = FontWeight.ExtraBold
                                 )
                             }
                         }
@@ -627,81 +672,101 @@ fun FcmRealtimeOfferAlertCard(
 
                     Spacer(modifier = Modifier.height(10.dp))
 
-                    // 4. Recomendação da IA / Voice Alert do Backend
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(DarkCardElevated.copy(alpha = 0.8f))
-                            .padding(8.dp)
+                    Surface(
+                        color = palette.cardSurface,
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text(
-                            text = if (isGoodDeal) "✅" else "⚠️",
-                            fontSize = 14.sp
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = alert.voiceAlert,
-                            color = TextLight,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Medium,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f)
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(10.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (isGoodDeal) Icons.Default.CheckCircle else Icons.Default.Warning,
+                                contentDescription = null,
+                                tint = accentColor,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = alert.voiceAlert,
+                                fontFamily = PlusJakartaFontFamily,
+                                color = palette.textSecondary,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
                     }
 
                     Spacer(modifier = Modifier.height(8.dp))
 
-                    // 4.1 Barra de Áudio Text-to-Speech (TTS) nativo do Android
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(if (ttsState.isSpeaking) Color(0xFF1E2D40) else Color(0xFF1B1B28))
-                            .border(1.dp, if (ttsState.isSpeaking) NeonGreen.copy(alpha = 0.6f) else DarkBorder, RoundedCornerShape(10.dp))
-                            .padding(horizontal = 10.dp, vertical = 6.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                    // Barra de áudio TTS com botão Repetir Voz >= 48dp
+                    Surface(
+                        color = palette.cardSurface,
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(
+                            palette.borderWidth,
+                            if (ttsState.isSpeaking) palette.emerald else palette.border
+                        ),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = if (ttsState.isSpeaking) "🔊" else "🎧",
-                                fontSize = 13.sp
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = if (ttsState.isSpeaking) "Vocalizando no capacete..." else "Áudio TTS Android (pt-BR)",
-                                color = if (ttsState.isSpeaking) NeonGreen else TextGray,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
-
-                        // Botão de Repetir Áudio TTS sem tocar no celular
-                        Box(
+                        Row(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(6.dp))
-                                .background(Color(0xFF28283E))
-                                .clickable {
-                                    ttsEngine.speakFcmOffer(alert)
-                                }
-                                .padding(horizontal = 8.dp, vertical = 4.dp)
-                                .testTag("fcm_replay_tts_button")
+                                .fillMaxWidth()
+                                .padding(horizontal = 10.dp, vertical = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = "🔄 Repetir Voz",
-                                color = Color(0xFFFFB800),
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(
+                                    imageVector = if (ttsState.isSpeaking) Icons.Default.VolumeUp else Icons.Default.Headphones,
+                                    contentDescription = null,
+                                    tint = if (ttsState.isSpeaking) palette.emerald else palette.textSecondary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = if (ttsState.isSpeaking) "Falando no capacete..." else "Áudio de voz ativo",
+                                    fontFamily = PlusJakartaFontFamily,
+                                    color = if (ttsState.isSpeaking) palette.emerald else palette.textSecondary,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+
+                            OutlinedButton(
+                                onClick = { ttsEngine.speakFcmOffer(alert) },
+                                border = BorderStroke(palette.borderWidth, palette.amber),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.amber),
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .testTag("fcm_replay_tts_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Refresh,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = "Repetir",
+                                    fontFamily = PlusJakartaFontFamily,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
                         }
                     }
 
                     Spacer(modifier = Modifier.height(12.dp))
 
-                    // 5. Botões de ação rápida
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -711,13 +776,19 @@ fun FcmRealtimeOfferAlertCard(
                                 isDismissed = true
                                 RadarFirebaseMessagingService.clearLatestOffer()
                             },
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = TextGray),
+                            border = BorderStroke(palette.borderWidth, palette.border),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.textSecondary),
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier
                                 .weight(1f)
                                 .height(54.dp)
                         ) {
-                            Text(text = "Dispensar", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Text(
+                                text = "Recusar",
+                                fontFamily = PlusJakartaFontFamily,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold
+                            )
                         }
 
                         Button(
@@ -739,7 +810,10 @@ fun FcmRealtimeOfferAlertCard(
                                 isDismissed = true
                                 RadarFirebaseMessagingService.clearLatestOffer()
                             },
-                            colors = ButtonDefaults.buttonColors(containerColor = NeonGreen),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = palette.emerald,
+                                contentColor = palette.onPrimaryAction
+                            ),
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier
                                 .weight(1.6f)
@@ -747,10 +821,10 @@ fun FcmRealtimeOfferAlertCard(
                                 .testTag("fcm_accept_offer_button")
                         ) {
                             Text(
-                                text = "Aceitar Corrida",
-                                color = Color.Black,
+                                text = "ACEITAR ENTREGA",
+                                fontFamily = PlusJakartaFontFamily,
                                 fontSize = 14.sp,
-                                fontWeight = FontWeight.Black
+                                fontWeight = FontWeight.ExtraBold
                             )
                         }
                     }
@@ -763,31 +837,33 @@ fun FcmRealtimeOfferAlertCard(
 /**
  * FcmStatusDiagnosticsCard
  *
- * Card informativo e ferramenta de teste para validar a conectividade do FCM com a VPS Hostinger.
+ * Diagnóstico de conectividade FCM e voz TTS, 100% compatível com Modo Sol.
+ * Botões de simulação ficam ocultos em builds de produção (BuildConfig.DEBUG).
  */
 @Composable
 fun FcmStatusDiagnosticsCard(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val palette = LocalCockpitPalette.current
     val fcmToken by RadarFirebaseMessagingService.fcmTokenState.collectAsState()
     val syncState by RadarBackendSyncManager.syncState.collectAsState()
     val ttsEngine = remember { OfferTextToSpeechEngine.getInstance(context) }
     val ttsState by ttsEngine.engineState.collectAsState()
-    var isTesting by remember { mutableStateOf(false) }
 
     Card(
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = DarkCardElevated),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = palette.surface),
+        border = BorderStroke(palette.borderWidth, palette.border),
         modifier = modifier
             .fillMaxWidth()
             .padding(vertical = 4.dp)
-            .border(1.dp, DarkBorder, RoundedCornerShape(16.dp))
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp)
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -795,204 +871,161 @@ fun FcmStatusDiagnosticsCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(text = "🔥", fontSize = 16.sp)
+                    Icon(
+                        imageVector = Icons.Default.NotificationsActive,
+                        contentDescription = null,
+                        tint = palette.emerald,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Alertas em Tempo Real & Voz",
+                        fontFamily = PlusJakartaFontFamily,
+                        color = palette.textPrimary,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+
+                Surface(
+                    color = if (fcmToken.isNotEmpty()) palette.emeraldTint else palette.amberTint,
+                    shape = RoundedCornerShape(8.dp)
+                ) {
+                    Text(
+                        text = if (fcmToken.isNotEmpty()) "ATIVO" else "CONECTANDO",
+                        fontFamily = PlusJakartaFontFamily,
+                        color = if (fcmToken.isNotEmpty()) palette.emerald else palette.amber,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                    )
+                }
+            }
+
+            Surface(
+                color = palette.cardSurface,
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Default.Headphones,
+                            contentDescription = null,
+                            tint = if (ttsState.isReady) palette.emerald else palette.amber,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "Voz: ${if (ttsState.isReady) "Pronta (pt-BR)" else "Inicializando..."}",
+                            fontFamily = PlusJakartaFontFamily,
+                            color = palette.textPrimary,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+
+                    Text(
+                        text = String.format(Locale.US, "%.2fx", ttsState.speechRate),
+                        fontFamily = JetBrainsMonoFontFamily,
+                        color = palette.textSecondary,
+                        fontSize = 12.sp
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedButton(
+                    onClick = {
+                        ttsEngine.speak(
+                            RadarVoiceSignature.formatMergeAnnouncement(
+                                deliveriesCount = 2,
+                                totalRevenueBrl = 41.50,
+                                extraDeviationMeters = 700,
+                                delayRiskMinutes = 0
+                            ),
+                            android.speech.tts.TextToSpeech.QUEUE_FLUSH
+                        )
+                    },
+                    border = BorderStroke(palette.borderWidth, palette.border),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .testTag("test_tts_audio_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.VolumeUp,
+                        contentDescription = null,
+                        tint = palette.emerald,
+                        modifier = Modifier.size(16.dp)
+                    )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "FCM Cloud Messaging & TTS Audio",
-                        color = Color.White,
+                        text = "Testar Voz",
+                        fontFamily = PlusJakartaFontFamily,
+                        color = palette.textPrimary,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold
                     )
                 }
 
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(if (fcmToken.isNotEmpty()) NeonGreen.copy(alpha = 0.2f) else Color(0xFFFFB800).copy(alpha = 0.2f))
-                        .padding(horizontal = 6.dp, vertical = 2.dp)
-                ) {
-                    Text(
-                        text = if (fcmToken.isNotEmpty()) "TOKEN ATIVO" else "OBTENDO...",
-                        color = if (fcmToken.isNotEmpty()) NeonGreen else Color(0xFFFFB800),
-                        fontSize = 9.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(6.dp))
-
-            val displayToken = if (fcmToken.isNotEmpty()) {
-                "${fcmToken.take(12)}...${fcmToken.takeLast(8)}"
-            } else {
-                "Registrando token com os servidores do Firebase..."
-            }
-
-            Text(
-                text = "Token: $displayToken",
-                color = TextGray,
-                fontSize = 10.sp,
-                fontFamily = FontFamily.Monospace
-            )
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            // Linha de status do TTS nativo do Android
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(Color(0xFF1D1D2C))
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(text = "🎧", fontSize = 12.sp)
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = "TTS Android: ${if (ttsState.isReady) "Pronto (pt-BR)" else "Inicializando..."}",
-                        color = if (ttsState.isReady) NeonGreen else Color(0xFFFFB800),
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-
-                Text(
-                    text = "Velocidade: ${String.format(Locale.US, "%.2fx", ttsState.speechRate)}",
-                    color = TextLight,
-                    fontSize = 10.sp
-                )
-            }
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "Servidor: ${syncState.serverUrl}",
-                    color = TextLight,
-                    fontSize = 10.sp
-                )
-
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    // Botão para testar áudio TTS
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(Color(0xFF2C2436))
-                            .border(1.dp, Color(0xFF4A3B54), RoundedCornerShape(8.dp))
-                            .clickable {
-                                ttsEngine.speak(
-                                    "Radar ativo. Motor Text to Speech do Android pronto para converter ofertas recebidas via FCM em áudio no capacete.",
-                                    android.speech.tts.TextToSpeech.QUEUE_FLUSH
-                                )
-                            }
-                            .padding(horizontal = 8.dp, vertical = 6.dp)
-                            .testTag("test_tts_audio_button")
-                    ) {
-                        Text(
-                            text = "🔊 Testar Voz",
-                            color = Color(0xFFE289F2),
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-
-                    // Botão de simulação de push para validação imediata do condutor
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(Color(0xFF242436))
-                            .border(1.dp, Color(0xFF3B3B54), RoundedCornerShape(8.dp))
-                            .clickable {
-                                isTesting = true
-                                RadarFirebaseMessagingService.simulateIncomingOffer(
-                                    context = context,
-                                    appName = "iFood",
-                                    restaurant = "McDonald's Paulista",
-                                    value = 26.80,
-                                    distanceKm = 3.6
-                                )
-                            }
-                            .padding(horizontal = 10.dp, vertical = 6.dp)
-                            .testTag("simulate_fcm_push_button")
-                    ) {
-                        Text(
-                            text = "⚡ Simular Oferta",
-                            color = Color(0xFFFFB800),
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            // Linha com os novos disparadores táticos FCM: Blitz Crítica e Mesclagens Multi-App
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(Color(0xFF2E1218))
-                        .border(1.dp, Color(0xFFEF4444).copy(alpha = 0.5f), RoundedCornerShape(8.dp))
-                        .clickable {
-                            RadarFirebaseMessagingService.simulateIncomingBlitzAlert(
-                                context = context,
-                                location = "Radial Leste x Rua Bresser",
-                                direction = "Sentido Bairro",
-                                details = "Comando de trânsito da PM com guincho e fiscalização de documentação",
-                                severity = "CRITICAL"
-                            )
-                        }
-                        .padding(horizontal = 8.dp, vertical = 8.dp)
-                        .testTag("simulate_fcm_blitz_button"),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "🚨 Testar Push Blitz",
-                        color = Color(0xFFEF4444),
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(Color(0xFF0F2B26))
-                        .border(1.dp, Color(0xFF00FF88).copy(alpha = 0.5f), RoundedCornerShape(8.dp))
-                        .clickable {
+                if (RadarAppConstants.isSimulationEnabled) {
+                    OutlinedButton(
+                        onClick = {
                             RadarFirebaseMessagingService.simulateIncomingMergedCombo(
                                 context = context,
                                 app1 = "iFood",
-                                restaurant1 = "Madero Container Paulista",
-                                payout1 = 19.50,
+                                restaurant1 = "Madero Paulista",
+                                payout1 = 22.50,
                                 app2 = "99Food",
-                                restaurant2 = "Drogaria São Paulo Augusta",
-                                payout2 = 18.00
+                                restaurant2 = "Drogaria Augusta",
+                                payout2 = 19.00
                             )
-                        }
-                        .padding(horizontal = 8.dp, vertical = 8.dp)
-                        .testTag("simulate_fcm_combo_button"),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "💎 Testar Push Mesclagem",
-                        color = Color(0xFF00FF88),
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold
-                    )
+                        },
+                        border = BorderStroke(palette.borderWidth, palette.emerald),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp)
+                            .testTag("simulate_fcm_combo_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Bolt,
+                            contentDescription = null,
+                            tint = palette.emerald,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = "Debug Combo",
+                            fontFamily = PlusJakartaFontFamily,
+                            color = palette.emerald,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
+            }
+
+            if (RadarAppConstants.isSimulationEnabled) {
+                Text(
+                    text = "Servidor: ${syncState.serverUrl}",
+                    fontFamily = JetBrainsMonoFontFamily,
+                    color = palette.textMuted,
+                    fontSize = 11.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
     }

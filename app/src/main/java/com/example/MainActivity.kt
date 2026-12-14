@@ -116,19 +116,19 @@ import java.util.Locale
 // ----------------------------------------------------
 // CORES & TEMA (Material Design 3 - Radar Dark Cockpit)
 // ----------------------------------------------------
-val NeonGreen = Color(0xFF00FF88)
-val NeonGreenDark = Color(0xFF00B35F)
-val DarkBg = Color(0xFF0A0A0F)
-val DarkCard = Color(0xFF111118)
-val DarkCardElevated = Color(0xFF181824)
-val DarkBorder = Color(0xFF222233)
-val TextLight = Color(0xFFF0F0F5)
-val TextMuted = Color(0xFF8888A0)
-val RedDecline = Color(0xFFFF4444)
+val NeonGreen = RadarGreenPrimary
+val NeonGreenDark = Color(0xFF00B36B)
+val DarkBg = RadarGraphiteBg
+val DarkCard = RadarSurfaceDark
+val DarkCardElevated = RadarCardDark
+val DarkBorder = RadarBorderDark
+val TextLight = Color(0xFFF9FAFB)
+val TextMuted = Color(0xFF94A3B8)
+val RedDecline = RadarDanger
 val OrangeRappi = Color(0xFFFF441F)
 val RedIFood = Color(0xFFEA1D2C)
 val Yellow99 = Color(0xFFF7C200)
-val TextGray = Color(0xFF9CA3AF)
+val TextGray = Color(0xFF94A3B8)
 val NeonBlue = Color(0xFF38BDF8)
 
 private val RadarColorScheme = darkColorScheme(
@@ -281,53 +281,69 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+            LaunchedEffect(isNightMode) {
+                OverlayWindowManager.getInstance(context).setSunlightMode(!isNightMode)
+            }
+
+            val rootPalette = if (isNightMode) NightCockpitPalette else SunlightHighContrastPalette
+
             DeliveryHighContrastTheme(
                 sunlightMode = !isNightMode,
                 darkTheme = isNightMode
             ) {
-                val currentUser by remember { Firebase.auth.authStateFlow() }
-                    .collectAsStateWithLifecycle(initialValue = Firebase.auth.currentUser)
-                val user = currentUser
-                if (user == null) {
-                    AuthScreen(onAuthSuccess = {})
-                } else {
-                    val uid = user.uid
-                    val credentialManager = remember(context) { CredentialManager.create(context) }
-                    val authScope = rememberCoroutineScope()
-                    androidx.compose.runtime.key(uid) {
-                        val cloudViewModel: RiderCloudViewModel = viewModel(
-                            key = uid,
-                            factory = viewModelFactory {
-                                initializer {
-                                    val app = checkNotNull(this[APPLICATION_KEY])
-                                    val databaseId = app.getString(R.string.firestore_database_id)
-                                    val db = FirebaseFirestore.getInstance(databaseId)
-                                    RiderCloudViewModel(RadarFirestoreRepository(db), uid)
-                                }
-                            }
-                        )
-                        StartupDeliveryCockpitScreen(
-                            voiceManager = vm,
-                            onOpenEmergencyDialog = {
-                                EmergencySosManager.triggerSosImmediately(context)
-                                Toast.makeText(
-                                    context,
-                                    "🚨 SOS disparado com sua localização atual!",
-                                    Toast.LENGTH_LONG
-                                ).show()
-                            },
+                androidx.compose.runtime.CompositionLocalProvider(LocalCockpitPalette provides rootPalette) {
+                    val currentUser by remember { Firebase.auth.authStateFlow() }
+                        .collectAsStateWithLifecycle(initialValue = Firebase.auth.currentUser)
+                    val user = currentUser
+                    if (user == null) {
+                        AuthScreen(
+                            onAuthSuccess = {},
                             isNightMode = isNightMode,
                             onToggleNightMode = {
                                 val next = !isNightMode
                                 isNightMode = next
                                 ThemePreferencesManager.setNightMode(context, next)
-                            },
-                            cloudViewModel = cloudViewModel,
-                            userEmail = user.email,
-                            onSignOut = {
-                                signOutRider(credentialManager, authScope)
                             }
                         )
+                    } else {
+                        val uid = user.uid
+                        val credentialManager = remember(context) { CredentialManager.create(context) }
+                        val authScope = rememberCoroutineScope()
+                        androidx.compose.runtime.key(uid) {
+                            val cloudViewModel: RiderCloudViewModel = viewModel(
+                                key = uid,
+                                factory = viewModelFactory {
+                                    initializer {
+                                        val app = checkNotNull(this[APPLICATION_KEY])
+                                        val databaseId = app.getString(R.string.firestore_database_id)
+                                        val db = FirebaseFirestore.getInstance(databaseId)
+                                        RiderCloudViewModel(RadarFirestoreRepository(db), uid)
+                                    }
+                                }
+                            )
+                            StartupDeliveryCockpitScreen(
+                                voiceManager = vm,
+                                onOpenEmergencyDialog = {
+                                    EmergencySosManager.triggerSosImmediately(context)
+                                    Toast.makeText(
+                                        context,
+                                        "SOS disparado com sua localização atual.",
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                },
+                                isNightMode = isNightMode,
+                                onToggleNightMode = {
+                                    val next = !isNightMode
+                                    isNightMode = next
+                                    ThemePreferencesManager.setNightMode(context, next)
+                                },
+                                cloudViewModel = cloudViewModel,
+                                userEmail = user.email,
+                                onSignOut = {
+                                    signOutRider(credentialManager, authScope)
+                                }
+                            )
+                        }
                     }
                 }
             }

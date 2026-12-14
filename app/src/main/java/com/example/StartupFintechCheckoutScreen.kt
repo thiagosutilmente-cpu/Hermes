@@ -10,19 +10,23 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import android.util.Base64
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.OpenInNew
+import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -33,22 +37,21 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 // -----------------------------------------------------------------------------
-// CHECKOUT FINTECH PROFISSIONAL (MODO APK DIRETO FORA DA PLAY STORE / ASAAS PIX)
+// CHECKOUT FINTECH PROFISSIONAL — TELA CHEIA + TRANSPARÊNCIA TOTAL PIX ASAAS
 // -----------------------------------------------------------------------------
-// Defina true para builds enviados à Google Play Store (sem links externos de cobrança digital);
-// defina false para builds APK distribuídos diretamente fora da loja.
 const val IS_PLAY_STORE_COMPLIANT_MODE = false
 
 enum class ProPlanTier(
@@ -56,21 +59,162 @@ enum class ProPlanTier(
     val backendPlanKey: String,
     val title: String,
     val priceDisplay: String,
+    val totalChargeDisplay: String,
     val priceValue: Double,
     val period: String,
     val billingDetail: String,
     val savingsBadge: String?,
     val isPopular: Boolean
 ) {
-    SEMANAL("weekly", "PRO_WEEKLY", "Semanal", "R$ 3,57", 25.00, "/ dia", "Cobrança semanal de R$ 25,00 no PIX", "PRA TESTAR SEM MEDO", false),
-    MENSAL("monthly", "PRO_MONTHLY", "Mensal PRO", "R$ 3,33", 99.90, "/ dia", "Cobrança mensal de R$ 99,90 no PIX • menos que meia corrida/dia", "⭐ MAIS ESCOLHIDO", true),
-    ANUAL("annual", "PRO_ANNUAL", "Anual VIP", "R$ 1,36", 497.00, "/ dia", "Equivale a R$ 41,41/mês • R$ 497,00 à vista no PIX", "🔥 ECONOMIZE 58%", false)
+    SEMANAL(
+        id = "weekly",
+        backendPlanKey = "PRO_WEEKLY",
+        title = "Semanal",
+        priceDisplay = "R$ 3,57",
+        totalChargeDisplay = "R$ 25,00",
+        priceValue = 25.00,
+        period = "/ dia",
+        billingDetail = "Cobrança semanal de R$ 25,00 no PIX",
+        savingsBadge = "TESTAR SEM MEDO",
+        isPopular = false
+    ),
+    MENSAL(
+        id = "monthly",
+        backendPlanKey = "PRO_MONTHLY",
+        title = "Mensal PRO",
+        priceDisplay = "R$ 3,33",
+        totalChargeDisplay = "R$ 99,90",
+        priceValue = 99.90,
+        period = "/ dia",
+        billingDetail = "Cobrança mensal de R$ 99,90 no PIX • menos que meia corrida/dia",
+        savingsBadge = "MAIS ESCOLHIDO",
+        isPopular = true
+    ),
+    ANUAL(
+        id = "annual",
+        backendPlanKey = "PRO_ANNUAL",
+        title = "Anual VIP",
+        priceDisplay = "R$ 1,36",
+        totalChargeDisplay = "R$ 497,00",
+        priceValue = 497.00,
+        period = "/ dia",
+        billingDetail = "Equivale a R$ 41,41/mês • R$ 497,00 à vista no PIX",
+        savingsBadge = "ECONOMIZE 58%",
+        isPopular = false
+    )
 }
 
 private tailrec fun Context.findCheckoutActivity(): Activity? = when (this) {
     is Activity -> this
     is ContextWrapper -> baseContext.findCheckoutActivity()
     else -> null
+}
+
+/**
+ * Modal de tela cheia para o Checkout PRO (substitui AlertDialog apertado de 460dp).
+ */
+@Composable
+fun FullScreenCheckoutModal(
+    onDismiss: () -> Unit,
+    onPaymentSuccess: () -> Unit
+) {
+    val palette = LocalCockpitPalette.current
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            dismissOnBackPress = true,
+            dismissOnClickOutside = false
+        )
+    ) {
+        BackHandler(onBack = onDismiss)
+
+        Surface(
+            color = palette.background,
+            modifier = Modifier
+                .fillMaxSize()
+                .testTag("fullscreen_checkout_modal")
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+            ) {
+                // Top bar limpa com logo oficial + botão fechar >= 48dp
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        RadarBrandLogoBadge(size = 38.dp, isOnline = true)
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Column {
+                            Text(
+                                text = "Assinatura PRO",
+                                fontFamily = PlusJakartaFontFamily,
+                                color = palette.textPrimary,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                            Text(
+                                text = "Ativação imediata após pagamento",
+                                fontFamily = PlusJakartaFontFamily,
+                                color = palette.textMuted,
+                                fontSize = 11.sp
+                            )
+                        }
+                    }
+
+                    Surface(
+                        onClick = onDismiss,
+                        shape = CircleShape,
+                        color = palette.surface,
+                        border = BorderStroke(palette.borderWidth, palette.border),
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("checkout_close_button")
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = "Fechar checkout",
+                                tint = palette.textPrimary,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                    }
+                }
+
+                HorizontalDivider(color = palette.border)
+
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                    contentAlignment = Alignment.TopCenter
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .widthIn(max = 560.dp)
+                    ) {
+                        StartupFintechCheckoutScreen(
+                            onPaymentSuccess = {
+                                onPaymentSuccess()
+                                onDismiss()
+                            }
+                        )
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -96,7 +240,9 @@ fun StartupFintechCheckoutScreen(
     var activePixCode by remember { mutableStateOf("") }
     var activeEncodedQr by remember { mutableStateOf("") }
     var activeInvoiceUrl by remember { mutableStateOf("") }
-    var statusBannerText by remember { mutableStateOf("Preencha seus dados e gere o PIX real no gateway Asaas.") }
+    var statusBannerText by remember {
+        mutableStateOf("Preencha seus dados para gerar o PIX oficial com o valor total do plano selecionado.")
+    }
 
     val qrBitmap = remember(activeEncodedQr) {
         try {
@@ -112,7 +258,6 @@ fun StartupFintechCheckoutScreen(
         }
     }
 
-    // Polling automático após gerar uma cobrança PIX real
     LaunchedEffect(activeTransactionId) {
         if (activeTransactionId.isBlank()) return@LaunchedEffect
         while (isActive) {
@@ -129,7 +274,7 @@ fun StartupFintechCheckoutScreen(
                     ProPlanTier.ANUAL -> SubscriptionManager.activateAnnualSubscription()
                 }
                 HapticFeedbackHelper.vibrateSuccess(context)
-                Toast.makeText(context, "🎉 PIX confirmado! Plano PRO ativado.", Toast.LENGTH_LONG).show()
+                Toast.makeText(context, "PIX confirmado! Plano PRO ativado.", Toast.LENGTH_LONG).show()
                 onPaymentSuccess()
                 break
             }
@@ -137,20 +282,19 @@ fun StartupFintechCheckoutScreen(
     }
 
     LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 4.dp),
-        contentPadding = PaddingValues(top = 8.dp, bottom = 20.dp),
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(top = 12.dp, bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // 1. Cabeçalho Seguro
+        // 1. Cabeçalho
         item {
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Surface(
-                    color = palette.pixTeal.copy(alpha = 0.16f),
+                    color = palette.emeraldTint,
                     shape = RoundedCornerShape(20.dp)
                 ) {
                     Row(
@@ -160,44 +304,46 @@ fun StartupFintechCheckoutScreen(
                         Icon(
                             imageVector = Icons.Default.Lock,
                             contentDescription = null,
-                            tint = palette.pixTeal,
+                            tint = palette.emerald,
                             modifier = Modifier.size(14.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = if (IS_PLAY_STORE_COMPLIANT_MODE) {
-                                "ASSINATURA PRO • GOOGLE PLAY & LICENÇA"
+                                "ASSINATURA PRO • GOOGLE PLAY"
                             } else {
-                                "APK DIRETO • PIX ASAAS TEMPO REAL"
+                                "CHECKOUT OFICIAL • PIX ASAAS"
                             },
-                            color = palette.pixTeal,
-                            fontSize = 10.sp,
+                            fontFamily = PlusJakartaFontFamily,
+                            color = palette.emerald,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.Bold
                         )
                     }
                 }
 
-                Spacer(modifier = Modifier.height(10.dp))
-
                 Text(
-                    text = "Turbine Seus Ganhos com o PRO",
+                    text = "Escolha seu plano PRO",
+                    fontFamily = PlusJakartaFontFamily,
                     color = palette.textPrimary,
-                    fontSize = 20.sp,
+                    fontSize = 22.sp,
                     fontWeight = FontWeight.ExtraBold,
                     textAlign = TextAlign.Center
                 )
 
                 Text(
                     text = "Uma única corrida ruim evitada na semana já paga o Radar inteiro.",
+                    fontFamily = PlusJakartaFontFamily,
                     color = palette.textSecondary,
-                    fontSize = 12.sp,
+                    fontSize = 13.sp,
+                    lineHeight = 18.sp,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.padding(horizontal = 8.dp)
                 )
             }
         }
 
-        // 2. Seletor de Planos
+        // 2. Seletor de Planos (valor/dia como contexto + total transparente)
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 ProPlanTier.values().forEach { plan ->
@@ -205,7 +351,6 @@ fun StartupFintechCheckoutScreen(
                     Surface(
                         onClick = {
                             selectedPlan = plan
-                            // Ao trocar o plano, limpa QR anterior para evitar pagar código de valor diferente
                             activePixCode = ""
                             activeEncodedQr = ""
                             activeTransactionId = ""
@@ -217,7 +362,7 @@ fun StartupFintechCheckoutScreen(
                         shape = RoundedCornerShape(16.dp),
                         border = BorderStroke(
                             if (isSelected) 2.dp else palette.borderWidth,
-                            if (isSelected) palette.pixTeal else palette.border
+                            if (isSelected) palette.emerald else palette.border
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -238,30 +383,32 @@ fun StartupFintechCheckoutScreen(
                                     selected = isSelected,
                                     onClick = { selectedPlan = plan },
                                     colors = RadioButtonDefaults.colors(
-                                        selectedColor = palette.pixTeal,
+                                        selectedColor = palette.emerald,
                                         unselectedColor = palette.textMuted
                                     )
                                 )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Column {
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Text(
                                             text = plan.title,
+                                            fontFamily = PlusJakartaFontFamily,
                                             color = palette.textPrimary,
                                             fontSize = 15.sp,
-                                            fontWeight = FontWeight.Bold
+                                            fontWeight = FontWeight.ExtraBold
                                         )
                                         if (plan.savingsBadge != null) {
                                             Spacer(modifier = Modifier.width(6.dp))
                                             Surface(
-                                                color = if (plan.isPopular) palette.emerald else palette.pixTeal,
+                                                color = if (plan.isPopular) palette.emerald else palette.emeraldTint,
                                                 shape = RoundedCornerShape(6.dp)
                                             ) {
                                                 Text(
                                                     text = plan.savingsBadge,
-                                                    color = Color.White,
-                                                    fontSize = 9.sp,
-                                                    fontWeight = FontWeight.Black,
+                                                    fontFamily = PlusJakartaFontFamily,
+                                                    color = if (plan.isPopular) palette.onPrimaryAction else palette.emerald,
+                                                    fontSize = 11.sp,
+                                                    fontWeight = FontWeight.ExtraBold,
                                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                                 )
                                             }
@@ -269,22 +416,28 @@ fun StartupFintechCheckoutScreen(
                                     }
                                     Text(
                                         text = plan.billingDetail,
+                                        fontFamily = PlusJakartaFontFamily,
                                         color = palette.textSecondary,
-                                        fontSize = 11.sp
+                                        fontSize = 12.sp,
+                                        lineHeight = 16.sp
                                     )
                                 }
                             }
 
+                            Spacer(modifier = Modifier.width(8.dp))
+
                             Column(horizontalAlignment = Alignment.End) {
                                 Text(
                                     text = plan.priceDisplay,
+                                    fontFamily = JetBrainsMonoFontFamily,
                                     color = palette.textPrimary,
-                                    fontSize = 16.sp,
+                                    fontSize = 17.sp,
                                     fontWeight = FontWeight.ExtraBold
                                 )
                                 Text(
                                     text = plan.period,
-                                    color = palette.textSecondary,
+                                    fontFamily = PlusJakartaFontFamily,
+                                    color = palette.textMuted,
                                     fontSize = 11.sp
                                 )
                             }
@@ -328,14 +481,22 @@ fun StartupFintechCheckoutScreen(
                                     }
                                 }
                             },
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = palette.emerald),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = palette.emerald,
+                                contentColor = palette.onPrimaryAction
+                            ),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(52.dp)
+                                .height(54.dp)
                                 .testTag("play_billing_subscribe_button")
                         ) {
-                            Text("ASSINAR VIA GOOGLE PLAY", color = Color.White, fontWeight = FontWeight.Black)
+                            Text(
+                                text = "ASSINAR POR ${selectedPlan.totalChargeDisplay} NO GOOGLE PLAY",
+                                fontFamily = PlusJakartaFontFamily,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 13.sp
+                            )
                         }
                     }
                 }
@@ -353,26 +514,28 @@ fun StartupFintechCheckoutScreen(
                             .fillMaxWidth()
                             .padding(16.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Text(
-                            text = "Pagamento Instantâneo via PIX (Asaas)",
+                            text = "Pagamento Instantâneo via PIX",
+                            fontFamily = PlusJakartaFontFamily,
                             color = palette.textPrimary,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.ExtraBold
                         )
                         Text(
                             text = statusBannerText,
+                            fontFamily = PlusJakartaFontFamily,
                             color = palette.textSecondary,
-                            fontSize = 11.sp,
+                            fontSize = 12.sp,
+                            lineHeight = 17.sp,
                             textAlign = TextAlign.Center
                         )
 
-                        // Formulário real de emissão BACEN/Asaas
                         OutlinedTextField(
                             value = payerName,
                             onValueChange = { payerName = it; checkoutError = null },
-                            label = { Text("Nome completo", fontSize = 11.sp) },
+                            label = { Text("Nome completo", fontFamily = PlusJakartaFontFamily, fontSize = 12.sp) },
                             singleLine = true,
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -386,7 +549,7 @@ fun StartupFintechCheckoutScreen(
                             OutlinedTextField(
                                 value = payerPhone,
                                 onValueChange = { payerPhone = it; checkoutError = null },
-                                label = { Text("WhatsApp (DDD)", fontSize = 11.sp) },
+                                label = { Text("WhatsApp (DDD)", fontFamily = PlusJakartaFontFamily, fontSize = 12.sp) },
                                 singleLine = true,
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                                 modifier = Modifier
@@ -396,7 +559,7 @@ fun StartupFintechCheckoutScreen(
                             OutlinedTextField(
                                 value = payerCpfCnpj,
                                 onValueChange = { payerCpfCnpj = it; checkoutError = null },
-                                label = { Text("CPF / CNPJ", fontSize = 11.sp) },
+                                label = { Text("CPF / CNPJ", fontFamily = PlusJakartaFontFamily, fontSize = 12.sp) },
                                 singleLine = true,
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                 modifier = Modifier
@@ -406,13 +569,21 @@ fun StartupFintechCheckoutScreen(
                         }
 
                         checkoutError?.let { err ->
-                            Text(
-                                text = err,
-                                color = Color(0xFFFF4D4D),
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                textAlign = TextAlign.Center
-                            )
+                            Surface(
+                                color = palette.dangerTint,
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    text = err,
+                                    fontFamily = PlusJakartaFontFamily,
+                                    color = palette.danger,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.padding(10.dp)
+                                )
+                            }
                         }
 
                         if (activePixCode.isBlank()) {
@@ -457,36 +628,56 @@ fun StartupFintechCheckoutScreen(
                                             activePixCode = res.pixCopiaECola
                                             activeEncodedQr = res.encodedImage
                                             activeInvoiceUrl = res.invoiceUrl
-                                            statusBannerText = "PIX oficial gerado para ${selectedPlan.title} (${selectedPlan.priceDisplay}). Pague no app do seu banco."
+                                            statusBannerText = "PIX oficial gerado no valor de ${selectedPlan.totalChargeDisplay} (${selectedPlan.title}). Pague no app do seu banco."
                                         } else {
                                             checkoutError = res.errorMessage ?: "Falha ao conectar com o gateway Asaas."
                                         }
                                     }
                                 },
                                 enabled = !isGeneratingPix,
-                                shape = RoundedCornerShape(12.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = palette.pixTeal),
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = palette.emerald,
+                                    contentColor = palette.onPrimaryAction
+                                ),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(52.dp)
+                                    .height(54.dp)
                                     .testTag("btn_generate_startup_pix")
                             ) {
                                 if (isGeneratingPix) {
-                                    CircularProgressIndicator(color = Color.White, modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                                    CircularProgressIndicator(
+                                        color = palette.onPrimaryAction,
+                                        modifier = Modifier.size(18.dp),
+                                        strokeWidth = 2.5.dp
+                                    )
                                     Spacer(modifier = Modifier.width(8.dp))
-                                    Text("GERANDO PIX OFICIAL...", color = Color.White, fontWeight = FontWeight.Black, fontSize = 12.sp)
+                                    Text(
+                                        text = "GERANDO PIX OFICIAL...",
+                                        fontFamily = PlusJakartaFontFamily,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 13.sp
+                                    )
                                 } else {
-                                    Icon(imageVector = Icons.Default.Bolt, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                                    Icon(
+                                        imageVector = Icons.Default.Bolt,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp)
+                                    )
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("GERAR PIX ASAAS (${selectedPlan.priceDisplay})", color = Color.White, fontWeight = FontWeight.Black, fontSize = 13.sp)
+                                    Text(
+                                        text = "GERAR PIX DE ${selectedPlan.totalChargeDisplay}",
+                                        fontFamily = PlusJakartaFontFamily,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 14.sp
+                                    )
                                 }
                             }
                         } else {
-                            // Exibe QR Code real retornado em Base64 pelo gateway Asaas
                             qrBitmap?.let { bmp ->
                                 Box(
                                     modifier = Modifier
-                                        .size(170.dp)
+                                        .size(180.dp)
                                         .clip(RoundedCornerShape(14.dp))
                                         .background(Color.White)
                                         .padding(10.dp),
@@ -502,18 +693,19 @@ fun StartupFintechCheckoutScreen(
                             }
 
                             Surface(
-                                color = Color(0xFF0A0F1A),
-                                shape = RoundedCornerShape(10.dp),
+                                color = palette.cardSurface,
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(palette.borderWidth, palette.border),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text(
                                     text = activePixCode,
-                                    color = Color(0xFF94A3B8),
-                                    fontSize = 10.sp,
-                                    fontFamily = FontFamily.Monospace,
+                                    color = palette.textPrimary,
+                                    fontSize = 11.sp,
+                                    fontFamily = JetBrainsMonoFontFamily,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.padding(10.dp)
+                                    modifier = Modifier.padding(12.dp)
                                 )
                             }
 
@@ -526,31 +718,31 @@ fun StartupFintechCheckoutScreen(
                                     HapticFeedbackHelper.vibrateSuccess(context)
                                     Toast.makeText(context, "Código PIX Copia-e-Cola copiado!", Toast.LENGTH_SHORT).show()
                                 },
-                                shape = RoundedCornerShape(12.dp),
+                                shape = RoundedCornerShape(14.dp),
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = if (isCopied) palette.emerald else palette.pixTeal
+                                    containerColor = palette.emerald,
+                                    contentColor = palette.onPrimaryAction
                                 ),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(50.dp)
+                                    .height(52.dp)
                                     .testTag("copy_pix_button")
                             ) {
                                 Icon(
                                     imageVector = if (isCopied) Icons.Default.Check else Icons.Default.ContentCopy,
                                     contentDescription = null,
-                                    tint = Color.White,
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    text = if (isCopied) "CÓDIGO PIX COPIADO!" else "COPIAR PIX COPIA E COLA",
-                                    color = Color.White,
-                                    fontSize = 12.5.sp,
-                                    fontWeight = FontWeight.Black
+                                    text = if (isCopied) "CÓDIGO PIX COPIADO" else "COPIAR PIX COPIA E COLA",
+                                    fontFamily = PlusJakartaFontFamily,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.ExtraBold
                                 )
                             }
 
-                            Button(
+                            OutlinedButton(
                                 onClick = {
                                     coroutineScope.launch {
                                         isCheckingStatus = true
@@ -567,7 +759,7 @@ fun StartupFintechCheckoutScreen(
                                                 ProPlanTier.ANUAL -> SubscriptionManager.activateAnnualSubscription()
                                             }
                                             HapticFeedbackHelper.vibrateSuccess(context)
-                                            Toast.makeText(context, "🎉 Pagamento confirmado!", Toast.LENGTH_LONG).show()
+                                            Toast.makeText(context, "Pagamento confirmado!", Toast.LENGTH_LONG).show()
                                             onPaymentSuccess()
                                         } else {
                                             Toast.makeText(context, statusRes.message, Toast.LENGTH_SHORT).show()
@@ -575,18 +767,19 @@ fun StartupFintechCheckoutScreen(
                                     }
                                 },
                                 enabled = !isCheckingStatus,
-                                shape = RoundedCornerShape(12.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = palette.emerald),
+                                shape = RoundedCornerShape(14.dp),
+                                border = BorderStroke(palette.borderWidth, palette.emerald),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(48.dp)
+                                    .height(50.dp)
                                     .testTag("btn_confirm_startup_pix")
                             ) {
                                 Text(
-                                    text = if (isCheckingStatus) "VERIFICANDO NO BANCO..." else "JÁ PAGUEI / CONFIRMAR AGORA ✅",
-                                    color = Color.White,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Black
+                                    text = if (isCheckingStatus) "VERIFICANDO NO BANCO..." else "JÁ PAGUEI • CONFIRMAR AGORA",
+                                    fontFamily = PlusJakartaFontFamily,
+                                    color = palette.emerald,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.ExtraBold
                                 )
                             }
                         }
@@ -612,10 +805,16 @@ fun StartupFintechCheckoutScreen(
                                 .defaultMinSize(minHeight = 48.dp)
                                 .testTag("asaas_card_checkout_button")
                         ) {
-                            Icon(imageVector = Icons.Default.OpenInNew, contentDescription = null, modifier = Modifier.size(15.dp), tint = palette.textSecondary)
+                            Icon(
+                                imageVector = Icons.Default.OpenInNew,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                                tint = palette.textSecondary
+                            )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = "Abrir Fatura Oficial (PIX / Cartão / Boleto)",
+                                fontFamily = PlusJakartaFontFamily,
                                 color = palette.textSecondary,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold
@@ -626,21 +825,34 @@ fun StartupFintechCheckoutScreen(
             }
         }
 
-        // 4. Selos de Confiança e Garantia
+        // 4. Selos de Confiança, Expiração e Suporte
         item {
-            Text(
-                text = if (IS_PLAY_STORE_COMPLIANT_MODE) {
-                    "🛡️ Cancelamento fácil a qualquer momento • Assinatura Google Play"
-                } else {
-                    "🛡️ APK Direto Oficial • Processado em tempo real via Asaas / BACEN"
-                },
-                color = palette.textMuted,
-                fontSize = 11.sp,
-                textAlign = TextAlign.Center,
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 4.dp)
-            )
+                    .padding(vertical = 4.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.Default.VerifiedUser,
+                    contentDescription = null,
+                    tint = palette.emerald,
+                    modifier = Modifier.size(15.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = if (IS_PLAY_STORE_COMPLIANT_MODE) {
+                        "Cancelamento a qualquer momento • Assinatura Google Play"
+                    } else {
+                        "Processado via Asaas / BACEN • Suporte: ${RadarAppConstants.SUPPORT_EMAIL}"
+                    },
+                    fontFamily = PlusJakartaFontFamily,
+                    color = palette.textMuted,
+                    fontSize = 11.sp,
+                    textAlign = TextAlign.Center
+                )
+            }
         }
     }
 }

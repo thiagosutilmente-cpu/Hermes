@@ -45,14 +45,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 
-private val TrialDialogSurface = Color(0xFF10121A)
-private val TrialDialogBorder = Color(0xFF1E2230)
-private val TrialDialogTextLight = Color(0xFFF3F4F8)
-private val TrialDialogTextMuted = Color(0xFF9AA3B5)
-private val TrialDialogEmerald = Color(0xFF00FF88)
-private val TrialDialogCyan = Color(0xFF00E5FF)
-private val TrialDialogDanger = Color(0xFFFF4D6D)
-
 /**
  * Dialog leve e opcional para capturar o WhatsApp antes de liberar o teste grátis de 7 dias.
  * O usuário pode preencher o número (para suporte e aviso de vencimento) ou pular com 1 toque.
@@ -64,6 +56,7 @@ fun TrialOptionalWhatsAppDialog(
     onConfirmStartTrial: (optionalPhone: String) -> Unit
 ) {
     val context = LocalContext.current
+    val palette = LocalCockpitPalette.current
     val savedPhone = remember {
         context.getSharedPreferences("radar_payer_profile_prefs", Context.MODE_PRIVATE)
             .getString("payer_phone", "")
@@ -81,8 +74,8 @@ fun TrialOptionalWhatsAppDialog(
     ) {
         Surface(
             shape = RoundedCornerShape(20.dp),
-            color = TrialDialogSurface,
-            border = BorderStroke(1.5.dp, TrialDialogEmerald.copy(alpha = 0.5f)),
+            color = palette.surface,
+            border = BorderStroke(palette.borderWidth, palette.emerald.copy(alpha = 0.7f)),
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("dialog_trial_optional_whatsapp")
@@ -98,20 +91,21 @@ fun TrialOptionalWhatsAppDialog(
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                         modifier = Modifier.weight(1f)
                     ) {
                         Icon(
                             imageVector = Icons.Default.CardGiftcard,
                             contentDescription = "Teste grátis de 7 dias",
-                            tint = TrialDialogEmerald,
+                            tint = palette.emerald,
                             modifier = Modifier.size(22.dp)
                         )
                         Text(
                             text = "Ativar 7 Dias Grátis",
-                            color = TrialDialogTextLight,
+                            color = palette.textPrimary,
                             fontSize = 18.sp,
-                            fontWeight = FontWeight.Black
+                            fontWeight = FontWeight.Black,
+                            fontFamily = PlusJakartaFontFamily
                         )
                     }
                     IconButton(
@@ -124,16 +118,17 @@ fun TrialOptionalWhatsAppDialog(
                         Icon(
                             imageVector = Icons.Default.Close,
                             contentDescription = "Fechar",
-                            tint = TrialDialogTextMuted
+                            tint = palette.textMuted
                         )
                     }
                 }
 
                 Text(
                     text = "Quer receber suporte rápido e um lembrete antes do seu teste terminar no WhatsApp? Este campo é opcional.",
-                    color = TrialDialogTextMuted,
+                    color = palette.textSecondary,
                     fontSize = 13.sp,
-                    lineHeight = 18.sp
+                    lineHeight = 19.sp,
+                    fontFamily = PlusJakartaFontFamily
                 )
 
                 OutlinedTextField(
@@ -144,24 +139,32 @@ fun TrialOptionalWhatsAppDialog(
                     },
                     enabled = !isLoading,
                     label = { Text("WhatsApp com DDD (Opcional)", fontSize = 12.sp) },
-                    placeholder = { Text("Ex: (47) 99999-9999", fontSize = 13.sp, color = TrialDialogTextMuted.copy(alpha = 0.6f)) },
+                    placeholder = {
+                        Text(
+                            "Ex: (47) 99999-9999",
+                            fontSize = 13.sp,
+                            color = palette.textMuted
+                        )
+                    },
                     leadingIcon = {
                         Icon(
                             imageVector = Icons.Default.Phone,
                             contentDescription = "Telefone WhatsApp",
-                            tint = TrialDialogCyan,
+                            tint = palette.emerald,
                             modifier = Modifier.size(18.dp)
                         )
                     },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = TrialDialogEmerald,
-                        unfocusedBorderColor = TrialDialogBorder,
-                        focusedTextColor = TrialDialogTextLight,
-                        unfocusedTextColor = TrialDialogTextLight,
-                        focusedLabelColor = TrialDialogEmerald,
-                        unfocusedLabelColor = TrialDialogTextMuted
+                        focusedBorderColor = palette.emerald,
+                        unfocusedBorderColor = palette.border,
+                        focusedTextColor = palette.textPrimary,
+                        unfocusedTextColor = palette.textPrimary,
+                        focusedLabelColor = palette.emerald,
+                        unfocusedLabelColor = palette.textMuted,
+                        focusedContainerColor = palette.cardSurface,
+                        unfocusedContainerColor = palette.cardSurface
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -171,7 +174,7 @@ fun TrialOptionalWhatsAppDialog(
                 if (validationError != null) {
                     Text(
                         text = validationError!!,
-                        color = TrialDialogDanger,
+                        color = palette.danger,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -188,36 +191,36 @@ fun TrialOptionalWhatsAppDialog(
                     },
                     enabled = !isLoading,
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = TrialDialogEmerald,
-                        contentColor = Color.Black
+                        containerColor = palette.emerald,
+                        contentColor = palette.onPrimaryAction
                     ),
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .defaultMinSize(minHeight = 50.dp)
+                        .defaultMinSize(minHeight = 52.dp)
                         .testTag("btn_confirm_trial_with_whatsapp")
                 ) {
                     if (isLoading) {
                         CircularProgressIndicator(
-                            color = Color.Black,
+                            color = palette.onPrimaryAction,
                             strokeWidth = 2.dp,
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "VALIDANDO APARELHO...",
+                            text = "Validando aparelho...",
                             fontWeight = FontWeight.Black,
-                            fontSize = 12.sp
+                            fontSize = 13.sp
                         )
                     } else {
                         Text(
                             text = if (digits.length >= 10) {
-                                "ATIVAR 7 DIAS COM WHATSAPP"
+                                "Ativar 7 dias com WhatsApp"
                             } else {
-                                "ATIVAR 7 DIAS GRÁTIS"
+                                "Ativar 7 dias grátis"
                             },
                             fontWeight = FontWeight.Black,
-                            fontSize = 13.sp
+                            fontSize = 14.sp
                         )
                     }
                 }
@@ -232,7 +235,7 @@ fun TrialOptionalWhatsAppDialog(
                 ) {
                     Text(
                         text = "Pular e ativar sem WhatsApp",
-                        color = TrialDialogTextMuted,
+                        color = palette.textSecondary,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold
                     )

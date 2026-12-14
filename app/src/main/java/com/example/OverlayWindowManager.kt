@@ -126,11 +126,19 @@ class OverlayWindowManager private constructor(private val context: Context) {
     private var tvHudBlitz: TextView? = null
     private var defaultMetricsBox: LinearLayout? = null
 
+    private var btnSpeakerHud: TextView? = null
+    private var btnCloseHud: TextView? = null
+    private var btnRouteRide: TextView? = null
+    private var btnOpenAppHud: TextView? = null
+    private var btnHideOverlayHud: TextView? = null
+    private var dragPillView: View? = null
+
     private var layoutParams: WindowManager.LayoutParams? = null
 
     private var isExpanded = false
     private var isShowing = false
     private var isSplitScreenMode = false
+    private var isSunlightMode = false
     private var splitDividerY: Int? = null
     private var currentStatus = JarvisOverlayStatus()
     private var currentOffer: FloatingTacticalOffer? = null
@@ -227,6 +235,118 @@ class OverlayWindowManager private constructor(private val context: Context) {
         this.currentStatus = status
         mainHandler.post {
             applyStatusToViews()
+        }
+    }
+
+    /**
+     * Sincroniza o HUD flutuante com o Modo Sol (Alto Contraste Diurno) ou Modo Noturno.
+     */
+    fun setSunlightMode(enabled: Boolean) {
+        if (isSunlightMode == enabled) return
+        isSunlightMode = enabled
+        mainHandler.post {
+            applyThemeToOverlayViews()
+            applyStatusToViews()
+            currentOffer?.let { applyOfferToViews(it) }
+        }
+    }
+
+    private fun hudBgColor(): Int = Color.parseColor(if (isSunlightMode) "#F7F4F6F8" else "#F2070B12")
+    private fun hudSurfaceColor(): Int = Color.parseColor(if (isSunlightMode) "#FFFFFF" else "#101826")
+    private fun hudCardColor(): Int = Color.parseColor(if (isSunlightMode) "#E8EEF5" else "#172235")
+    private fun hudBorderColor(): Int = Color.parseColor(if (isSunlightMode) "#111827" else "#283652")
+    private fun hudTextPrimary(): Int = Color.parseColor(if (isSunlightMode) "#000000" else "#F9FAFB")
+    private fun hudTextSecondary(): Int = Color.parseColor(if (isSunlightMode) "#1F2937" else "#CBD5E1")
+    private fun hudPrimaryGreen(): Int = Color.parseColor(if (isSunlightMode) "#007A3D" else "#00E887")
+    private fun hudOnPrimaryGreen(): Int = Color.parseColor(if (isSunlightMode) "#FFFFFF" else "#04140D")
+    private fun hudDangerColor(): Int = Color.parseColor(if (isSunlightMode) "#C81E1E" else "#EF4444")
+    private fun hudAmberColor(): Int = Color.parseColor(if (isSunlightMode) "#B45309" else "#F59E0B")
+
+    private fun applyThemeToOverlayViews() {
+        bubbleContainer?.background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(hudSurfaceColor())
+            setStroke(dpToPx(2.2f), hudPrimaryGreen())
+        }
+        hudContainer?.background = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = dpToPx(18).toFloat()
+            setColor(hudBgColor())
+            setStroke(dpToPx(if (isSunlightMode) 2f else 1.5f), hudPrimaryGreen())
+        }
+        dragPillView?.background = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = dpToPx(4).toFloat()
+            setColor(hudBorderColor())
+        }
+        tvHudTitle?.setTextColor(hudTextPrimary())
+        btnSpeakerHud?.apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(hudCardColor())
+            }
+            setTextColor(hudTextPrimary())
+        }
+        btnCloseHud?.setTextColor(hudTextSecondary())
+        offerCardBox?.background = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = dpToPx(14).toFloat()
+            setColor(hudSurfaceColor())
+            setStroke(dpToPx(1.5f), hudPrimaryGreen())
+        }
+        tvOfferMetrics?.setTextColor(hudTextPrimary())
+        tvOfferAddresses?.setTextColor(hudTextSecondary())
+        btnAcceptRide?.apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dpToPx(12).toFloat()
+                setColor(hudPrimaryGreen())
+            }
+            setTextColor(hudOnPrimaryGreen())
+        }
+        btnRouteRide?.apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dpToPx(12).toFloat()
+                setColor(hudCardColor())
+                setStroke(dpToPx(1.2f), hudBorderColor())
+            }
+            setTextColor(hudTextPrimary())
+        }
+        btnDeclineRide?.apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dpToPx(12).toFloat()
+                setColor(if (isSunlightMode) Color.parseColor("#FEE2E2") else Color.parseColor("#2A1218"))
+                setStroke(dpToPx(1.2f), hudDangerColor())
+            }
+            setTextColor(hudDangerColor())
+        }
+        btnOpenAppHud?.apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dpToPx(10).toFloat()
+                setColor(hudPrimaryGreen())
+            }
+            setTextColor(hudOnPrimaryGreen())
+        }
+        btnSwitchApp?.apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dpToPx(10).toFloat()
+                setColor(hudCardColor())
+                setStroke(dpToPx(1f), hudBorderColor())
+            }
+            setTextColor(hudTextPrimary())
+        }
+        btnHideOverlayHud?.apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dpToPx(10).toFloat()
+                setColor(if (isSunlightMode) Color.parseColor("#FEE2E2") else Color.parseColor("#2A1218"))
+                setStroke(dpToPx(1f), hudDangerColor())
+            }
+            setTextColor(hudDangerColor())
         }
     }
 
@@ -555,12 +675,12 @@ class OverlayWindowManager private constructor(private val context: Context) {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = dpToPx(9).toFloat()
-                setColor(Color.parseColor("#00E676"))
+                setColor(hudPrimaryGreen())
             }
             setPadding(dpToPx(6), 0, dpToPx(6), 0)
-            text = "JARVIS"
-            setTextColor(Color.parseColor("#0A0E14"))
-            textSize = 8.5f
+            text = "RADAR"
+            setTextColor(hudOnPrimaryGreen())
+            textSize = 9.5f
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
         }
@@ -575,7 +695,7 @@ class OverlayWindowManager private constructor(private val context: Context) {
      */
     private fun buildHudView(): LinearLayout {
         val screenWidth = context.resources.displayMetrics.widthPixels
-        val hudWidth = minOf(dpToPx(256), (screenWidth - dpToPx(24)).coerceAtLeast(dpToPx(216)))
+        val hudWidth = minOf(dpToPx(284), (screenWidth - dpToPx(20)).coerceAtLeast(dpToPx(236)))
 
         val container = DraggableHudContainer(context).apply {
             layoutParams = FrameLayout.LayoutParams(
@@ -584,12 +704,12 @@ class OverlayWindowManager private constructor(private val context: Context) {
             )
             orientation = LinearLayout.VERTICAL
             visibility = View.GONE
-            setPadding(dpToPx(10), dpToPx(8), dpToPx(10), dpToPx(8))
+            setPadding(dpToPx(12), dpToPx(10), dpToPx(12), dpToPx(10))
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
-                cornerRadius = dpToPx(16).toFloat()
-                setColor(Color.parseColor("#E60A0D14"))
-                setStroke(dpToPx(1.5f), Color.parseColor("#00E676"))
+                cornerRadius = dpToPx(18).toFloat()
+                setColor(hudBgColor())
+                setStroke(dpToPx(1.5f), hudPrimaryGreen())
             }
             elevation = dpToPx(12).toFloat()
         }
@@ -603,12 +723,13 @@ class OverlayWindowManager private constructor(private val context: Context) {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = dpToPx(4).toFloat()
-                setColor(Color.parseColor("#546E7A"))
+                setColor(hudBorderColor())
             }
         }
+        this.dragPillView = dragPill
         container.addView(dragPill)
 
-        // Cabeçalho: Título (arrastável) + Botões
+        // Cabeçalho: Título (arrastável) + Botões >= 44dp
         val headerRow = LinearLayout(context).apply {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
@@ -620,66 +741,69 @@ class OverlayWindowManager private constructor(private val context: Context) {
 
         val tvTitle = TextView(context).apply {
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-            text = "⚡ JARVIS HUD"
-            setTextColor(Color.WHITE)
-            textSize = 12f
+            text = "RADAR COORDINATOR"
+            setTextColor(hudTextPrimary())
+            textSize = 12.5f
             typeface = Typeface.DEFAULT_BOLD
             maxLines = 1
         }
         this.tvHudTitle = tvTitle
         headerRow.addView(tvTitle)
 
-        // Botão de Áudio TTS (Ouvir resumo em voz alta / Mudo)
+        // Botão de Áudio TTS (44dp x 44dp para toque seguro com luva)
         val btnSpeaker = TextView(context).apply {
-            layoutParams = LinearLayout.LayoutParams(dpToPx(30), dpToPx(30)).apply {
+            layoutParams = LinearLayout.LayoutParams(dpToPx(44), dpToPx(44)).apply {
                 rightMargin = dpToPx(6)
             }
             gravity = Gravity.CENTER
-            text = "🔊"
-            textSize = 14f
+            text = "VOZ"
+            setTextColor(hudTextPrimary())
+            textSize = 11f
+            typeface = Typeface.DEFAULT_BOLD
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setColor(Color.parseColor("#1C2533"))
+                setColor(hudCardColor())
             }
             setOnClickListener {
                 val ttsEngine = OfferTextToSpeechEngine.getInstance(context)
                 val offer = currentOffer
                 if (offer != null) {
                     ttsEngine.speakTacticalOffer(offer)
-                    Toast.makeText(context, "🔊 Lendo resumo da oferta em voz alta...", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, "Lendo resumo da entrega em voz alta...", Toast.LENGTH_SHORT).show()
                 } else {
                     val repeated = ttsEngine.repeatLastOffer()
                     if (!repeated) {
                         ttsEngine.speak("Nenhuma oferta recente para leitura.")
                     }
-                    Toast.makeText(context, "🔊 Reproduzindo áudio TTS...", Toast.LENGTH_SHORT).show()
                 }
             }
             setOnLongClickListener {
                 val ttsEngine = OfferTextToSpeechEngine.getInstance(context)
                 val isMuted = ttsEngine.toggleMute()
-                text = if (isMuted) "🔈" else "🔊"
+                text = if (isMuted) "MUDO" else "VOZ"
                 Toast.makeText(
                     context,
-                    if (isMuted) "Voz TTS silenciada" else "Voz TTS ativada",
+                    if (isMuted) "Voz silenciada" else "Voz ativada",
                     Toast.LENGTH_SHORT
                 ).show()
                 true
             }
         }
+        this.btnSpeakerHud = btnSpeaker
         headerRow.addView(btnSpeaker)
 
         val btnClose = TextView(context).apply {
-            layoutParams = LinearLayout.LayoutParams(dpToPx(30), dpToPx(30))
+            layoutParams = LinearLayout.LayoutParams(dpToPx(44), dpToPx(44))
             gravity = Gravity.CENTER
             text = "✕"
-            setTextColor(Color.parseColor("#90A4AE"))
-            textSize = 15f
+            setTextColor(hudTextSecondary())
+            textSize = 16f
             typeface = Typeface.DEFAULT_BOLD
             setOnClickListener {
                 setExpandedState(false)
             }
         }
+        this.btnCloseHud = btnClose
         headerRow.addView(btnClose)
         container.addView(headerRow)
 
@@ -692,9 +816,9 @@ class OverlayWindowManager private constructor(private val context: Context) {
                 topMargin = dpToPx(2)
                 bottomMargin = dpToPx(8)
             }
-            text = "● Monitorando: iFood • Uber • 99 Moto"
-            setTextColor(Color.parseColor("#00E676"))
-            textSize = 10.5f
+            text = "● Monitorando: iFood • Uber • 99"
+            setTextColor(hudPrimaryGreen())
+            textSize = 11f
         }
         this.tvHudSubstatus = tvSub
         container.addView(tvSub)
@@ -885,34 +1009,34 @@ class OverlayWindowManager private constructor(private val context: Context) {
         this.haversineBox = hBox
 
         val hTitle = TextView(context).apply {
-            text = "📍 DESVIO HAVERSINE: +380m • +1.8 min extras"
-            setTextColor(Color.parseColor("#38BDF8"))
-            textSize = 10.5f
+            text = "Desvio de só +380 m • +2 min no mesmo sentido"
+            setTextColor(hudPrimaryGreen())
+            textSize = 11.5f
             typeface = Typeface.DEFAULT_BOLD
         }
         this.tvHaversineTitle = hTitle
         hBox.addView(hTitle)
 
         val hBadge = TextView(context).apply {
-            text = "[🟢 DESVIO MÍNIMO / SEGURO]"
-            setTextColor(Color.parseColor("#10B981"))
-            textSize = 10f
+            text = "Desvio seguro • Prazo folgado"
+            setTextColor(hudPrimaryGreen())
+            textSize = 11f
             typeface = Typeface.DEFAULT_BOLD
         }
         this.tvHaversineBadge = hBadge
         hBox.addView(hBadge)
 
         val hDetails = TextView(context).apply {
-            text = "Tolerância dinâmica: 820m (Velocidade e SLA seguros)"
-            setTextColor(Color.parseColor("#94A3B8"))
-            textSize = 9.5f
+            text = "Mesma direção sem comprometer a entrega."
+            setTextColor(hudTextSecondary())
+            textSize = 11f
         }
         this.tvHaversineDetails = hDetails
         hBox.addView(hDetails)
 
         offerBox.addView(hBox)
 
-        // Banner Viva-Voz no HUD Flutuante (Speech-to-Text Ativo)
+        // Banner Viva-Voz no HUD Flutuante
         val voiceRow = LinearLayout(context).apply {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
@@ -921,28 +1045,28 @@ class OverlayWindowManager private constructor(private val context: Context) {
                 bottomMargin = dpToPx(8)
             }
             orientation = LinearLayout.HORIZONTAL
-            setPadding(dpToPx(8), dpToPx(5), dpToPx(8), dpToPx(5))
+            setPadding(dpToPx(8), dpToPx(6), dpToPx(8), dpToPx(6))
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = dpToPx(8).toFloat()
-                setColor(Color.parseColor("#0F1E19"))
-                setStroke(dpToPx(1f), Color.parseColor("#00FF88"))
+                setColor(hudCardColor())
+                setStroke(dpToPx(1f), hudPrimaryGreen())
             }
             gravity = Gravity.CENTER_VERTICAL
         }
         this.offerVoiceRow = voiceRow
 
         val tvVoiceStatus = TextView(context).apply {
-            text = "🎤 VIVA-VOZ: Diga 'ACEITAR' ou 'RECUSAR'"
-            setTextColor(Color.parseColor("#00FF88"))
-            textSize = 10f
+            text = "VIVA-VOZ: Diga 'ACEITAR' ou 'RECUSAR'"
+            setTextColor(hudPrimaryGreen())
+            textSize = 11f
             typeface = Typeface.DEFAULT_BOLD
         }
         voiceRow.addView(tvVoiceStatus)
         offerBox.addView(voiceRow)
 
         // =====================================================================
-        // BOTÕES GIGANTES DE AÇÃO EM 1 TOQUE (ACEITAR OU DISPENSAR)
+        // BOTÕES DE AÇÃO EM 1 TOQUE (>= 48dp PARA USO COM LUVA)
         // =====================================================================
         val oneTouchActionsRow = LinearLayout(context).apply {
             layoutParams = LinearLayout.LayoutParams(
@@ -952,20 +1076,20 @@ class OverlayWindowManager private constructor(private val context: Context) {
             orientation = LinearLayout.HORIZONTAL
         }
 
-        // Botão Compacto 1: ACEITAR 🟢
+        // Botão 1: ACEITAR (48dp)
         val btnAccept = TextView(context).apply {
-            layoutParams = LinearLayout.LayoutParams(0, dpToPx(40), 1.2f).apply {
+            layoutParams = LinearLayout.LayoutParams(0, dpToPx(48), 1.3f).apply {
                 rightMargin = dpToPx(4)
             }
             gravity = Gravity.CENTER
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
-                cornerRadius = dpToPx(10).toFloat()
-                setColor(Color.parseColor("#00E676"))
+                cornerRadius = dpToPx(12).toFloat()
+                setColor(hudPrimaryGreen())
             }
             text = "ACEITAR"
-            setTextColor(Color.parseColor("#0A0E14"))
-            textSize = 11.5f
+            setTextColor(hudOnPrimaryGreen())
+            textSize = 12f
             typeface = Typeface.DEFAULT_BOLD
             setOnClickListener {
                 handleAcceptCurrentOffer()
@@ -974,22 +1098,22 @@ class OverlayWindowManager private constructor(private val context: Context) {
         this.btnAcceptRide = btnAccept
         oneTouchActionsRow.addView(btnAccept)
 
-        // Botão Compacto: ROTA 🗺️
+        // Botão 2: ROTA (48dp)
         val btnRoute = TextView(context).apply {
-            layoutParams = LinearLayout.LayoutParams(0, dpToPx(40), 0.85f).apply {
+            layoutParams = LinearLayout.LayoutParams(0, dpToPx(48), 0.85f).apply {
                 leftMargin = dpToPx(3)
                 rightMargin = dpToPx(3)
             }
             gravity = Gravity.CENTER
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
-                cornerRadius = dpToPx(10).toFloat()
-                setColor(Color.parseColor("#0C2030"))
-                setStroke(dpToPx(1.2f), Color.parseColor("#00E5FF"))
+                cornerRadius = dpToPx(12).toFloat()
+                setColor(hudCardColor())
+                setStroke(dpToPx(1.2f), hudBorderColor())
             }
             text = "ROTA"
-            setTextColor(Color.parseColor("#00E5FF"))
-            textSize = 11f
+            setTextColor(hudTextPrimary())
+            textSize = 11.5f
             typeface = Typeface.DEFAULT_BOLD
             setOnClickListener {
                 val offer = currentOffer
@@ -1003,23 +1127,24 @@ class OverlayWindowManager private constructor(private val context: Context) {
                 )
             }
         }
+        this.btnRouteRide = btnRoute
         oneTouchActionsRow.addView(btnRoute)
 
-        // Botão Compacto 2: RECUSAR 🔴
+        // Botão 3: RECUSAR (48dp)
         val btnDecline = TextView(context).apply {
-            layoutParams = LinearLayout.LayoutParams(0, dpToPx(40), 1f).apply {
+            layoutParams = LinearLayout.LayoutParams(0, dpToPx(48), 1f).apply {
                 leftMargin = dpToPx(4)
             }
             gravity = Gravity.CENTER
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
-                cornerRadius = dpToPx(10).toFloat()
-                setColor(Color.parseColor("#2A1218"))
-                setStroke(dpToPx(1.2f), Color.parseColor("#FF3366"))
+                cornerRadius = dpToPx(12).toFloat()
+                setColor(if (isSunlightMode) Color.parseColor("#FEE2E2") else Color.parseColor("#2A1218"))
+                setStroke(dpToPx(1.2f), hudDangerColor())
             }
             text = "RECUSAR"
-            setTextColor(Color.parseColor("#FF5252"))
-            textSize = 11f
+            setTextColor(hudDangerColor())
+            textSize = 11.5f
             typeface = Typeface.DEFAULT_BOLD
             setOnClickListener {
                 handleDeclineCurrentOffer()
@@ -1030,31 +1155,31 @@ class OverlayWindowManager private constructor(private val context: Context) {
 
         offerBox.addView(oneTouchActionsRow)
 
-        // Botão Tático de Tela Dividida em 1 Toque na Oferta (Guidão da Moto)
+        // Botão Tático de Tela Dividida em 1 Toque (48dp)
         val btnSplitInOffer = TextView(context).apply {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
-                dpToPx(40)
+                dpToPx(48)
             ).apply {
                 topMargin = dpToPx(8)
             }
             gravity = Gravity.CENTER
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
-                cornerRadius = dpToPx(10).toFloat()
-                setColor(Color.parseColor("#1E1B4B"))
-                setStroke(dpToPx(1.2f), Color.parseColor("#6366F1"))
+                cornerRadius = dpToPx(12).toFloat()
+                setColor(hudCardColor())
+                setStroke(dpToPx(1.2f), hudBorderColor())
             }
-            text = "📱 TELA DIVIDIDA (1 TOQUE - iFood ⬆️ / 99 ⬇️)"
-            setTextColor(Color.parseColor("#C7D2FE"))
-            textSize = 11.5f
+            text = "TELA DIVIDIDA (iFood / 99)"
+            setTextColor(hudTextPrimary())
+            textSize = 12f
             typeface = Typeface.DEFAULT_BOLD
             setOnClickListener {
                 val coordinator = SplitScreenDualRadarCoordinator.getInstance(context)
                 val pair = coordinator.selectedPair.value
                 enterSplitScreenCompactMode()
                 coordinator.launchSplitScreenPair(context, pair)
-                Toast.makeText(context, "⚡ Lançando Tela Dividida: ${pair.topAppName} (Topo) + ${pair.bottomAppName} (Base)", Toast.LENGTH_LONG).show()
+                Toast.makeText(context, "Abrindo Tela Dividida: ${pair.topAppName} + ${pair.bottomAppName}", Toast.LENGTH_LONG).show()
             }
         }
         this.btnSplitOffer = btnSplitInOffer
@@ -1122,11 +1247,11 @@ class OverlayWindowManager private constructor(private val context: Context) {
         metricsRow.addView(blitzBox)
         defaultBox.addView(metricsRow)
 
-        // Botão de Ação Rápida no HUD: Abrir Tela Dividida em 1 Toque (Guidão da Moto)
+        // Botão de Ação Rápida no HUD: Abrir Tela Dividida em 1 Toque (48dp)
         val btnSplitDefault = TextView(context).apply {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
-                dpToPx(44)
+                dpToPx(48)
             ).apply {
                 topMargin = dpToPx(10)
                 bottomMargin = dpToPx(4)
@@ -1135,11 +1260,11 @@ class OverlayWindowManager private constructor(private val context: Context) {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = dpToPx(12).toFloat()
-                setColor(Color.parseColor("#1E1B4B"))
-                setStroke(dpToPx(1.5f), Color.parseColor("#6366F1"))
+                setColor(hudCardColor())
+                setStroke(dpToPx(1.5f), hudBorderColor())
             }
-            text = "📱 TELA DIVIDIDA 1-TOQUE (iFood ⬆️ / 99 ⬇️)"
-            setTextColor(Color.parseColor("#A5B4FC"))
+            text = "TELA DIVIDIDA (iFood / 99)"
+            setTextColor(hudTextPrimary())
             textSize = 12f
             typeface = Typeface.DEFAULT_BOLD
             setOnClickListener {
@@ -1147,12 +1272,12 @@ class OverlayWindowManager private constructor(private val context: Context) {
                 val pair = coordinator.selectedPair.value
                 enterSplitScreenCompactMode()
                 coordinator.launchSplitScreenPair(context, pair)
-                Toast.makeText(context, "⚡ Lançando Tela Dividida: ${pair.topAppName} (Topo) + ${pair.bottomAppName} (Base)", Toast.LENGTH_LONG).show()
+                Toast.makeText(context, "Abrindo Tela Dividida: ${pair.topAppName} + ${pair.bottomAppName}", Toast.LENGTH_LONG).show()
             }
         }
         defaultBox.addView(btnSplitDefault)
 
-        // Botões Padrão: Abrir Jarvis, Recolher e Ocultar
+        // Botões Padrão: Abrir Radar, Recolher e Ocultar (48dp)
         val defaultActionsRow = LinearLayout(context).apply {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
@@ -1164,28 +1289,29 @@ class OverlayWindowManager private constructor(private val context: Context) {
         }
 
         val btnOpenApp = TextView(context).apply {
-            layoutParams = LinearLayout.LayoutParams(0, dpToPx(38), 1f).apply {
+            layoutParams = LinearLayout.LayoutParams(0, dpToPx(48), 1.1f).apply {
                 rightMargin = dpToPx(4)
             }
             gravity = Gravity.CENTER
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = dpToPx(10).toFloat()
-                setColor(Color.parseColor("#00E676"))
+                setColor(hudPrimaryGreen())
             }
-            text = "Abrir Jarvis"
-            setTextColor(Color.parseColor("#0A0E14"))
-            textSize = 11f
+            text = "Abrir Radar"
+            setTextColor(hudOnPrimaryGreen())
+            textSize = 11.5f
             typeface = Typeface.DEFAULT_BOLD
             setOnClickListener {
                 openJarvisMainActivity()
                 setExpandedState(false)
             }
         }
+        this.btnOpenAppHud = btnOpenApp
         defaultActionsRow.addView(btnOpenApp)
 
         val btnSwitch = TextView(context).apply {
-            layoutParams = LinearLayout.LayoutParams(0, dpToPx(38), 0.9f).apply {
+            layoutParams = LinearLayout.LayoutParams(0, dpToPx(48), 0.9f).apply {
                 leftMargin = dpToPx(3)
                 rightMargin = dpToPx(3)
             }
@@ -1193,12 +1319,12 @@ class OverlayWindowManager private constructor(private val context: Context) {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = dpToPx(10).toFloat()
-                setColor(Color.parseColor("#263238"))
-                setStroke(dpToPx(1), Color.parseColor("#546E7A"))
+                setColor(hudCardColor())
+                setStroke(dpToPx(1), hudBorderColor())
             }
             text = "Borda"
-            setTextColor(Color.WHITE)
-            textSize = 11f
+            setTextColor(hudTextPrimary())
+            textSize = 11.5f
             typeface = Typeface.DEFAULT_BOLD
             setOnClickListener {
                 setExpandedState(false)
@@ -1208,26 +1334,27 @@ class OverlayWindowManager private constructor(private val context: Context) {
         defaultActionsRow.addView(btnSwitch)
 
         val btnHideOverlay = TextView(context).apply {
-            layoutParams = LinearLayout.LayoutParams(0, dpToPx(38), 0.9f).apply {
+            layoutParams = LinearLayout.LayoutParams(0, dpToPx(48), 0.9f).apply {
                 leftMargin = dpToPx(3)
             }
             gravity = Gravity.CENTER
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = dpToPx(10).toFloat()
-                setColor(Color.parseColor("#2A1218"))
-                setStroke(dpToPx(1), Color.parseColor("#EF4444"))
+                setColor(if (isSunlightMode) Color.parseColor("#FEE2E2") else Color.parseColor("#2A1218"))
+                setStroke(dpToPx(1), hudDangerColor())
             }
             text = "Ocultar"
-            setTextColor(Color.parseColor("#FCA5A5"))
-            textSize = 11f
+            setTextColor(hudDangerColor())
+            textSize = 11.5f
             typeface = Typeface.DEFAULT_BOLD
             setOnClickListener {
                 setExpandedState(false)
                 hide()
-                Toast.makeText(context, "Bolha ocultada. Reative quando quiser no Cockpit.", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, "Bolha ocultada. Reative no Radar.", Toast.LENGTH_SHORT).show()
             }
         }
+        this.btnHideOverlayHud = btnHideOverlay
         defaultActionsRow.addView(btnHideOverlay)
 
         defaultBox.addView(defaultActionsRow)
@@ -1673,24 +1800,23 @@ class OverlayWindowManager private constructor(private val context: Context) {
         )
         tvOfferAddresses?.visibility = View.GONE
 
-        // 4. Indicador Compacto de Rota Dupla (oculto em tela dividida para não ocupar espaço)
+        // 4. Indicador Compacto de Mesclagem Compatível (sem jargão técnico)
         if (offer.hasDualRoute && !isSplitScreenMode) {
             dualRouteBox?.visibility = View.VISIBLE
-            val devTag = if (offer.haversineDeviationMeters > 0) " • +${offer.haversineDeviationMeters}m" else ""
-            tvDualRouteText?.text = "🔥 +R$ %.2f c/ %s%s".format(offer.dualRouteExtraGain, offer.dualRouteAppName, devTag)
+            val devTag = if (offer.haversineDeviationMeters > 0) " • desvio de ${offer.haversineDeviationMeters} m" else ""
+            tvDualRouteText?.text = "MESCLAGEM: +R$ %.2f c/ %s%s".format(offer.dualRouteExtraGain, offer.dualRouteAppName, devTag)
         } else {
             dualRouteBox?.visibility = View.GONE
         }
 
-        // Mantém o card flutuante sempre compacto sem empilhar bloco extra de Haversine
         haversineBox?.visibility = View.GONE
 
-        // Atualiza a bolha quando minimizada com o threshold exato
+        // Atualiza a bolha quando minimizada com contraste garantido
         tvBubbleBadge?.apply {
             text = when (metrics.thresholdLevel) {
-                ProfitThresholdLevel.HIGH_PROFIT -> "R$ %.1f/k 🟢".format(metrics.grossPricePerKm)
-                ProfitThresholdLevel.MEDIUM_PROFIT -> "R$ %.1f/k 🟡".format(metrics.grossPricePerKm)
-                ProfitThresholdLevel.LOW_PROFIT -> "R$ %.1f/k 🔴".format(metrics.grossPricePerKm)
+                ProfitThresholdLevel.HIGH_PROFIT -> "R$ %.1f/k".format(metrics.grossPricePerKm)
+                ProfitThresholdLevel.MEDIUM_PROFIT -> "R$ %.1f/k".format(metrics.grossPricePerKm)
+                ProfitThresholdLevel.LOW_PROFIT -> "R$ %.1f/k".format(metrics.grossPricePerKm)
             }
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE

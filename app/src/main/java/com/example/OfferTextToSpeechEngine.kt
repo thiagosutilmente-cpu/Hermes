@@ -382,8 +382,20 @@ class OfferTextToSpeechEngine private constructor(private val context: Context) 
 
     /**
      * Lê uma oferta tática da bolha flutuante HUD ([OverlayWindowManager.FloatingTacticalOffer])
+     * usando a Voz-Assinatura curta e previsível do Radar Coordinator.
      */
     fun speakTacticalOffer(offer: OverlayWindowManager.FloatingTacticalOffer) {
+        if (offer.hasDualRoute && offer.dualRouteExtraGain > 0.0) {
+            val totalBrl = offer.value + offer.dualRouteExtraGain
+            speakMergeSignature(
+                deliveriesCount = 2,
+                totalRevenueBrl = totalBrl,
+                extraDeviationMeters = offer.haversineDeviationMeters,
+                delayRiskMinutes = offer.haversineExtraMinutes.roundToInt(),
+                isReturnToHotZone = false
+            )
+            return
+        }
         speakOfferSummary(
             appName = offer.appName,
             restaurant = offer.pickup.ifBlank { "Coleta Próxima" },
@@ -395,6 +407,28 @@ class OfferTextToSpeechEngine private constructor(private val context: Context) 
             dualRouteAppName = offer.dualRouteAppName,
             dualRouteExtraGain = offer.dualRouteExtraGain
         )
+    }
+
+    /**
+     * Voz-Assinatura oficial para Mesclagens (App, HUD e Android Auto).
+     */
+    fun speakMergeSignature(
+        deliveriesCount: Int,
+        totalRevenueBrl: Double,
+        extraDeviationMeters: Int,
+        delayRiskMinutes: Int,
+        isReturnToHotZone: Boolean = false
+    ) {
+        if (_engineState.value.isMuted) return
+        val speechText = RadarVoiceSignature.formatMergeAnnouncement(
+            deliveriesCount = deliveriesCount,
+            totalRevenueBrl = totalRevenueBrl,
+            extraDeviationMeters = extraDeviationMeters,
+            delayRiskMinutes = delayRiskMinutes,
+            isReturnToHotZone = isReturnToHotZone
+        )
+        _engineState.value = _engineState.value.copy(lastSpokenText = speechText)
+        speak(speechText, TextToSpeech.QUEUE_FLUSH)
     }
 
     /**

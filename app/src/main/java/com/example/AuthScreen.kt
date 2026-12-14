@@ -21,6 +21,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CloudDone
+import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -204,11 +206,14 @@ fun signOutRider(
 
 @Composable
 fun AuthScreen(
-    onAuthSuccess: () -> Unit
+    onAuthSuccess: () -> Unit,
+    isNightMode: Boolean = true,
+    onToggleNightMode: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val credentialManager = remember(context) { CredentialManager.create(context) }
+    val palette = LocalCockpitPalette.current
 
     var isLoading by remember { mutableStateOf(false) }
     var isAttemptingAutoSignIn by remember { mutableStateOf(true) }
@@ -230,22 +235,50 @@ fun AuthScreen(
     }
 
     Scaffold(
-        containerColor = Color(0xFF060A0D)
+        containerColor = palette.background
     ) { innerPadding ->
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .padding(horizontal = 24.dp),
-            contentAlignment = Alignment.Center
+                .padding(horizontal = 24.dp)
         ) {
+            // Botão discreto de alternância Modo Noite / Modo Sol (>=48dp)
+            if (onToggleNightMode != null) {
+                Surface(
+                    onClick = onToggleNightMode,
+                    shape = CircleShape,
+                    color = palette.surface,
+                    border = BorderStroke(palette.borderWidth, palette.border),
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(top = 12.dp)
+                        .size(48.dp)
+                        .testTag("auth_sunlight_mode_toggle")
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = if (isNightMode) {
+                                androidx.compose.material.icons.Icons.Default.LightMode
+                            } else {
+                                androidx.compose.material.icons.Icons.Default.DarkMode
+                            },
+                            contentDescription = if (isNightMode) "Ativar Modo Sol" else "Ativar Modo Noturno",
+                            tint = if (isNightMode) palette.amber else palette.textPrimary,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                }
+            }
+
             Card(
                 modifier = Modifier
+                    .align(Alignment.Center)
                     .fillMaxWidth()
                     .widthIn(max = 460.dp),
                 shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF0D131A)),
-                border = BorderStroke(1.dp, Color(0xFF1F2B38))
+                colors = CardDefaults.cardColors(containerColor = palette.surface),
+                border = BorderStroke(palette.borderWidth, palette.border)
             ) {
                 Column(
                     modifier = Modifier
@@ -254,71 +287,83 @@ fun AuthScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(68.dp)
-                            .clip(CircleShape)
-                            .background(Color(0xFF00FF88).copy(alpha = 0.14f)),
-                        contentAlignment = Alignment.Center
+                    RadarBrandLogoBadge(
+                        size = 76.dp,
+                        isOnline = true,
+                        roundedCorner = 20.dp
+                    )
+
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Navigation,
-                            contentDescription = "Radar Coordinator",
-                            tint = Color(0xFF00FF88),
-                            modifier = Modifier.size(34.dp)
+                        Text(
+                            text = "Radar Coordinator",
+                            fontFamily = PlusJakartaFontFamily,
+                            fontSize = 24.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = palette.textPrimary,
+                            textAlign = TextAlign.Center
+                        )
+                        Text(
+                            text = "Uma saída. Todas as entregas que combinam.",
+                            fontFamily = PlusJakartaFontFamily,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = palette.emerald,
+                            textAlign = TextAlign.Center
                         )
                     }
 
                     Text(
-                        text = "Radar Coordinator",
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Black,
-                        color = Color.White,
-                        textAlign = TextAlign.Center
-                    )
-
-                    Text(
-                        text = "Entre com sua conta Google para sincronizar metas de faturamento, filtros de R$/km e histórico de mesclagens na nuvem.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = Color(0xFF9FB0C3),
+                        text = "Entre com sua conta Google para sincronizar metas, filtros de R$/km e seu histórico de mesclagens na nuvem.",
+                        fontFamily = PlusJakartaFontFamily,
+                        fontSize = 13.sp,
+                        lineHeight = 19.sp,
+                        color = palette.textSecondary,
                         textAlign = TextAlign.Center
                     )
 
                     Surface(
-                        color = Color(0xFF111C24),
+                        color = palette.cardSurface,
                         shape = RoundedCornerShape(14.dp),
-                        border = BorderStroke(1.dp, Color(0xFF1E3240)),
+                        border = BorderStroke(palette.borderWidth, palette.border),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
                             modifier = Modifier.padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Text(
-                                text = "Backup seguro na nuvem",
-                                color = Color(0xFF00FF88),
+                                text = "Backup seguro na sua conta",
+                                fontFamily = PlusJakartaFontFamily,
+                                color = palette.emerald,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 13.sp
                             )
                             Text(
-                                text = "Seus dados ficam protegidos na sua conta mesmo se trocar de aparelho ou reinstalar o aplicativo.",
-                                color = Color(0xFFB4C2D0),
-                                fontSize = 12.sp
+                                text = "Suas metas e preferências ficam salvas mesmo se trocar de celular ou reinstalar o aplicativo.",
+                                fontFamily = PlusJakartaFontFamily,
+                                color = palette.textSecondary,
+                                fontSize = 12.sp,
+                                lineHeight = 17.sp
                             )
                         }
                     }
 
                     if (!errorMessage.isNullOrBlank()) {
                         Surface(
-                            color = Color(0xFF2D1216),
+                            color = palette.dangerTint,
                             shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.dp, Color(0xFFEF4444).copy(alpha = 0.5f)),
+                            border = BorderStroke(1.dp, palette.danger.copy(alpha = 0.6f)),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(
                                 text = errorMessage ?: "",
-                                color = Color(0xFFFCA5A5),
+                                fontFamily = PlusJakartaFontFamily,
+                                color = palette.danger,
                                 fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
                                 modifier = Modifier.padding(12.dp)
                             )
                         }
@@ -348,24 +393,26 @@ fun AuthScreen(
                         enabled = !isLoading && !isAttemptingAutoSignIn,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(52.dp)
+                            .height(54.dp)
                             .testTag("google_sign_in_button"),
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFF00FF88),
-                            contentColor = Color(0xFF04140D)
+                            containerColor = palette.emerald,
+                            contentColor = palette.onPrimaryAction
                         )
                     ) {
                         if (isLoading || isAttemptingAutoSignIn) {
                             CircularProgressIndicator(
                                 modifier = Modifier.size(22.dp),
-                                color = Color(0xFF04140D),
+                                color = palette.onPrimaryAction,
                                 strokeWidth = 2.5.dp
                             )
                             Spacer(modifier = Modifier.width(10.dp))
                             Text(
                                 text = if (isAttemptingAutoSignIn) "Verificando sessão..." else "Conectando...",
-                                fontWeight = FontWeight.Black
+                                fontFamily = PlusJakartaFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 14.sp
                             )
                         } else {
                             Icon(
@@ -376,11 +423,20 @@ fun AuthScreen(
                             Spacer(modifier = Modifier.width(10.dp))
                             Text(
                                 text = "Entrar com Google",
-                                fontWeight = FontWeight.Black,
+                                fontFamily = PlusJakartaFontFamily,
+                                fontWeight = FontWeight.ExtraBold,
                                 fontSize = 15.sp
                             )
                         }
                     }
+
+                    Text(
+                        text = "Versão ${RadarAppConstants.APP_VERSION_DISPLAY} • Exclusão de conta e dados disponível no menu Conta",
+                        fontFamily = PlusJakartaFontFamily,
+                        fontSize = 11.sp,
+                        color = palette.textMuted,
+                        textAlign = TextAlign.Center
+                    )
                 }
             }
         }

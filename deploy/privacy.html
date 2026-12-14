@@ -1,85 +1,78 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Política de Privacidade — Radar Coordinator</title>
-    <style>
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-            line-height: 1.6;
-            color: #202124;
-            max-width: 800px;
-            margin: 0 auto;
-            padding: 24px;
-            background-color: #f8f9fa;
-        }
-        .container {
-            background: #ffffff;
-            padding: 36px;
-            border-radius: 12px;
-            box-shadow: 0 2px 12px rgba(0,0,0,0.06);
-            border: 1px solid #e8eaed;
-        }
-        h1 {
-            color: #1a73e8;
-            font-size: 26px;
-            border-bottom: 2px solid #e8eaed;
-            padding-bottom: 12px;
-            margin-top: 0;
-        }
-        h2 {
-            font-size: 18px;
-            color: #202124;
-            margin-top: 24px;
-        }
-        p, li {
-            font-size: 15px;
-            color: #3c4043;
-        }
-        ul {
-            padding-left: 20px;
-        }
-        .footer {
-            margin-top: 32px;
-            font-size: 13px;
-            color: #70757a;
-            border-top: 1px solid #e8eaed;
-            padding-top: 16px;
-        }
-    </style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Política de Privacidade — Radar Coordinator</title>
+  <meta name="theme-color" content="#070B12">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root { --bg: #070B12; --surface: #101826; --surface-elevated: #172235; --border: #283652; --primary: #00E887; --on-primary: #04140D; --cyan: #38BDF8; --text: #F8FAFC; --text-secondary: #CBD5E1; --text-muted: #94A3B8; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: var(--bg); color: var(--text); font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif; line-height: 1.65; padding: 24px 16px 64px; }
+    .page-wrap { max-width: 820px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+    .top-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
+    .brand-link { display: inline-flex; align-items: center; gap: 10px; color: var(--text); text-decoration: none; font-weight: 800; font-size: 16px; }
+    .brand-mark { width: 38px; height: 38px; border-radius: 11px; background: #0F1C2E; border: 1.5px solid rgba(0, 232, 135, 0.55); display: inline-flex; align-items: center; justify-content: center; }
+    .back-btn { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 10px 18px; border-radius: 999px; background: var(--surface-elevated); border: 1px solid var(--border); color: var(--primary); text-decoration: none; font-size: 14px; font-weight: 700; transition: border-color 0.18s ease, background 0.18s ease; }
+    .back-btn:hover { border-color: var(--primary); background: #1C2940; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 32px 26px; display: flex; flex-direction: column; gap: 20px; }
+    h1 { font-size: clamp(24px, 4vw, 30px); font-weight: 800; color: var(--text); border-bottom: 1px solid var(--border); padding-bottom: 14px; }
+    .updated-badge { display: inline-block; font-size: 12.5px; font-weight: 700; color: var(--primary); background: rgba(0, 232, 135, 0.10); border: 1px solid rgba(0, 232, 135, 0.30); padding: 5px 12px; border-radius: 999px; align-self: flex-start; }
+    h2 { font-size: 18px; font-weight: 800; color: var(--text); margin-top: 8px; }
+    p, li { font-size: 15px; color: var(--text-secondary); }
+    strong { color: var(--text); }
+    ul { padding-left: 20px; display: flex; flex-direction: column; gap: 10px; }
+    .highlight-box { background: rgba(0, 232, 135, 0.08); border-left: 3px solid var(--primary); border-radius: 10px; padding: 14px 16px; font-size: 14px; color: var(--text-secondary); }
+    a { color: var(--cyan); font-weight: 600; }
+    .footer { border-top: 1px solid var(--border); padding-top: 18px; font-size: 13px; color: var(--text-muted); display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
+  </style>
 </head>
 <body>
-    <div class="container">
-        <h1>Política de Privacidade — Radar Coordinator</h1>
-        <p><strong>Última atualização:</strong> 24 de Outubro de 2026</p>
-
-        <p>A presente Política de Privacidade descreve como o aplicativo <strong>Radar Coordinator</strong> coleta, utiliza, armazena e protege as informações dos usuários (entregadores e condutores).</p>
-
-        <h2>1. Dados Coletados e Finalidade</h2>
-        <p>Para fornecer funcionalidades essenciais de copiloto de rotas, segurança e cálculo de economia durante as entregas, o aplicativo pode acessar:</p>
-        <ul>
-            <li><strong>Localização em Primeiro Plano (GPS):</strong> Utilizada exclusivamente para rastrear a velocidade da moto, calcular a proximidade de polos comerciais (geofencing dinâmico) e estimar rotas econômicas durante o expediente de trabalho. Os dados de GPS não são vendidos nem compartilhados para fins de publicidade.</li>
-            <li><strong>Notificações do Sistema:</strong> Quando ativada expressamente pelo usuário, a permissão de leitura de notificações é utilizada estritamente de forma local no dispositivo para identificar ofertas de rotas compatíveis entre serviços de entrega e evitar trajetos redundantes.</li>
-            <li><strong>Áudio e Microfone (Opcional):</strong> Utilizado apenas para reconhecimento de comandos de voz do motorista (navegação com as mãos no guidão). Nenhuma gravação de áudio contínua é armazenada ou enviada a servidores terceiros.</li>
-        </ul>
-
-        <h2>2. Armazenamento e Processamento Local</h2>
-        <p>A inteligência de otimização de rotas e cálculo de tempo é executada <strong>localmente no dispositivo</strong> do usuário (on-device). Nenhuma informação pessoal sensível é comercializada com corretores de dados.</p>
-
-        <h2>3. Compartilhamento de Dados</h2>
-        <p>O <strong>Radar Coordinator</strong> não vende, aluga ou compartilha dados pessoais de localização com redes de anúncios ou parceiros comerciais externos.</p>
-
-        <h2>4. Exclusão de Conta e Dados (LGPD)</h2>
-        <p>Você pode excluir sua conta e todos os dados vinculados diretamente dentro do aplicativo em <strong>Configurações &gt; Conta, Privacidade &amp; LGPD &gt; Excluir Minha Conta e Dados</strong>, removendo imediatamente seu perfil na nuvem, histórico de entregas e cache local. Também é possível revogar as permissões de Localização ou Notificação pelas Configurações do Android ou solicitar exclusão pelo e-mail <a href="mailto:thiagosutilmente@gmail.com">thiagosutilmente@gmail.com</a>.</p>
-
-        <h2>5. Contato do Desenvolvedor</h2>
-        <p>Para dúvidas, suporte ou esclarecimentos sobre esta política de privacidade, entre em contato através do e-mail oficial do desenvolvedor:</p>
-        <p><strong>E-mail de Suporte:</strong> <a href="mailto:thiagosutilmente@gmail.com">thiagosutilmente@gmail.com</a></p>
-
-        <div class="footer">
-            Radar Coordinator © 2026 — Todos os direitos reservados. Em conformidade com a LGPD e Diretrizes da Google Play Store.
-        </div>
+  <div class="page-wrap">
+    <div class="top-bar">
+      <a href="index.html" class="brand-link">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+            <circle cx="12" cy="12" r="9.5" stroke="#00E887" stroke-width="1.6" stroke-opacity="0.35"/>
+            <circle cx="12" cy="12" r="5.5" stroke="#00E887" stroke-width="1.6" stroke-opacity="0.7"/>
+            <path d="M12 12L18.5 6.5" stroke="#00E887" stroke-width="2" stroke-linecap="round"/>
+            <circle cx="12" cy="12" r="2.2" fill="#00E887"/>
+          </svg>
+        </span>
+        <span>Radar Coordinator</span>
+      </a>
+      <a href="index.html" class="back-btn">← Voltar para o site</a>
     </div>
+    <main class="card">
+      <h1>Política de Privacidade — Radar Coordinator</h1>
+      <span class="updated-badge">Última atualização: 14 de Dezembro de 2026</span>
+      <p>A presente Política de Privacidade descreve com transparência como o aplicativo <strong>Radar Coordinator</strong> coleta, utiliza, armazena e protege as informações dos usuários (entregadores e condutores), em conformidade com a <strong>LGPD (Lei nº 13.709/2018)</strong> e as diretrizes da Google Play Store.</p>
+      <h2>1. Dados Acessados e Finalidade</h2>
+      <p>Para calcular mesclagens de entregas compatíveis, ganho por km e manter a segurança viária durante o turno, o aplicativo pode solicitar as seguintes permissões opcionais:</p>
+      <ul>
+        <li><strong>Localização em Primeiro Plano (GPS):</strong> Utilizada exclusivamente para monitorar a velocidade da moto (Trava de Velocidade &gt; 10 km/h), estimar o desvio em metros entre entregas e calcular rotas compatíveis durante o turno ativo. Os dados de GPS não são vendidos nem compartilhados com redes de anúncios.</li>
+        <li><strong>Serviço de Acessibilidade (Modo Somente-Leitura):</strong> Quando ativado expressamente pelo usuário após o aviso em destaque, a acessibilidade é utilizada estritamente de forma local para ler o valor e a distância exibidos nos cards de oferta de aplicativos de entrega. O Radar <strong>não</strong> realiza cliques automáticos, não coleta senhas, mensagens privadas nem dados bancários.</li>
+        <li><strong>Notificações do Sistema:</strong> Quando autorizada pelo usuário, é usada localmente no aparelho para detectar avisos de novas entregas compatíveis.</li>
+        <li><strong>Sobreposição na Tela (Janela Flutuante):</strong> Usada para exibir o card de decisão em 3 segundos sobre outros aplicativos.</li>
+      </ul>
+      <h2>2. Processamento Local e Memória de Corredores</h2>
+      <p>A análise de mesclagem, cálculo de desvio e filtro de R$/km são executados <strong>localmente no dispositivo</strong>. O recurso opcional de <strong>Memória de Corredores</strong> é armazenado apenas no aparelho e pode ser desativado ou apagado a qualquer momento nas configurações do app.</p>
+      <h2>3. Compartilhamento de Dados</h2>
+      <p>O <strong>Radar Coordinator</strong> não vende, aluga ou compartilha dados pessoais de localização ou rotina de trabalho com corretores de dados ou redes de publicidade. Dados de conta e status de assinatura são utilizados apenas para autenticação e validação do plano contratado.</p>
+      <h2>4. Exclusão de Conta e Dados (LGPD)</h2>
+      <div class="highlight-box">Você pode excluir sua conta e todos os seus dados diretamente dentro do aplicativo em:<br><strong>Conta e Configurações &gt; Privacidade &amp; LGPD &gt; Excluir Minha Conta e Dados</strong>.<br>A exclusão remove imediatamente seu perfil na nuvem, histórico de turnos, assinatura vinculada e cache local no aparelho.</div>
+      <p>Você também pode revogar permissões (Localização, Acessibilidade ou Notificações) a qualquer momento nas Configurações do Android ou solicitar suporte pelo e-mail <a href="mailto:thiagosutilmente@gmail.com">thiagosutilmente@gmail.com</a>.</p>
+      <h2>5. Contato do Desenvolvedor</h2>
+      <p>Para dúvidas, solicitações de privacidade ou suporte oficial:</p>
+      <p><strong>E-mail de Suporte:</strong> <a href="mailto:thiagosutilmente@gmail.com">thiagosutilmente@gmail.com</a></p>
+      <div class="footer">
+        <span>Radar Coordinator © 2026 — Todos os direitos reservados.</span>
+        <a href="index.html" class="back-btn">← Voltar para o site</a>
+      </div>
+    </main>
+  </div>
 </body>
 </html>

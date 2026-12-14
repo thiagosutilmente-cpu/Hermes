@@ -39,77 +39,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.util.Locale
 
-// -----------------------------------------------------------------------------
-// SISTEMA DE CORES ADAPTATIVO: NOITE OLED vs MODO SOL ALTO CONTRASTE (WCAG AAA)
-// -----------------------------------------------------------------------------
-@Immutable
-data class CockpitPalette(
-    val isNight: Boolean,
-    val background: Color,
-    val surface: Color,
-    val cardSurface: Color,
-    val border: Color,
-    val borderWidth: Dp,
-    val textPrimary: Color,
-    val textSecondary: Color,
-    val textMuted: Color,
-    val emerald: Color,
-    val emeraldTint: Color,
-    val amber: Color,
-    val amberTint: Color,
-    val danger: Color,
-    val dangerTint: Color,
-    val pixTeal: Color,
-    val uberBadgeBg: Color,
-    val uberBadgeFg: Color,
-    val toggleOfflineBg: Color
-)
-
-private val NightCockpitPalette = CockpitPalette(
-    isNight = true,
-    background = Color(0xFF070B12),
-    surface = Color(0xFF101826),
-    cardSurface = Color(0xFF172235),
-    border = Color(0xFF283652),
-    borderWidth = 1.dp,
-    textPrimary = Color(0xFFF9FAFB),
-    textSecondary = Color(0xFFCBD5E1),
-    textMuted = Color(0xFF94A3B8),
-    emerald = Color(0xFF10B981),
-    emeraldTint = Color(0xFF10B981).copy(alpha = 0.16f),
-    amber = Color(0xFFF59E0B),
-    amberTint = Color(0xFFF59E0B).copy(alpha = 0.18f),
-    danger = Color(0xFFEF4444),
-    dangerTint = Color(0xFFEF4444).copy(alpha = 0.18f),
-    pixTeal = Color(0xFF00B494),
-    uberBadgeBg = Color(0xFF0F172A),
-    uberBadgeFg = Color.White,
-    toggleOfflineBg = Color(0xFF334155)
-)
-
-private val SunlightHighContrastPalette = CockpitPalette(
-    isNight = false,
-    background = SunlightOffWhite,
-    surface = SunlightPureWhite,
-    cardSurface = Color(0xFFEFF3F8),
-    border = SunlightBorderHeavy,
-    borderWidth = 1.5.dp,
-    textPrimary = SunlightTextPrimary,
-    textSecondary = SunlightTextSecondary,
-    textMuted = SunlightTextMuted,
-    emerald = SunlightEmeraldGreen,
-    emeraldTint = Color(0xFFD1FADF),
-    amber = SunlightAmberWarning,
-    amberTint = Color(0xFFFEF3C7),
-    danger = SunlightRedAlert,
-    dangerTint = Color(0xFFFEE2E2),
-    pixTeal = Color(0xFF00796B),
-    uberBadgeBg = Color(0xFF000000),
-    uberBadgeFg = Color.White,
-    toggleOfflineBg = Color(0xFF374151)
-)
-
-val LocalCockpitPalette = staticCompositionLocalOf { NightCockpitPalette }
+// Cores de marca e paleta adaptativa (Night / Modo Sol) agora vivem na fonte única RadarDesignTokens.kt
 
 private val IFoodRed = Color(0xFFEA1D2C)
 private val NinetyNineYellow = Color(0xFFF59E0B)
@@ -146,22 +76,35 @@ fun StartupDeliveryCockpitScreen(
             selectedTab = StartupTab.COCKPIT
         }
 
-        // Modais ergonômicos
+        // Modais ergonômicos (Tela cheia para Checkout, Conta/LGPD e Onboarding Guiado)
         var showFilterSheet by remember { mutableStateOf(false) }
         var showSosConfirmDialog by remember { mutableStateOf(false) }
         var showGlobalCheckoutModal by remember { mutableStateOf(false) }
+        var showAccountModal by remember { mutableStateOf(false) }
+        var showGuidedOnboarding by remember { mutableStateOf(false) }
         var showResetShiftDialog by remember { mutableStateOf(false) }
+        var permissionStatus by remember { mutableStateOf(readCockpitPermissionStatus(context)) }
 
-        // OTA Auto-Update e validação de assinatura na inicialização
+        val poolEngine = remember { DeepOrderPoolMergingEngine.getInstance(context) }
+        val rankedCombos by poolEngine.rankedCombos.collectAsState()
+        val smartPrefs by SmartMergeIntelligenceManager.prefsState.collectAsState()
+
+        // OTA Auto-Update, Smart Merge e Onboarding na primeira abertura
         val coroutineScope = rememberCoroutineScope()
         var availableUpdate by remember { mutableStateOf<AutoUpdateManager.UpdateInfo?>(null) }
         var isDownloadingUpdate by remember { mutableStateOf(false) }
         var downloadProgress by remember { mutableFloatStateOf(0f) }
 
         LaunchedEffect(Unit) {
+            SmartMergeIntelligenceManager.initialize(context)
             SubscriptionManager.initialize(context)
             SubscriptionManager.verifySubscriptionWithServer(context)
             availableUpdate = AutoUpdateManager.checkForUpdate(context)
+            val perms = readCockpitPermissionStatus(context)
+            permissionStatus = perms
+            if (!perms.allCriticalReady && !RadarOnboardingPrefs.hasSeenOnboarding(context)) {
+                showGuidedOnboarding = true
+            }
         }
         val subscriptionState by SubscriptionManager.subscriptionState.collectAsStateWithLifecycle()
 
@@ -201,6 +144,9 @@ fun StartupDeliveryCockpitScreen(
                 cloudProfileState.data?.let { profile ->
                     minGainPerKm = profile.minGainPerKm.toFloat()
                     minOfferValue = profile.minOfferValue.toFloat()
+                    if (profile.dailyGoalBrl >= 100.0) {
+                        shiftData = StartupShiftStorage.saveDailyGoal(context, profile.dailyGoalBrl)
+                    }
                 }
             }
         }
@@ -364,33 +310,34 @@ fun StartupDeliveryCockpitScreen(
         }
 
         if (showGlobalCheckoutModal) {
-            AlertDialog(
-                onDismissRequest = { showGlobalCheckoutModal = false },
-                confirmButton = {},
-                dismissButton = {
-                    TextButton(
-                        onClick = { showGlobalCheckoutModal = false },
-                        modifier = Modifier.height(48.dp)
-                    ) {
-                        Text("Fechar", color = palette.textSecondary, fontWeight = FontWeight.Bold)
-                    }
-                },
-                containerColor = palette.surface,
-                title = {
-                    Text(
-                        text = "👑 Assinatura PRO",
-                        color = palette.textPrimary,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold
+            FullScreenCheckoutModal(
+                onDismiss = { showGlobalCheckoutModal = false },
+                onPaymentSuccess = { showGlobalCheckoutModal = false }
+            )
+        }
+
+        if (showAccountModal) {
+            RadarAccountScreenModal(
+                dailyGoalBrl = shiftData.dailyGoalBrl,
+                onDailyGoalChange = { newGoal ->
+                    shiftData = StartupShiftStorage.saveDailyGoal(context, newGoal)
+                    cloudViewModel?.saveFiltersToCloud(
+                        dailyGoalBrl = newGoal,
+                        minGainPerKm = minGainPerKm.toDouble(),
+                        minOfferValue = minOfferValue.toDouble()
                     )
                 },
-                text = {
-                    Box(modifier = Modifier.heightIn(max = 460.dp)) {
-                        StartupFintechCheckoutScreen(
-                            onPaymentSuccess = { showGlobalCheckoutModal = false }
-                        )
-                    }
-                }
+                onOpenCheckout = { showGlobalCheckoutModal = true },
+                onOpenGuidedOnboarding = { showGuidedOnboarding = true },
+                onConfirmLogout = { onSignOut?.invoke() },
+                onDismiss = { showAccountModal = false }
+            )
+        }
+
+        if (showGuidedOnboarding) {
+            RadarGuidedOnboardingModal(
+                onDismiss = { showGuidedOnboarding = false },
+                onPermissionsUpdated = { permissionStatus = it }
             )
         }
 
@@ -400,16 +347,27 @@ fun StartupDeliveryCockpitScreen(
                 onDismissRequest = { showSosConfirmDialog = false },
                 containerColor = palette.surface,
                 title = {
-                    Text(
-                        text = "🚨 Confirmar SOS Emergência?",
-                        color = palette.danger,
-                        fontWeight = FontWeight.Black,
-                        fontSize = 18.sp
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Default.Warning,
+                            contentDescription = null,
+                            tint = palette.danger,
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Confirmar SOS Emergência?",
+                            fontFamily = PlusJakartaFontFamily,
+                            color = palette.danger,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 18.sp
+                        )
+                    }
                 },
                 text = {
                     Text(
                         text = "Ao confirmar, o alerta de emergência será acionado com sua localização atual.",
+                        fontFamily = PlusJakartaFontFamily,
                         color = palette.textSecondary,
                         fontSize = 13.sp
                     )
@@ -417,11 +375,12 @@ fun StartupDeliveryCockpitScreen(
                 dismissButton = {
                     OutlinedButton(
                         onClick = { showSosConfirmDialog = false },
+                        border = BorderStroke(palette.borderWidth, palette.border),
                         modifier = Modifier
                             .height(48.dp)
                             .testTag("sos_cancel_button")
                     ) {
-                        Text("Cancelar", color = palette.textPrimary)
+                        Text("Cancelar", fontFamily = PlusJakartaFontFamily, color = palette.textPrimary)
                     }
                 },
                 confirmButton = {
@@ -436,13 +395,13 @@ fun StartupDeliveryCockpitScreen(
                             .height(48.dp)
                             .testTag("sos_confirm_button")
                     ) {
-                        Text("Acionar SOS", color = Color.White, fontWeight = FontWeight.Black)
+                        Text("Acionar SOS", fontFamily = PlusJakartaFontFamily, color = Color.White, fontWeight = FontWeight.ExtraBold)
                     }
                 }
             )
         }
 
-        // Bottom Sheet de Filtros de Rentabilidade (reintegrado na aba Radar sem ocupar aba fixa)
+        // Bottom Sheet de Filtros de Rentabilidade + Modo Só-Mesclagem (sincronizado com meta real)
         if (showFilterSheet) {
             ModalBottomSheet(
                 onDismissRequest = { showFilterSheet = false },
@@ -455,12 +414,22 @@ fun StartupDeliveryCockpitScreen(
                     onMinOfferValueChange = { minOfferValue = it },
                     hideBelowThreshold = hideBelowThreshold,
                     onToggleHideBelow = { hideBelowThreshold = it },
-                    autoAcceptEnabled = autoAcceptEnabled,
-                    onToggleAutoAccept = { autoAcceptEnabled = it },
+                    mergeOnlyEnabled = smartPrefs.mergeOnlyModeEnabled,
+                    onToggleMergeOnly = { enabled ->
+                        SmartMergeIntelligenceManager.updatePreferences(context) {
+                            it.copy(
+                                mergeOnlyModeEnabled = enabled,
+                                mergeOnlyMinRatePerKm = minGainPerKm.toDouble()
+                            )
+                        }
+                    },
                     onClose = {
                         showFilterSheet = false
+                        SmartMergeIntelligenceManager.updatePreferences(context) {
+                            it.copy(mergeOnlyMinRatePerKm = minGainPerKm.toDouble())
+                        }
                         cloudViewModel?.saveFiltersToCloud(
-                            dailyGoalBrl = 300.0,
+                            dailyGoalBrl = shiftData.dailyGoalBrl,
                             minGainPerKm = minGainPerKm.toDouble(),
                             minOfferValue = minOfferValue.toDouble()
                         )
@@ -510,8 +479,7 @@ fun StartupDeliveryCockpitScreen(
                     onOpenEmergency = { showSosConfirmDialog = true },
                     subscriptionState = subscriptionState,
                     onOpenProPlan = { showGlobalCheckoutModal = true },
-                    userEmail = userEmail,
-                    onSignOut = onSignOut
+                    onOpenAccount = { showAccountModal = true }
                 )
             },
             bottomBar = {
@@ -526,11 +494,50 @@ fun StartupDeliveryCockpitScreen(
                     .fillMaxSize()
                     .padding(paddingValues)
             ) {
+                val handleAcceptCombo: (MergedDeliveryCombo) -> Unit = { combo ->
+                    val insights = SmartMergeIntelligenceManager.analyzeCombo(context, combo)
+                    SmartMergeIntelligenceManager.recordCorridorObservation(context, combo.corridorLabel)
+                    shiftData = StartupShiftStorage.recordMergedCombo(
+                        context = context,
+                        combo = combo,
+                        isReturnTrip = insights.isReturnToHotZone
+                    )
+                    cloudViewModel?.syncAcceptedDelivery(
+                        appSource = "${combo.primaryOffer.appName} + ${combo.secondaryOffer.appName}",
+                        restaurant = combo.primaryOffer.restaurantName,
+                        payoutBrl = combo.totalGrossRevenue,
+                        distanceKm = combo.combinedDistanceKm,
+                        merged = true
+                    )
+                }
+
+                val handleDeclineDecision: () -> Unit = {
+                    shiftData = StartupShiftStorage.recordDeclinedDecision(context)
+                }
+
                 when (selectedTab) {
                     StartupTab.COCKPIT -> {
+                        val topHeroCombo = rankedCombos.firstOrNull {
+                            !smartPrefs.mergeOnlyModeEnabled || SmartMergeIntelligenceManager.matchesMergeOnlyCriteria(it)
+                        }
                         StartupCockpitTab(
                             isOnline = isDriverOnline,
+                            permissionStatus = permissionStatus,
+                            onPermissionsUpdated = { permissionStatus = it },
+                            onOpenGuidedOnboarding = { showGuidedOnboarding = true },
+                            topHeroCombo = topHeroCombo,
+                            onAcceptHeroCombo = { combo ->
+                                handleAcceptCombo(combo)
+                                executeComboQuickSwitch(context, combo)
+                            },
+                            onDismissHeroCombo = { combo ->
+                                poolEngine.dismissCombo(combo.id)
+                                handleDeclineDecision()
+                                Toast.makeText(context, "Mesclagem recusada.", Toast.LENGTH_SHORT).show()
+                            },
+                            onOpenAllMerges = { selectedTab = StartupTab.COMBOS },
                             todayEarnings = todayEarnings,
+                            dailyGoalBrl = shiftData.dailyGoalBrl,
                             completedTrips = completedTrips,
                             onlineHours = onlineHours,
                             ratePerKm = currentRatePerKm,
@@ -563,6 +570,7 @@ fun StartupDeliveryCockpitScreen(
                             onDeclineOffer = { offer ->
                                 HapticFeedbackHelper.vibrateDecline(context)
                                 activeOffers.remove(offer)
+                                handleDeclineDecision()
                                 Toast.makeText(context, "Oferta recusada.", Toast.LENGTH_SHORT).show()
                             },
                             onSimulateNewOffer = {
@@ -601,14 +609,15 @@ fun StartupDeliveryCockpitScreen(
                     }
 
                     StartupTab.COMBOS -> {
-                        StartupCombosTab()
+                        StartupCombosTab(
+                            onComboAccepted = handleAcceptCombo,
+                            onComboDeclined = handleDeclineDecision
+                        )
                     }
 
                     StartupTab.FINANCE -> {
                         StartupFinanceAndProTab(
-                            todayEarnings = todayEarnings,
-                            completedTrips = completedTrips,
-                            historyItems = shiftData.history,
+                            shiftData = shiftData,
                             subscriptionState = subscriptionState,
                             onResetShift = { showResetShiftDialog = true },
                             onOpenCheckout = { showGlobalCheckoutModal = true }
@@ -634,8 +643,7 @@ private fun StartupTopHeader(
     onOpenEmergency: () -> Unit,
     subscriptionState: SubscriptionState,
     onOpenProPlan: () -> Unit,
-    userEmail: String? = null,
-    onSignOut: (() -> Unit)? = null
+    onOpenAccount: () -> Unit
 ) {
     val palette = LocalCockpitPalette.current
 
@@ -655,26 +663,13 @@ private fun StartupTopHeader(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                // Perfil + Status GPS
+                // Logo Oficial + Status GPS
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.weight(1f)
                 ) {
                     Box(contentAlignment = Alignment.BottomEnd) {
-                        Box(
-                            modifier = Modifier
-                                .size(44.dp)
-                                .clip(CircleShape)
-                                .background(palette.cardSurface)
-                                .border(
-                                    2.dp,
-                                    if (isOnline) palette.emerald else palette.border,
-                                    CircleShape
-                                ),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text("🛵", fontSize = 20.sp)
-                        }
+                        RadarBrandLogoBadge(size = 44.dp, isOnline = isOnline)
                         Box(
                             modifier = Modifier
                                 .size(13.dp)
@@ -687,12 +682,12 @@ private fun StartupTopHeader(
                     Spacer(modifier = Modifier.width(10.dp))
 
                     Column(
-                        modifier = Modifier
-                            .clickable(onClick = onOpenProPlan)
+                        modifier = Modifier.clickable(onClick = onOpenProPlan)
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 text = "Radar",
+                                fontFamily = PlusJakartaFontFamily,
                                 color = palette.textPrimary,
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.ExtraBold,
@@ -720,11 +715,12 @@ private fun StartupTopHeader(
                             ) {
                                 Text(
                                     text = badgeLabel,
+                                    fontFamily = PlusJakartaFontFamily,
                                     color = badgeFg,
-                                    fontSize = 9.5.sp,
-                                    fontWeight = FontWeight.Black,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.ExtraBold,
                                     maxLines = 1,
-                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                 )
                             }
                         }
@@ -733,14 +729,15 @@ private fun StartupTopHeader(
                         val gpsSubtitle = if (!isOnline) {
                             "Modo Pausado"
                         } else if (locState.isSafetyLockActive) {
-                            "🚨 Trava ${String.format(Locale("pt", "BR"), "%.0f", locState.currentSpeedKmh)} km/h"
+                            "Trava ${String.format(Locale("pt", "BR"), "%.0f", locState.currentSpeedKmh)} km/h"
                         } else if (locState.isTracking) {
-                            "GPS ±${String.format(Locale("pt", "BR"), "%.0f", locState.accuracyMeters.coerceAtLeast(1.0f))}m • 4 Apps"
+                            "GPS ±${String.format(Locale("pt", "BR"), "%.0f", locState.accuracyMeters.coerceAtLeast(1.0f))}m"
                         } else {
-                            "GPS Pronto • 4 Apps"
+                            "GPS Pronto"
                         }
                         Text(
                             text = gpsSubtitle,
+                            fontFamily = PlusJakartaFontFamily,
                             color = if (locState.isSafetyLockActive && isOnline) palette.danger else palette.textSecondary,
                             fontSize = 11.sp,
                             fontWeight = if (locState.isSafetyLockActive && isOnline) FontWeight.Bold else FontWeight.Medium,
@@ -750,7 +747,7 @@ private fun StartupTopHeader(
                     }
                 }
 
-                // Ações do Topo (48dp mínimos; SOS separado visualmente com borda de aviso)
+                // Ações do Topo (>= 48dp): Modo Sol, Voz, SOS, Conta/Configurações
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -766,9 +763,9 @@ private fun StartupTopHeader(
                     ) {
                         Icon(
                             imageVector = if (isNightMode) Icons.Default.LightMode else Icons.Default.DarkMode,
-                            contentDescription = if (isNightMode) "Ativar Modo Sol Alto Contraste" else "Ativar Modo Noturno OLED",
+                            contentDescription = if (isNightMode) "Ativar Modo Sol Alto Contraste" else "Ativar Modo Noturno",
                             tint = if (isNightMode) palette.amber else palette.textPrimary,
-                            modifier = Modifier.size(22.dp)
+                            modifier = Modifier.size(21.dp)
                         )
                     }
 
@@ -785,11 +782,9 @@ private fun StartupTopHeader(
                             imageVector = if (isVoiceActive) Icons.Default.VolumeUp else Icons.Default.VolumeOff,
                             contentDescription = if (isVoiceActive) "Silenciar Voz" else "Ativar Voz",
                             tint = if (isVoiceActive) palette.emerald else palette.textMuted,
-                            modifier = Modifier.size(22.dp)
+                            modifier = Modifier.size(21.dp)
                         )
                     }
-
-                    Spacer(modifier = Modifier.width(2.dp))
 
                     IconButton(
                         onClick = onOpenEmergency,
@@ -797,34 +792,32 @@ private fun StartupTopHeader(
                             .size(48.dp)
                             .clip(CircleShape)
                             .background(palette.dangerTint)
-                            .border(1.5.dp, palette.danger.copy(alpha = 0.7f), CircleShape)
+                            .border(1.5.dp, palette.danger.copy(alpha = 0.75f), CircleShape)
                             .testTag("emergency_sos_button")
                     ) {
                         Icon(
                             imageVector = Icons.Default.Warning,
                             contentDescription = "SOS Emergência",
                             tint = palette.danger,
-                            modifier = Modifier.size(22.dp)
+                            modifier = Modifier.size(21.dp)
                         )
                     }
 
-                    if (onSignOut != null) {
-                        IconButton(
-                            onClick = onSignOut,
-                            modifier = Modifier
-                                .size(48.dp)
-                                .clip(CircleShape)
-                                .background(palette.cardSurface)
-                                .border(palette.borderWidth, palette.border, CircleShape)
-                                .testTag("sign_out_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.Logout,
-                                contentDescription = if (!userEmail.isNullOrBlank()) "Sair de $userEmail" else "Sair da conta Google",
-                                tint = palette.textSecondary,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
+                    IconButton(
+                        onClick = onOpenAccount,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(CircleShape)
+                            .background(palette.cardSurface)
+                            .border(palette.borderWidth, palette.border, CircleShape)
+                            .testTag("open_account_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Person,
+                            contentDescription = "Conta e Configurações",
+                            tint = palette.textPrimary,
+                            modifier = Modifier.size(21.dp)
+                        )
                     }
                 }
             }
@@ -836,6 +829,7 @@ private fun StartupTopHeader(
                 animationSpec = tween(250),
                 label = "onlineToggleColor"
             )
+            val toggleFgColor = if (isOnline) palette.onPrimaryAction else Color.White
 
             Surface(
                 onClick = onToggleOnline,
@@ -859,21 +853,23 @@ private fun StartupTopHeader(
                             modifier = Modifier
                                 .size(10.dp)
                                 .clip(CircleShape)
-                                .background(Color.White)
+                                .background(toggleFgColor)
                         )
                         Spacer(modifier = Modifier.width(10.dp))
                         Text(
                             text = if (isOnline) "VOCÊ ESTÁ ONLINE" else "VOCÊ ESTÁ OFFLINE",
-                            color = Color.White,
+                            fontFamily = PlusJakartaFontFamily,
+                            color = toggleFgColor,
                             fontSize = 14.sp,
-                            fontWeight = FontWeight.Black,
-                            letterSpacing = 0.8.sp
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = 0.6.sp
                         )
                     }
 
                     Text(
                         text = if (isOnline) "Toque para Pausar" else "Toque para Conectar",
-                        color = Color.White.copy(alpha = 0.92f),
+                        fontFamily = PlusJakartaFontFamily,
+                        color = toggleFgColor.copy(alpha = 0.9f),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -889,7 +885,15 @@ private fun StartupTopHeader(
 @Composable
 private fun StartupCockpitTab(
     isOnline: Boolean,
+    permissionStatus: CockpitPermissionStatus,
+    onPermissionsUpdated: (CockpitPermissionStatus) -> Unit,
+    onOpenGuidedOnboarding: () -> Unit,
+    topHeroCombo: MergedDeliveryCombo?,
+    onAcceptHeroCombo: (MergedDeliveryCombo) -> Unit,
+    onDismissHeroCombo: (MergedDeliveryCombo) -> Unit,
+    onOpenAllMerges: () -> Unit,
     todayEarnings: Double,
+    dailyGoalBrl: Double,
     completedTrips: Int,
     onlineHours: String,
     ratePerKm: Double,
@@ -912,32 +916,79 @@ private fun StartupCockpitTab(
         contentPadding = PaddingValues(top = 14.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // 0. Alertas em Tempo Real do FCM (Blitz Policial, Combos Multi-App e Push)
+        // 0. Alertas em Tempo Real do FCM (Blitz, Mesclagem Push, Oferta Push)
         item {
             FcmRealtimeOfferAlertCard(onAcceptOffer = onAcceptFcmOffer)
+        }
+
+        // 0.5 CARD-HERÓI DE MESCLAGEM DIRETO NA HOME (Fase 3: Mesclagem comanda o Radar)
+        if (topHeroCombo != null) {
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Melhor Mesclagem Agora",
+                            fontFamily = PlusJakartaFontFamily,
+                            color = palette.textPrimary,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                        TextButton(
+                            onClick = onOpenAllMerges,
+                            modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+                        ) {
+                            Text(
+                                text = "Ver todas",
+                                fontFamily = PlusJakartaFontFamily,
+                                color = palette.emerald,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+
+                    HeroMergeDecisionCard(
+                        combo = topHeroCombo,
+                        position = 1,
+                        onAcceptCombo = { onAcceptHeroCombo(topHeroCombo) },
+                        onDismissCombo = { onDismissHeroCombo(topHeroCombo) }
+                    )
+                }
+            }
         }
 
         // 1. Resumo Financeiro Compacto no Topo
         item {
             StartupDailySummaryCard(
                 todayEarnings = todayEarnings,
+                dailyGoalBrl = dailyGoalBrl,
                 completedTrips = completedTrips,
                 onlineHours = onlineHours,
                 ratePerKm = ratePerKm
             )
         }
 
-        // 2. Barramento dos 4 Apps Integrados
+        // 2. Barramento dos 4 Apps com Status Real (Online + Permissões de Captura)
         item {
-            StartupMultiAppStatusBar()
+            StartupMultiAppStatusBar(
+                isOnline = isOnline,
+                permissionStatus = permissionStatus
+            )
         }
 
-        // 2.5 Assistente Rápido de Permissões Essenciais (auto-oculta quando todas estiverem ativas)
+        // 2.5 Assistente Rápido de Permissões Essenciais
         item {
-            StartupPermissionsReadinessCard()
+            StartupPermissionsReadinessCard(
+                onPermissionsUpdated = onPermissionsUpdated,
+                onOpenGuidedOnboarding = onOpenGuidedOnboarding
+            )
         }
 
-        // 3. Cabeçalho de Chamadas + Filtro Ativo + Simulador Discreto
+        // 3. Cabeçalho de Chamadas + Filtro Ativo (+ Debug Simulador apenas em DEBUG)
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -950,6 +1001,7 @@ private fun StartupCockpitTab(
                 ) {
                     Text(
                         text = "Chamadas",
+                        fontFamily = PlusJakartaFontFamily,
                         color = palette.textPrimary,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.ExtraBold
@@ -962,9 +1014,10 @@ private fun StartupCockpitTab(
                     ) {
                         Text(
                             text = "${offers.size}",
+                            fontFamily = JetBrainsMonoFontFamily,
                             color = palette.emerald,
                             fontSize = 12.sp,
-                            fontWeight = FontWeight.Black,
+                            fontWeight = FontWeight.ExtraBold,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                         )
                     }
@@ -974,7 +1027,6 @@ private fun StartupCockpitTab(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    // Chip de Filtro R$/km (48dp touch target)
                     Surface(
                         onClick = onOpenFilters,
                         color = if (hideBelowThreshold) palette.emeraldTint else palette.surface,
@@ -1000,6 +1052,7 @@ private fun StartupCockpitTab(
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = String.format(Locale("pt", "BR"), "≥ R$ %.1f/km", minGainPerKm),
+                                fontFamily = JetBrainsMonoFontFamily,
                                 color = palette.textPrimary,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold
@@ -1007,22 +1060,23 @@ private fun StartupCockpitTab(
                         }
                     }
 
-                    // Botão de Simulação Rápida (48dp)
-                    OutlinedButton(
-                        onClick = onSimulateNewOffer,
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(palette.borderWidth, palette.border),
-                        contentPadding = PaddingValues(horizontal = 10.dp),
-                        modifier = Modifier
-                            .height(48.dp)
-                            .testTag("simulate_offer_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Refresh,
-                            contentDescription = "Simular Nova Oferta",
-                            tint = palette.emerald,
-                            modifier = Modifier.size(18.dp)
-                        )
+                    if (RadarAppConstants.isSimulationEnabled) {
+                        OutlinedButton(
+                            onClick = onSimulateNewOffer,
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(palette.borderWidth, palette.border),
+                            contentPadding = PaddingValues(horizontal = 10.dp),
+                            modifier = Modifier
+                                .height(48.dp)
+                                .testTag("simulate_offer_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Refresh,
+                                contentDescription = "Simular Nova Oferta (Debug)",
+                                tint = palette.emerald,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -1043,6 +1097,7 @@ private fun StartupCockpitTab(
                 StartupDeliveryOfferCard(
                     offer = offer,
                     minGainPerKm = minGainPerKm,
+                    activePoolCount = offers.size,
                     onAccept = { onAcceptOffer(offer) },
                     onDecline = { onDeclineOffer(offer) }
                 )
@@ -1057,6 +1112,7 @@ private fun StartupCockpitTab(
 @Composable
 private fun StartupDailySummaryCard(
     todayEarnings: Double,
+    dailyGoalBrl: Double,
     completedTrips: Int,
     onlineHours: String,
     ratePerKm: Double
@@ -1084,12 +1140,14 @@ private fun StartupDailySummaryCard(
             ) {
                 Text(
                     text = "GANHO DE HOJE",
+                    fontFamily = PlusJakartaFontFamily,
                     color = palette.textSecondary,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.sp
+                    letterSpacing = 0.8.sp
                 )
-                val goalPct = ((todayEarnings / 350.0) * 100.0).toInt().coerceIn(0, 999)
+                val safeGoal = dailyGoalBrl.coerceAtLeast(1.0)
+                val goalPct = ((todayEarnings / safeGoal) * 100.0).toInt().coerceIn(0, 999)
                 Surface(
                     color = palette.emeraldTint,
                     shape = RoundedCornerShape(8.dp)
@@ -1106,7 +1164,8 @@ private fun StartupDailySummaryCard(
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            text = if (completedTrips == 0) "Turno Zerado" else "Meta $goalPct%",
+                            text = if (completedTrips == 0) "Meta R$ ${safeGoal.toInt()}" else "Meta $goalPct%",
+                            fontFamily = PlusJakartaFontFamily,
                             color = palette.emerald,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.ExtraBold
@@ -1121,8 +1180,8 @@ private fun StartupDailySummaryCard(
                 text = String.format(Locale("pt", "BR"), "R$ %.2f", todayEarnings),
                 color = palette.textPrimary,
                 fontSize = 32.sp,
-                fontWeight = FontWeight.Black,
-                fontFamily = FontFamily.Monospace
+                fontWeight = FontWeight.ExtraBold,
+                fontFamily = JetBrainsMonoFontFamily
             )
 
             Spacer(modifier = Modifier.height(12.dp))
@@ -1134,7 +1193,7 @@ private fun StartupDailySummaryCard(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 StartupMetricItem(
-                    label = "Viagens",
+                    label = "Entregas",
                     value = "$completedTrips",
                     icon = Icons.Default.CheckCircle
                 )
@@ -1180,12 +1239,14 @@ private fun StartupMetricItem(
         Column {
             Text(
                 text = value,
+                fontFamily = JetBrainsMonoFontFamily,
                 color = palette.textPrimary,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.ExtraBold
             )
             Text(
                 text = label,
+                fontFamily = PlusJakartaFontFamily,
                 color = palette.textSecondary,
                 fontSize = 11.sp
             )
@@ -1194,11 +1255,25 @@ private fun StartupMetricItem(
 }
 
 // -----------------------------------------------------------------------------
-// STATUS DOS 4 APPS CONECTADOS
+// STATUS REAL DOS 4 APPS MONITORADOS (REFLETE ONLINE + PERMISSÕES)
 // -----------------------------------------------------------------------------
 @Composable
-private fun StartupMultiAppStatusBar() {
+private fun StartupMultiAppStatusBar(
+    isOnline: Boolean,
+    permissionStatus: CockpitPermissionStatus
+) {
     val palette = LocalCockpitPalette.current
+    val captureReady = permissionStatus.hasNotificationListener || permissionStatus.hasAccessibility
+    val statusDotColor = when {
+        !isOnline -> palette.textMuted
+        captureReady -> palette.emerald
+        else -> palette.amber
+    }
+    val statusHeaderLabel = when {
+        !isOnline -> "MONITORAMENTO PAUSADO"
+        captureReady -> "APPS MONITORADOS EM TEMPO REAL"
+        else -> "LEITURA DE APPS PENDENTE DE PERMISSÃO"
+    }
 
     Surface(
         color = palette.surface,
@@ -1208,50 +1283,52 @@ private fun StartupMultiAppStatusBar() {
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
             Text(
-                text = "RADAR MULTI-APPS INTEGRADO",
-                color = palette.textSecondary,
-                fontSize = 10.sp,
+                text = statusHeaderLabel,
+                fontFamily = PlusJakartaFontFamily,
+                color = if (!isOnline) palette.textMuted else if (captureReady) palette.textSecondary else palette.amber,
+                fontSize = 11.sp,
                 fontWeight = FontWeight.ExtraBold,
-                letterSpacing = 0.8.sp
+                letterSpacing = 0.5.sp
             )
             Spacer(modifier = Modifier.height(8.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                StartupAppBadge(name = "iFood", accentColor = IFoodRed)
-                StartupAppBadge(name = "99 Moto", accentColor = NinetyNineYellow)
-                StartupAppBadge(name = "Uber", accentColor = palette.textPrimary)
-                StartupAppBadge(name = "Rappi", accentColor = RappiOrange)
+                StartupAppBadge(name = "iFood", accentColor = IFoodRed, dotColor = statusDotColor)
+                StartupAppBadge(name = "99", accentColor = NinetyNineYellow, dotColor = statusDotColor)
+                StartupAppBadge(name = "Uber", accentColor = palette.textPrimary, dotColor = statusDotColor)
+                StartupAppBadge(name = "Rappi", accentColor = RappiOrange, dotColor = statusDotColor)
             }
         }
     }
 }
 
 @Composable
-private fun StartupAppBadge(name: String, accentColor: Color) {
+private fun StartupAppBadge(name: String, accentColor: Color, dotColor: Color) {
     val palette = LocalCockpitPalette.current
 
     Surface(
         color = palette.cardSurface,
         shape = RoundedCornerShape(10.dp),
-        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.5f))
+        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.45f))
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 modifier = Modifier
                     .size(8.dp)
                     .clip(CircleShape)
-                    .background(palette.emerald)
+                    .background(dotColor)
             )
-            Spacer(modifier = Modifier.width(5.dp))
+            Spacer(modifier = Modifier.width(6.dp))
             Text(
                 text = name,
+                fontFamily = PlusJakartaFontFamily,
                 color = palette.textPrimary,
-                fontSize = 11.sp,
+                fontSize = 11.5.sp,
                 fontWeight = FontWeight.Bold
             )
         }
@@ -1281,6 +1358,7 @@ data class StartupOffer(
 private fun StartupDeliveryOfferCard(
     offer: StartupOffer,
     minGainPerKm: Float,
+    activePoolCount: Int = 1,
     onAccept: () -> Unit,
     onDecline: () -> Unit
 ) {
@@ -1288,6 +1366,13 @@ private fun StartupDeliveryOfferCard(
     val meetsTarget = offer.ratePerKm >= minGainPerKm
     val rateColor = if (meetsTarget) palette.emerald else palette.amber
     val rateTint = if (meetsTarget) palette.emeraldTint else palette.amberTint
+    val smartWaitHint = remember(offer.ratePerKm, minGainPerKm, activePoolCount) {
+        SmartMergeIntelligenceManager.evaluateSmartWaitForSingleOffer(
+            ratePerKm = offer.ratePerKm,
+            minDesiredRatePerKm = minGainPerKm.toDouble(),
+            activePoolCount = activePoolCount
+        )
+    }
 
     Card(
         modifier = Modifier
@@ -1338,11 +1423,12 @@ private fun StartupDeliveryOfferCard(
                             shape = RoundedCornerShape(8.dp)
                         ) {
                             Text(
-                                text = "🔥 Tarifa Alta",
+                                text = "Tarifa Alta",
+                                fontFamily = PlusJakartaFontFamily,
                                 color = palette.amber,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
                             )
                         }
                     }
@@ -1353,8 +1439,8 @@ private fun StartupDeliveryOfferCard(
                         text = String.format(Locale("pt", "BR"), "R$ %.2f", offer.payout),
                         color = palette.emerald,
                         fontSize = 27.sp,
-                        fontWeight = FontWeight.Black,
-                        fontFamily = FontFamily.Monospace
+                        fontWeight = FontWeight.ExtraBold,
+                        fontFamily = JetBrainsMonoFontFamily
                     )
                     Spacer(modifier = Modifier.height(3.dp))
                     Surface(
@@ -1366,8 +1452,8 @@ private fun StartupDeliveryOfferCard(
                             text = String.format(Locale("pt", "BR"), "R$ %.2f/km", offer.ratePerKm),
                             color = rateColor,
                             fontSize = 14.sp,
-                            fontWeight = FontWeight.Black,
-                            fontFamily = FontFamily.Monospace,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontFamily = JetBrainsMonoFontFamily,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                         )
                     }
@@ -1384,16 +1470,51 @@ private fun StartupDeliveryOfferCard(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                            .padding(horizontal = 10.dp, vertical = 7.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("⚡", fontSize = 14.sp)
+                        Icon(
+                            imageVector = Icons.Default.Layers,
+                            contentDescription = null,
+                            tint = palette.emerald,
+                            modifier = Modifier.size(16.dp)
+                        )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "Entrega Encadeada: +R$ ${String.format(Locale("pt", "BR"), "%.2f", offer.chainedBonus)} no mesmo trajeto!",
+                            text = "Compatível para mesclagem: +R$ ${String.format(Locale("pt", "BR"), "%.2f", offer.chainedBonus)} no mesmo caminho",
+                            fontFamily = PlusJakartaFontFamily,
                             color = palette.emerald,
-                            fontSize = 11.sp,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            } else if (smartWaitHint.shouldSuggestWait) {
+                Spacer(modifier = Modifier.height(10.dp))
+                Surface(
+                    color = palette.amberTint,
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(1.dp, palette.amber.copy(alpha = 0.5f))
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 10.dp, vertical = 7.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = smartWaitHint.headline,
+                            fontFamily = PlusJakartaFontFamily,
+                            color = palette.amber,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.ExtraBold
+                        )
+                        Text(
+                            text = smartWaitHint.detail,
+                            fontFamily = PlusJakartaFontFamily,
+                            color = palette.textSecondary,
+                            fontSize = 11.sp,
+                            lineHeight = 15.sp
                         )
                     }
                 }
@@ -1516,17 +1637,20 @@ private fun StartupDeliveryOfferCard(
                 Button(
                     onClick = onAccept,
                     shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = palette.emerald),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = palette.emerald,
+                        contentColor = palette.onPrimaryAction
+                    ),
                     modifier = Modifier
                         .weight(2.2f)
                         .height(56.dp)
                         .testTag("accept_offer_button_${offer.id}")
                 ) {
                     Text(
-                        text = "ACEITAR CORRIDA",
-                        color = Color.White,
+                        text = "ACEITAR ENTREGA",
+                        fontFamily = PlusJakartaFontFamily,
                         fontSize = 15.sp,
-                        fontWeight = FontWeight.Black,
+                        fontWeight = FontWeight.ExtraBold,
                         letterSpacing = 0.5.sp
                     )
                 }
@@ -1556,31 +1680,47 @@ private fun StartupEmptyStateCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(28.dp),
+                .padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text(if (hiddenByFilterCount > 0) "🛡️" else "📡", fontSize = 40.sp)
-            Spacer(modifier = Modifier.height(10.dp))
+            Box(
+                modifier = Modifier
+                    .size(56.dp)
+                    .clip(CircleShape)
+                    .background(palette.emeraldTint),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = if (hiddenByFilterCount > 0) Icons.Default.Shield else Icons.Default.Radar,
+                    contentDescription = null,
+                    tint = palette.emerald,
+                    modifier = Modifier.size(28.dp)
+                )
+            }
+            Spacer(modifier = Modifier.height(12.dp))
             Text(
                 text = when {
                     hiddenByFilterCount > 0 -> "$hiddenByFilterCount oferta(s) abaixo do seu piso"
-                    isOnline -> "Monitorando Chamadas em Tempo Real"
+                    isOnline -> "Buscando entregas que combinam"
                     else -> "Radar em Pausa"
                 },
+                fontFamily = PlusJakartaFontFamily,
                 color = palette.textPrimary,
                 fontSize = 16.sp,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.ExtraBold,
                 textAlign = TextAlign.Center
             )
             Spacer(modifier = Modifier.height(6.dp))
             Text(
                 text = when {
-                    hiddenByFilterCount > 0 -> "O filtro automático está protegendo seu R$/km. Toque em Filtros se quiser ajustar."
-                    isOnline -> "Aguardando notificações dos apps iFood, 99, Uber e Rappi."
-                    else -> "Ative o botão online acima para começar a interceptar as melhores chamadas."
+                    hiddenByFilterCount > 0 -> "Seu filtro automático está protegendo o R$/km. Toque em Filtros se quiser ajustar."
+                    isOnline -> "Deixe iFood, 99, Uber ou Rappi abertos. As entregas e mesclagens aparecem aqui e no áudio."
+                    else -> "Ative o botão online acima para começar a monitorar as chamadas."
                 },
+                fontFamily = PlusJakartaFontFamily,
                 color = palette.textSecondary,
-                fontSize = 12.sp,
+                fontSize = 12.5.sp,
+                lineHeight = 18.sp,
                 textAlign = TextAlign.Center
             )
             Spacer(modifier = Modifier.height(16.dp))
@@ -1588,19 +1728,22 @@ private fun StartupEmptyStateCard(
                 if (hiddenByFilterCount > 0) {
                     OutlinedButton(
                         onClick = onOpenFilters,
+                        border = BorderStroke(palette.borderWidth, palette.emerald),
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.height(48.dp)
                     ) {
-                        Text("Ajustar Filtros", color = palette.emerald, fontWeight = FontWeight.Bold)
+                        Text("Ajustar Filtros", fontFamily = PlusJakartaFontFamily, color = palette.emerald, fontWeight = FontWeight.Bold)
                     }
                 }
-                Button(
-                    onClick = onSimulate,
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = palette.cardSurface),
-                    modifier = Modifier.height(48.dp)
-                ) {
-                    Text("Simular Chamada", color = palette.emerald, fontWeight = FontWeight.Bold)
+                if (RadarAppConstants.isSimulationEnabled) {
+                    Button(
+                        onClick = onSimulate,
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = palette.cardSurface),
+                        modifier = Modifier.height(48.dp)
+                    ) {
+                        Text("Simular (Debug)", fontFamily = PlusJakartaFontFamily, color = palette.emerald, fontWeight = FontWeight.Bold)
+                    }
                 }
             }
         }
@@ -1608,7 +1751,7 @@ private fun StartupEmptyStateCard(
 }
 
 // -----------------------------------------------------------------------------
-// MODAL SHEET: FILTROS DE RENTABILIDADE R$/KM
+// MODAL SHEET: FILTROS DE RENTABILIDADE R$/KM + MODO SÓ-MESCLAGEM
 // -----------------------------------------------------------------------------
 @Composable
 private fun ProfitabilityFiltersSheetContent(
@@ -1618,8 +1761,8 @@ private fun ProfitabilityFiltersSheetContent(
     onMinOfferValueChange: (Float) -> Unit,
     hideBelowThreshold: Boolean,
     onToggleHideBelow: (Boolean) -> Unit,
-    autoAcceptEnabled: Boolean,
-    onToggleAutoAccept: (Boolean) -> Unit,
+    mergeOnlyEnabled: Boolean,
+    onToggleMergeOnly: (Boolean) -> Unit,
     onClose: () -> Unit
 ) {
     val palette = LocalCockpitPalette.current
@@ -1633,14 +1776,16 @@ private fun ProfitabilityFiltersSheetContent(
     ) {
         Text(
             text = "Filtros de Rentabilidade",
+            fontFamily = PlusJakartaFontFamily,
             color = palette.textPrimary,
             fontSize = 20.sp,
-            fontWeight = FontWeight.Black
+            fontWeight = FontWeight.ExtraBold
         )
         Text(
-            text = "Defina seu piso mínimo de R$/km para nunca rodar no prejuízo.",
+            text = "Defina seu piso mínimo de R$/km para priorizar entregas e mesclagens que valem a pena.",
+            fontFamily = PlusJakartaFontFamily,
             color = palette.textSecondary,
-            fontSize = 12.sp
+            fontSize = 12.5.sp
         )
 
         Card(
@@ -1653,11 +1798,12 @@ private fun ProfitabilityFiltersSheetContent(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text("Ganho Mínimo por Km", color = palette.textPrimary, fontWeight = FontWeight.Bold)
+                    Text("Ganho Mínimo por Km", fontFamily = PlusJakartaFontFamily, color = palette.textPrimary, fontWeight = FontWeight.Bold)
                     Text(
                         text = String.format(Locale("pt", "BR"), "R$ %.2f / km", minGainPerKm),
+                        fontFamily = JetBrainsMonoFontFamily,
                         color = palette.emerald,
-                        fontWeight = FontWeight.Black
+                        fontWeight = FontWeight.ExtraBold
                     )
                 }
                 Slider(
@@ -1677,11 +1823,12 @@ private fun ProfitabilityFiltersSheetContent(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text("Valor Mínimo da Corrida", color = palette.textPrimary, fontWeight = FontWeight.Bold)
+                    Text("Valor Mínimo da Entrega", fontFamily = PlusJakartaFontFamily, color = palette.textPrimary, fontWeight = FontWeight.Bold)
                     Text(
                         text = String.format(Locale("pt", "BR"), "R$ %.2f", minOfferValue),
+                        fontFamily = JetBrainsMonoFontFamily,
                         color = palette.emerald,
-                        fontWeight = FontWeight.Black
+                        fontWeight = FontWeight.ExtraBold
                     )
                 }
                 Slider(
@@ -1706,14 +1853,14 @@ private fun ProfitabilityFiltersSheetContent(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text("Ocultar corridas abaixo do piso", color = palette.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                Text("Mostra apenas chamadas que batem seu R$/km.", color = palette.textSecondary, fontSize = 11.sp)
+            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                Text("Ocultar entregas abaixo do piso", fontFamily = PlusJakartaFontFamily, color = palette.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Text("Mostra apenas chamadas que batem seu R$/km.", fontFamily = PlusJakartaFontFamily, color = palette.textSecondary, fontSize = 11.5.sp)
             }
             Switch(
                 checked = hideBelowThreshold,
                 onCheckedChange = onToggleHideBelow,
-                colors = SwitchDefaults.colors(checkedTrackColor = palette.emerald)
+                colors = SwitchDefaults.colors(checkedThumbColor = palette.onPrimaryAction, checkedTrackColor = palette.emerald)
             )
         }
 
@@ -1726,26 +1873,29 @@ private fun ProfitabilityFiltersSheetContent(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text("Prioridade de Voz para Corridas VIP", color = palette.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                Text("Anuncia imediatamente no fone ofertas acima de R$ 7,00/km.", color = palette.textSecondary, fontSize = 11.sp)
+            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                Text("Modo só-mesclagem", fontFamily = PlusJakartaFontFamily, color = palette.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Text("Destaca apenas combinações que cumprem seu piso e desvio máximo.", fontFamily = PlusJakartaFontFamily, color = palette.textSecondary, fontSize = 11.5.sp)
             }
             Switch(
-                checked = autoAcceptEnabled,
-                onCheckedChange = onToggleAutoAccept,
-                colors = SwitchDefaults.colors(checkedTrackColor = palette.emerald)
+                checked = mergeOnlyEnabled,
+                onCheckedChange = onToggleMergeOnly,
+                colors = SwitchDefaults.colors(checkedThumbColor = palette.onPrimaryAction, checkedTrackColor = palette.emerald)
             )
         }
 
         Button(
             onClick = onClose,
             shape = RoundedCornerShape(14.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = palette.emerald),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = palette.emerald,
+                contentColor = palette.onPrimaryAction
+            ),
             modifier = Modifier
                 .fillMaxWidth()
-                .height(52.dp)
+                .height(54.dp)
         ) {
-            Text("Aplicar Filtros", color = Color.White, fontWeight = FontWeight.Black)
+            Text("Aplicar Filtros", fontFamily = PlusJakartaFontFamily, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
         }
     }
 }
@@ -1754,7 +1904,10 @@ private fun ProfitabilityFiltersSheetContent(
 // ABA 2: MESCLAGENS & ROTAS TÁTICAS
 // -----------------------------------------------------------------------------
 @Composable
-private fun StartupCombosTab() {
+private fun StartupCombosTab(
+    onComboAccepted: (MergedDeliveryCombo) -> Unit,
+    onComboDeclined: () -> Unit
+) {
     val palette = LocalCockpitPalette.current
 
     LazyColumn(
@@ -1765,7 +1918,10 @@ private fun StartupCombosTab() {
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
-            DeepOrderPoolCockpitCard()
+            DeepOrderPoolCockpitCard(
+                onComboAccepted = onComboAccepted,
+                onComboDeclined = onComboDeclined
+            )
         }
 
         item {
@@ -1779,19 +1935,27 @@ private fun StartupCombosTab() {
                     modifier = Modifier.padding(14.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("💡", fontSize = 20.sp)
+                    Icon(
+                        imageVector = Icons.Default.Lightbulb,
+                        contentDescription = null,
+                        tint = palette.amber,
+                        modifier = Modifier.size(22.dp)
+                    )
                     Spacer(modifier = Modifier.width(12.dp))
                     Column {
                         Text(
-                            text = "Dica do Copiloto Neural",
+                            text = "Como a mesclagem protege sua nota",
+                            fontFamily = PlusJakartaFontFamily,
                             color = palette.textPrimary,
-                            fontSize = 13.sp,
+                            fontSize = 13.5.sp,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "Combos com desvio angular menor que 15° garantem mais de R$ 50/hora sem atrasar pedidos.",
+                            text = "Priorize combinações no mesmo corredor com baixo desvio e lembre de pausar os outros apps após aceitar.",
+                            fontFamily = PlusJakartaFontFamily,
                             color = palette.textSecondary,
-                            fontSize = 11.sp
+                            fontSize = 11.5.sp,
+                            lineHeight = 16.sp
                         )
                     }
                 }
@@ -1801,13 +1965,11 @@ private fun StartupCombosTab() {
 }
 
 // -----------------------------------------------------------------------------
-// ABA 3: FINANÇAS & PLANO PRO (LUCRO LÍQUIDO, METAS E CHECKOUT PIX)
+// ABA 3: FINANÇAS, RELATÓRIO DO TURNO & PLANO PRO
 // -----------------------------------------------------------------------------
 @Composable
 private fun StartupFinanceAndProTab(
-    todayEarnings: Double,
-    completedTrips: Int,
-    historyItems: List<HistoryItem>,
+    shiftData: StartupShiftData,
     subscriptionState: SubscriptionState,
     onResetShift: () -> Unit,
     onOpenCheckout: () -> Unit
@@ -1817,6 +1979,12 @@ private fun StartupFinanceAndProTab(
     val tabCoroutineScope = rememberCoroutineScope()
     var isStartingTrial by remember { mutableStateOf(false) }
     var showTrialWhatsAppDialog by remember { mutableStateOf(false) }
+
+    val todayEarnings = shiftData.earningsBrl
+    val historyItems = shiftData.history
+    val fuelCostEstimate = shiftData.estimatedFuelCostBrl
+    val netProfitReal = shiftData.estimatedNetProfitBrl
+    val dailyGoal = shiftData.dailyGoalBrl.coerceAtLeast(1.0)
 
     if (showTrialWhatsAppDialog) {
         TrialOptionalWhatsAppDialog(
@@ -1866,6 +2034,7 @@ private fun StartupFinanceAndProTab(
             )
         }
 
+        // Card 1: Faturamento e Lucro Líquido Estimado (baseado na distância real do turno)
         item {
             Card(
                 shape = RoundedCornerShape(20.dp),
@@ -1880,7 +2049,8 @@ private fun StartupFinanceAndProTab(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "FATURAMENTO & LUCRO REAL",
+                            text = "FATURAMENTO & LUCRO ESTIMADO",
+                            fontFamily = PlusJakartaFontFamily,
                             color = palette.textSecondary,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold
@@ -1891,44 +2061,50 @@ private fun StartupFinanceAndProTab(
                         ) {
                             Text(
                                 text = "Zerar Turno",
+                                fontFamily = PlusJakartaFontFamily,
                                 color = palette.danger,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold
                             )
                         }
                     }
-                    Spacer(modifier = Modifier.height(2.dp))
+
                     Text(
                         text = String.format(Locale("pt", "BR"), "R$ %.2f", todayEarnings),
                         color = palette.textPrimary,
                         fontSize = 32.sp,
-                        fontWeight = FontWeight.Black,
-                        fontFamily = FontFamily.Monospace
+                        fontWeight = FontWeight.ExtraBold,
+                        fontFamily = JetBrainsMonoFontFamily
                     )
-                    Spacer(modifier = Modifier.height(14.dp))
 
-                    val fuelCostEstimate = completedTrips * 3.8 * 0.17
-                    val netProfitReal = (todayEarnings - fuelCostEstimate).coerceAtLeast(0.0)
+                    Spacer(modifier = Modifier.height(14.dp))
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column {
-                            Text("Lucro Líquido (Bolso)", color = palette.textSecondary, fontSize = 11.sp)
+                            Text("Lucro Líquido (estimativa)", fontFamily = PlusJakartaFontFamily, color = palette.textSecondary, fontSize = 11.5.sp)
                             Text(
                                 String.format(Locale("pt", "BR"), "R$ %.2f", netProfitReal),
+                                fontFamily = JetBrainsMonoFontFamily,
                                 color = palette.emerald,
-                                fontSize = 17.sp,
-                                fontWeight = FontWeight.Black
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.ExtraBold
                             )
                         }
                         Column(horizontalAlignment = Alignment.End) {
-                            Text("Gasto Gasolina (Est.)", color = palette.textSecondary, fontSize = 11.sp)
+                            Text(
+                                text = String.format(Locale("pt", "BR"), "Combustível (%.1f km est.)", shiftData.distanceKm),
+                                fontFamily = PlusJakartaFontFamily,
+                                color = palette.textSecondary,
+                                fontSize = 11.5.sp
+                            )
                             Text(
                                 String.format(Locale("pt", "BR"), "-R$ %.2f", fuelCostEstimate),
+                                fontFamily = JetBrainsMonoFontFamily,
                                 color = palette.danger,
-                                fontSize = 15.sp,
+                                fontSize = 16.sp,
                                 fontWeight = FontWeight.Bold
                             )
                         }
@@ -1939,14 +2115,20 @@ private fun StartupFinanceAndProTab(
                     Spacer(modifier = Modifier.height(14.dp))
 
                     Text(
-                        text = "Meta Diária: R$ ${String.format(Locale("pt", "BR"), "%.2f", todayEarnings)} de R$ 350,00",
+                        text = String.format(
+                            Locale("pt", "BR"),
+                            "Meta Diária: R$ %.2f de R$ %.0f",
+                            todayEarnings,
+                            dailyGoal
+                        ),
+                        fontFamily = PlusJakartaFontFamily,
                         color = palette.textSecondary,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     LinearProgressIndicator(
-                        progress = { (todayEarnings / 350.0).toFloat().coerceIn(0f, 1f) },
+                        progress = { (todayEarnings / dailyGoal).toFloat().coerceIn(0f, 1f) },
                         color = palette.emerald,
                         trackColor = palette.cardSurface,
                         modifier = Modifier
@@ -1954,13 +2136,87 @@ private fun StartupFinanceAndProTab(
                             .height(10.dp)
                             .clip(RoundedCornerShape(5.dp))
                     )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = String.format(
+                            Locale("pt", "BR"),
+                            "Premissa: R$ %.2f/km de combustível estimado. Ajuste sua meta no menu Conta.",
+                            RadarAppConstants.ESTIMATED_FUEL_COST_PER_KM_BRL
+                        ),
+                        fontFamily = PlusJakartaFontFamily,
+                        color = palette.textMuted,
+                        fontSize = 11.sp
+                    )
+                }
+            }
+        }
+
+        // Card 2: Relatório do Turno (Fase 3 — Mesclagens, Voltas evitadas, Recusas)
+        item {
+            Card(
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = palette.surface),
+                border = BorderStroke(palette.borderWidth, palette.border),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("shift_report_card")
+            ) {
+                Column(
+                    modifier = Modifier.padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(
+                        text = "RELATÓRIO DO TURNO",
+                        fontFamily = PlusJakartaFontFamily,
+                        color = palette.textSecondary,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = 0.6.sp
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        ShiftReportStatTile(
+                            label = "Mesclagens aceitas",
+                            value = "${shiftData.mergedCount}",
+                            accent = palette.emerald,
+                            modifier = Modifier.weight(1f)
+                        )
+                        ShiftReportStatTile(
+                            label = "Voltas vazias evitadas",
+                            value = "${shiftData.returnTripsSavedCount}",
+                            accent = palette.amber,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        ShiftReportStatTile(
+                            label = "Distância estimada",
+                            value = String.format(Locale("pt", "BR"), "%.1f km", shiftData.distanceKm),
+                            accent = palette.textPrimary,
+                            modifier = Modifier.weight(1f)
+                        )
+                        ShiftReportStatTile(
+                            label = "Ofertas recusadas",
+                            value = "${shiftData.declinedCount}",
+                            accent = palette.textSecondary,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                 }
             }
         }
 
         item {
             Text(
-                text = "Histórico de Corridas de Hoje (${historyItems.size})",
+                text = "Histórico de Entregas de Hoje (${historyItems.size})",
+                fontFamily = PlusJakartaFontFamily,
                 color = palette.textPrimary,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold
@@ -1976,9 +2232,11 @@ private fun StartupFinanceAndProTab(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text = "Nenhuma corrida aceita hoje ainda. Aceite chamadas na aba Radar para acompanhar lucro líquido e histórico.",
+                        text = "Nenhuma entrega registrada hoje ainda. Aceite entregas ou mesclagens na aba Radar para acompanhar seu turno.",
+                        fontFamily = PlusJakartaFontFamily,
                         color = palette.textSecondary,
-                        fontSize = 12.sp,
+                        fontSize = 12.5.sp,
+                        lineHeight = 18.sp,
                         modifier = Modifier.padding(16.dp)
                     )
                 }
@@ -1987,6 +2245,41 @@ private fun StartupFinanceAndProTab(
             items(historyItems) { item ->
                 StartupHistoryDeliveryRow(item)
             }
+        }
+    }
+}
+
+@Composable
+private fun ShiftReportStatTile(
+    label: String,
+    value: String,
+    accent: Color,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalCockpitPalette.current
+    Surface(
+        color = palette.cardSurface,
+        shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(palette.borderWidth, palette.border),
+        modifier = modifier
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(
+                text = value,
+                fontFamily = JetBrainsMonoFontFamily,
+                color = accent,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.ExtraBold
+            )
+            Text(
+                text = label,
+                fontFamily = PlusJakartaFontFamily,
+                color = palette.textSecondary,
+                fontSize = 11.5.sp
+            )
         }
     }
 }
@@ -2007,7 +2300,7 @@ private fun StartupProFeatureBanner(
         shape = RoundedCornerShape(16.dp),
         border = BorderStroke(
             1.5.dp,
-            if (subscriptionState.isActive) palette.emerald.copy(alpha = 0.7f) else palette.pixTeal.copy(alpha = 0.7f)
+            if (subscriptionState.isActive) palette.emerald.copy(alpha = 0.8f) else palette.emerald.copy(alpha = 0.5f)
         ),
         modifier = Modifier
             .fillMaxWidth()
@@ -2019,12 +2312,15 @@ private fun StartupProFeatureBanner(
                     modifier = Modifier
                         .size(44.dp)
                         .clip(CircleShape)
-                        .background(
-                            if (subscriptionState.isActive) palette.emeraldTint else palette.pixTeal.copy(alpha = 0.2f)
-                        ),
+                        .background(palette.emeraldTint),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(if (subscriptionState.isActive) "✅" else "👑", fontSize = 22.sp)
+                    Icon(
+                        imageVector = if (subscriptionState.isActive) Icons.Default.Verified else Icons.Default.WorkspacePremium,
+                        contentDescription = null,
+                        tint = palette.emerald,
+                        modifier = Modifier.size(24.dp)
+                    )
                 }
                 Spacer(modifier = Modifier.width(14.dp))
                 Column(modifier = Modifier.weight(1f)) {
@@ -2034,28 +2330,30 @@ private fun StartupProFeatureBanner(
                                 "${subscriptionState.tier.title} Ativo"
                             subscriptionState.isTrialActive ->
                                 "Teste Grátis PRO (${subscriptionState.trialDaysRemaining}d restantes)"
-                            else -> "Acesso Ilimitado ao Plano PRO"
+                            else -> "Acesso Completo ao Plano PRO"
                         },
+                        fontFamily = PlusJakartaFontFamily,
                         color = palette.textPrimary,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold
+                        fontSize = 14.5.sp,
+                        fontWeight = FontWeight.ExtraBold
                     )
                     Text(
                         text = when {
                             subscriptionState.isActive && !subscriptionState.isTrialActive ->
-                                "Válido até ${subscriptionState.expiryDateFormatted} • Toque para gerenciar"
+                                "Válido até ${subscriptionState.expiryDateFormatted} • Toque para ver planos"
                             subscriptionState.isTrialActive ->
-                                "Todos os recursos liberados. Toque para assinar e não perder o acesso."
-                            else -> "Rotas duplas, voz no capacete e filtro de R$/km."
+                                "Todos os recursos liberados. Toque para assinar e manter o acesso."
+                            else -> "Mesclagem multi-app, voz no capacete e filtro de R$/km."
                         },
+                        fontFamily = PlusJakartaFontFamily,
                         color = palette.textSecondary,
-                        fontSize = 11.sp
+                        fontSize = 11.5.sp
                     )
                 }
                 Icon(
                     imageVector = Icons.Default.ChevronRight,
                     contentDescription = "Abrir Planos PRO",
-                    tint = if (subscriptionState.isActive) palette.emerald else palette.pixTeal
+                    tint = palette.emerald
                 )
             }
             if (canStartTrial) {
@@ -2063,16 +2361,17 @@ private fun StartupProFeatureBanner(
                 OutlinedButton(
                     onClick = onStartTrial,
                     shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.dp, palette.emerald),
+                    border = BorderStroke(1.2.dp, palette.emerald),
                     modifier = Modifier
                         .fillMaxWidth()
                         .defaultMinSize(minHeight = 48.dp)
                 ) {
                     Text(
                         text = "Ativar 7 Dias Grátis Agora",
+                        fontFamily = PlusJakartaFontFamily,
                         color = palette.emerald,
-                        fontWeight = FontWeight.Black,
-                        fontSize = 12.sp
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 12.5.sp
                     )
                 }
             }

@@ -28,36 +28,34 @@ import androidx.compose.ui.unit.sp
 // Esta paleta utiliza contraste WCAG AAA (>7:1 até 18:1), pretos puros e brancos nítidos.
 
 // Cores Base de Alto Contraste - Modo Sol (Daylight Sunlight Mode)
-val SunlightPureWhite = Color(0xFFFFFFFF)
-val SunlightOffWhite = Color(0xFFF4F6F8)
-val SunlightCardSurface = Color(0xFFFFFFFF)
+val SunlightPureWhite = RadarSunlightSurface
+val SunlightOffWhite = RadarSunlightBg
+val SunlightCardSurface = RadarSunlightSurface
 val SunlightTextPrimary = Color(0xFF000000)      // Preto absoluto para máxima nitidez sob luz solar
 val SunlightTextSecondary = Color(0xFF1F2937)    // Cinza escuro de alto contraste (> 9:1)
 val SunlightTextMuted = Color(0xFF374151)        // Legível mesmo com reflexo no vidro
 
 // Cores de Ação e Segurança - Modo Sol
-val SunlightEmeraldGreen = Color(0xFF007A3D)    // Verde escuro saturado legível no branco puro
-val SunlightGreenContainer = Color(0xFFD1FADF)  // Fundo de destaque verde suave com borda escura
-val SunlightAmberWarning = Color(0xFFB45309)    // Âmbar denso para alertas diurnos
-val SunlightRedAlert = Color(0xFFC81E1E)        // Vermelho intenso para recusas/avisos críticos
-val SunlightBorderHeavy = Color(0xFF111827)     // Borda escura destacada para delimitar cards sob claridade
+val SunlightEmeraldGreen = RadarSunlightGreen    // Verde Radar WCAG AAA sobre fundo claro
+val SunlightGreenContainer = Color(0xFFD1FADF)   // Fundo de destaque verde suave com borda escura
+val SunlightAmberWarning = RadarSunlightAmber    // Âmbar denso para alertas diurnos
+val SunlightRedAlert = RadarSunlightDanger       // Vermelho intenso para recusas/avisos críticos
+val SunlightBorderHeavy = RadarSunlightBorder    // Borda escura destacada para delimitar cards sob claridade
 
-// Cores de Alto Contraste - Modo Cockpit Noturno / OLED (Pitch Black Night Mode)
-// Projetadas para telas AMOLED/OLED: pixels pretos puros (#000000) são completamente desligados,
-// garantindo até 60% de economia de bateria na moto e zero reflexo ofuscante na viseira à noite.
-val CockpitOledBlack = Color(0xFF000000)        // Preto absoluto (#000000) - Pixels desligados
-val CockpitSurface = Color(0xFF050508)          // Fundo quase preto para preservar economia OLED
-val CockpitSurfaceElevated = Color(0xFF0D0D14)  // Card escuro com consumo mínimo de corrente
-val CockpitNeonGreen = Color(0xFF00FF88)        // Verde luminescente para leitura instantânea em alta velocidade
-val CockpitNeonGreenDark = Color(0xFF00B35F)
-val CockpitNeonCyan = Color(0xFF00F0FF)         // Ciano puro para rotas e telemetria noturna
-val CockpitTextPrimary = Color(0xFFFFFFFF)      // Branco 100% puro para contraste máximo (> 21:1)
-val CockpitTextSecondary = Color(0xFFD1D5DB)    // Cinza claro de alta nitidez
-val CockpitBorderNeon = Color(0xFF00FF88)
-val CockpitBorderSubtle = Color(0xFF1E1E2E)     // Borda sutil para contenção visual sem consumir energia
-val CockpitOledCardBg = Color(0xFF000000)       // Fundo de card 100% preto para economia de bateria extrema
+// Cores de Alto Contraste - Modo Noturno Unificado (Grafite Radar + Verde Radar)
+val CockpitOledBlack = RadarGraphiteBg           // #070B12 Grafite Radar
+val CockpitSurface = RadarSurfaceDark            // #101826 Superfície
+val CockpitSurfaceElevated = RadarCardDark       // #172235 Card Elevado
+val CockpitNeonGreen = RadarGreenPrimary         // #00E887 Verde Radar Oficial
+val CockpitNeonGreenDark = Color(0xFF00B36B)
+val CockpitNeonCyan = Color(0xFF38BDF8)
+val CockpitTextPrimary = Color(0xFFF9FAFB)
+val CockpitTextSecondary = Color(0xFFCBD5E1)
+val CockpitBorderNeon = RadarGreenPrimary
+val CockpitBorderSubtle = RadarBorderDark
+val CockpitOledCardBg = RadarSurfaceDark
 
-// Identidade dos Aplicativos de Entrega (Ajustados para Alto Contraste)
+// Identidade nominativa dos aplicativos de entrega (restrita a badges de origem)
 val HighContrastIFoodRed = Color(0xFFEA1D2C)
 val HighContrastRappiOrange = Color(0xFFFF441F)
 val HighContrastUberBlack = Color(0xFF000000)
@@ -70,7 +68,7 @@ val HighContrast99Yellow = Color(0xFFFFB800)
 val SunlightHighContrastColorScheme: ColorScheme = lightColorScheme(
     primary = SunlightEmeraldGreen,
     onPrimary = SunlightPureWhite,
-    primaryContainer = Color(0xFFE8F5E9),
+    primaryContainer = SunlightGreenContainer,
     onPrimaryContainer = Color(0xFF003915),
     secondary = Color(0xFF1A56DB),
     onSecondary = SunlightPureWhite,
@@ -82,42 +80,42 @@ val SunlightHighContrastColorScheme: ColorScheme = lightColorScheme(
     onBackground = SunlightTextPrimary,
     surface = SunlightCardSurface,
     onSurface = SunlightTextPrimary,
-    surfaceVariant = Color(0xFFE5E7EB),
+    surfaceVariant = RadarSunlightCard,
     onSurfaceVariant = SunlightTextSecondary,
     outline = SunlightBorderHeavy,
     outlineVariant = Color(0xFF4B5563),
     error = SunlightRedAlert,
     onError = SunlightPureWhite,
-    errorContainer = Color(0xFFFDE8E8),
+    errorContainer = Color(0xFFFEE2E2),
     onErrorContainer = Color(0xFF9B1C1C)
 )
 
 // -----------------------------------------------------------------------------
-// ESQUEMA MATERIAL 3 - MODO COCKPIT NOTURNO (ALTO CONTRASTE OLED)
+// ESQUEMA MATERIAL 3 - MODO COCKPIT NOTURNO UNIFICADO
 // -----------------------------------------------------------------------------
 val CockpitHighContrastColorScheme: ColorScheme = darkColorScheme(
-    primary = CockpitNeonGreen,
-    onPrimary = CockpitOledBlack,
+    primary = RadarGreenPrimary,
+    onPrimary = RadarOnGreenPrimary,
     primaryContainer = CockpitNeonGreenDark,
     onPrimaryContainer = CockpitTextPrimary,
     secondary = Color(0xFF60A5FA),
-    onSecondary = CockpitOledBlack,
+    onSecondary = RadarGraphiteBg,
     secondaryContainer = Color(0xFF1E3A8A),
     onSecondaryContainer = Color(0xFFDBEAFE),
-    tertiary = Color(0xFFFFD700),
-    onTertiary = CockpitOledBlack,
-    background = CockpitOledBlack,
+    tertiary = RadarAmber,
+    onTertiary = RadarGraphiteBg,
+    background = RadarGraphiteBg,
     onBackground = CockpitTextPrimary,
-    surface = CockpitSurface,
+    surface = RadarSurfaceDark,
     onSurface = CockpitTextPrimary,
-    surfaceVariant = CockpitSurfaceElevated,
+    surfaceVariant = RadarCardDark,
     onSurfaceVariant = CockpitTextSecondary,
-    outline = CockpitBorderNeon,
-    outlineVariant = CockpitBorderSubtle,
-    error = Color(0xFFFF3366),
-    onError = CockpitOledBlack,
-    errorContainer = Color(0xFF4A0018),
-    onErrorContainer = Color(0xFFFFD1DC)
+    outline = RadarBorderDark,
+    outlineVariant = RadarBorderDark,
+    error = RadarDanger,
+    onError = Color.White,
+    errorContainer = Color(0xFF450A0A),
+    onErrorContainer = Color(0xFFFCA5A5)
 )
 
 // =============================================================================
@@ -139,87 +137,87 @@ data class DeliverySemanticColors(
 )
 
 val SunlightDeliveryColors = DeliverySemanticColors(
-    profitHigh = Color(0xFF007A3D),
-    profitMedium = Color(0xFFB45309),
-    profitLow = Color(0xFFC81E1E),
+    profitHigh = RadarSunlightGreen,
+    profitMedium = RadarSunlightAmber,
+    profitLow = RadarSunlightDanger,
     ifoodBadge = HighContrastIFoodRed,
     rappiBadge = HighContrastRappiOrange,
     uberBadge = HighContrastUberBlack,
     app99Badge = Color(0xFFD97706),
     hudBorderHighContrast = SunlightBorderHeavy,
     cardBackgroundElevated = SunlightPureWhite,
-    quickActionAccept = Color(0xFF007A3D),
-    quickActionDecline = Color(0xFFC81E1E)
+    quickActionAccept = RadarSunlightGreen,
+    quickActionDecline = RadarSunlightDanger
 )
 
 val CockpitDeliveryColors = DeliverySemanticColors(
-    profitHigh = CockpitNeonGreen,
-    profitMedium = Color(0xFFFFB800),
-    profitLow = Color(0xFFFF3366),
+    profitHigh = RadarGreenPrimary,
+    profitMedium = RadarAmber,
+    profitLow = RadarDanger,
     ifoodBadge = HighContrastIFoodRed,
     rappiBadge = HighContrastRappiOrange,
     uberBadge = HighContrastUberWhite,
     app99Badge = HighContrast99Yellow,
-    hudBorderHighContrast = CockpitNeonGreen,
-    cardBackgroundElevated = CockpitSurfaceElevated,
-    quickActionAccept = CockpitNeonGreen,
-    quickActionDecline = Color(0xFFFF3366)
+    hudBorderHighContrast = RadarGreenPrimary,
+    cardBackgroundElevated = RadarCardDark,
+    quickActionAccept = RadarGreenPrimary,
+    quickActionDecline = RadarDanger
 )
 
 val LocalDeliveryColors = staticCompositionLocalOf { CockpitDeliveryColors }
 
 // =============================================================================
-// TIPOGRAFIA MATERIAL 3 (PESOS BOLD E CONTRASTE REFORÇADO PARA VISIBILIDADE)
+// TIPOGRAFIA MATERIAL 3 UNIFICADA (PLUS JAKARTA SANS + PISO FUNCIONAL >= 11sp)
 // =============================================================================
 val DeliveryHighContrastTypography = Typography(
     displayLarge = TextStyle(
-        fontFamily = FontFamily.Default,
+        fontFamily = PlusJakartaFontFamily,
         fontWeight = FontWeight.Black,
         fontSize = 32.sp,
         lineHeight = 38.sp,
         letterSpacing = (-0.5).sp
     ),
     headlineMedium = TextStyle(
-        fontFamily = FontFamily.Default,
+        fontFamily = PlusJakartaFontFamily,
         fontWeight = FontWeight.ExtraBold,
         fontSize = 24.sp,
         lineHeight = 30.sp
     ),
     titleLarge = TextStyle(
-        fontFamily = FontFamily.Default,
+        fontFamily = PlusJakartaFontFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 19.sp,
         lineHeight = 24.sp
     ),
     titleMedium = TextStyle(
-        fontFamily = FontFamily.Default,
+        fontFamily = PlusJakartaFontFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 16.sp,
         lineHeight = 22.sp
     ),
     bodyLarge = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.SemiBold, // Negrito reforçado para leitura rápida
+        fontFamily = PlusJakartaFontFamily,
+        fontWeight = FontWeight.SemiBold,
         fontSize = 15.sp,
         lineHeight = 21.sp
     ),
     bodyMedium = TextStyle(
-        fontFamily = FontFamily.Default,
+        fontFamily = PlusJakartaFontFamily,
         fontWeight = FontWeight.Medium,
         fontSize = 13.sp,
         lineHeight = 18.sp
     ),
     labelLarge = TextStyle(
-        fontFamily = FontFamily.Default,
+        fontFamily = PlusJakartaFontFamily,
         fontWeight = FontWeight.ExtraBold,
         fontSize = 13.sp,
         lineHeight = 16.sp,
-        letterSpacing = 0.5.sp
+        letterSpacing = 0.3.sp
     ),
     labelSmall = TextStyle(
-        fontFamily = FontFamily.Default,
+        fontFamily = PlusJakartaFontFamily,
         fontWeight = FontWeight.Bold,
-        fontSize = 10.sp,
+        fontSize = 11.sp,
         lineHeight = 14.sp
     )
 )
