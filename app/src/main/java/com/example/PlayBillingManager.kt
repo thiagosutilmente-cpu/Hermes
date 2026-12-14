@@ -148,10 +148,10 @@ object PlayBillingManager {
             ),
             PlaySubscriptionProduct(
                 productId = SUBSCRIPTION_ID_ANNUAL,
-                title = "Radar Pro Anual (Desconto 45%)",
-                description = "Economize mais de R$ 548 no ano com todos os recursos Pro liberados",
-                formattedPrice = "R$ 650,00",
-                billingPeriod = "Anual (R$ 54,16/mês)",
+                title = "Radar Pro Anual VIP (Economize 58%)",
+                description = "Economize R$ 701 no ano com todos os recursos Pro liberados (R$ 1,36/dia)",
+                formattedPrice = "R$ 497,00",
+                billingPeriod = "Anual (R$ 1,36/dia • R$ 41,41/mês)",
                 freeTrialPeriodDays = 7
             )
         )
@@ -399,7 +399,7 @@ object PlayBillingManager {
                 FirebaseAnalyticsManager.logPurchaseSuccess(
                     transactionId = orderId,
                     planId = productId,
-                    value = if (isAnnual) 650.0 else 99.90,
+                    value = if (isAnnual) 497.0 else 99.90,
                     paymentMethod = "google_play"
                 )
 

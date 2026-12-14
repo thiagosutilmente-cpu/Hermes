@@ -2277,7 +2277,7 @@ fun RadarDeliveryDashboard(
                                             letterSpacing = 0.5.sp
                                         )
                                         Text(
-                                            text = "Semanal R$ 25,00 • Mensal R$ 99,90 • Anual VIP R$ 54,16/mês. Entregas Mescladas liberadas!",
+                                            text = "A partir de R$ 1,36/dia • Semanal R$ 3,57/dia • Mensal R$ 3,33/dia • Anual VIP R$ 497!",
                                             color = TextLight,
                                             fontSize = 10.sp
                                         )

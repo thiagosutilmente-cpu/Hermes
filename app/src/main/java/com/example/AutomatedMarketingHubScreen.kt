@@ -1697,7 +1697,7 @@ private fun WhatsAppBotAutomationTabContent() {
                                     phone = testPhone
                                 )
                                 refreshStages()
-                                Toast.makeText(context, "🎯 Oferta do 7º Dia (Plano Anual R$ 650) disparada!", Toast.LENGTH_LONG).show()
+                                Toast.makeText(context, "🎯 Oferta do 7º Dia (Plano Anual R$ 497) disparada!", Toast.LENGTH_LONG).show()
                             },
                             modifier = Modifier
                                 .weight(1f)

@@ -485,7 +485,7 @@ object JarvisNeuralCockpitEngine {
         val remaining = (5 - confirmed).coerceAtLeast(0)
 
         val messageText = if (isUnlocked) {
-            "PARABÉNS, $userName! $friendName confirmou. Placar: [▓▓▓▓▓] 5/5! Meta batida! Seu PLANO ANUAL VIP de R$ 650,00 foi DESBLOQUEADO GRATUITAMENTE por 365 dias!"
+            "PARABÉNS, $userName! $friendName confirmou. Placar: [▓▓▓▓▓] 5/5! Meta batida! Seu PLANO ANUAL VIP de R$ 497,00 foi DESBLOQUEADO GRATUITAMENTE por 365 dias!"
         } else {
             "Aí sim, $userName! $friendName pagou a 1ª semana. Placar: $progressBar $confirmed/5. Falta só $remaining motoboy pra você liberar o Plano Anual VIP grátis por 1 ano!"
         }

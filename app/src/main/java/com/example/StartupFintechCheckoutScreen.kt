@@ -58,12 +58,13 @@ enum class ProPlanTier(
     val priceDisplay: String,
     val priceValue: Double,
     val period: String,
+    val billingDetail: String,
     val savingsBadge: String?,
     val isPopular: Boolean
 ) {
-    SEMANAL("weekly", "PRO_WEEKLY", "Semanal", "R$ 25,00", 25.00, "/ semana", "MAIS ESCOLHIDO", true),
-    MENSAL("monthly", "PRO_MONTHLY", "Mensal", "R$ 99,90", 99.90, "/ mês", "FLEXÍVEL", false),
-    ANUAL("annual", "PRO_ANNUAL", "Anual VIP", "R$ 650,00", 650.00, "/ ano", "MELHOR VALOR", false)
+    SEMANAL("weekly", "PRO_WEEKLY", "Semanal", "R$ 3,57", 25.00, "/ dia", "Cobrança semanal de R$ 25,00 no PIX", "PRA TESTAR SEM MEDO", false),
+    MENSAL("monthly", "PRO_MONTHLY", "Mensal PRO", "R$ 3,33", 99.90, "/ dia", "Cobrança mensal de R$ 99,90 no PIX • menos que meia corrida/dia", "⭐ MAIS ESCOLHIDO", true),
+    ANUAL("annual", "PRO_ANNUAL", "Anual VIP", "R$ 1,36", 497.00, "/ dia", "Equivale a R$ 41,41/mês • R$ 497,00 à vista no PIX", "🔥 ECONOMIZE 58%", false)
 }
 
 private tailrec fun Context.findCheckoutActivity(): Activity? = when (this) {
@@ -81,7 +82,7 @@ fun StartupFintechCheckoutScreen(
     val coroutineScope = rememberCoroutineScope()
 
     val payerPrefs = remember { context.getSharedPreferences("radar_payer_profile_prefs", Context.MODE_PRIVATE) }
-    var selectedPlan by remember { mutableStateOf(ProPlanTier.SEMANAL) }
+    var selectedPlan by remember { mutableStateOf(ProPlanTier.MENSAL) }
     var payerName by remember { mutableStateOf(payerPrefs.getString("payer_name", "") ?: "") }
     var payerPhone by remember { mutableStateOf(payerPrefs.getString("payer_phone", "") ?: "") }
     var payerCpfCnpj by remember { mutableStateOf(payerPrefs.getString("payer_cpf", "") ?: "") }
@@ -187,7 +188,7 @@ fun StartupFintechCheckoutScreen(
                 )
 
                 Text(
-                    text = "Mesclagem profunda por categorias, leitura na tela, voz no capacete e filtro anti-prejuízo.",
+                    text = "Uma única corrida ruim evitada na semana já paga o Radar inteiro.",
                     color = palette.textSecondary,
                     fontSize = 12.sp,
                     textAlign = TextAlign.Center,
@@ -267,11 +268,7 @@ fun StartupFintechCheckoutScreen(
                                         }
                                     }
                                     Text(
-                                        text = if (IS_PLAY_STORE_COMPLIANT_MODE) {
-                                            "Ativação segura via conta ou Google Play"
-                                        } else {
-                                            "Liberação automática via PIX Asaas"
-                                        },
+                                        text = plan.billingDetail,
                                         color = palette.textSecondary,
                                         fontSize = 11.sp
                                     )

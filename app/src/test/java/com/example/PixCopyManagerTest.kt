@@ -32,8 +32,8 @@ class PixCopyManagerTest {
 
     @Test
     fun testGenerateMockPixCodeForDifferentPlans() {
-        val pixAnnual = PixCopyManager.generateMockPixCode(amount = 650.00, planIdentifier = "anual")
-        assertTrue(pixAnnual.contains("650.00"))
+        val pixAnnual = PixCopyManager.generateMockPixCode(amount = 497.00, planIdentifier = "anual")
+        assertTrue(pixAnnual.contains("497.00"))
         assertTrue(pixAnnual.contains("cobranca-anual@pix.jarvis.app.br"))
 
         val pixMonthly = PixCopyManager.generateMockPixCode(amount = 99.90, planIdentifier = "mensal")

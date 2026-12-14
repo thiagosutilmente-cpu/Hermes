@@ -103,7 +103,7 @@ class JarvisNeuralCockpitEngineTest {
         assertEquals(5, ref.confirmedReferrals)
         assertEquals("[▓▓▓▓▓]", ref.progressBar)
         assertTrue(ref.isAnnualVipUnlocked)
-        assertTrue(ref.messageText.contains("PLANO ANUAL VIP de R$ 650,00 foi DESBLOQUEADO GRATUITAMENTE"))
+        assertTrue(ref.messageText.contains("PLANO ANUAL VIP de R$ 497,00 foi DESBLOQUEADO GRATUITAMENTE"))
     }
 
     @Test

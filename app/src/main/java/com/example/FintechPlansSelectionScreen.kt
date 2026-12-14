@@ -147,25 +147,13 @@ enum class FintechPlanOption(
     val priceValue: Double,
     val accentColor: Color
 ) {
-    ANNUAL(
-        id = "annual",
-        title = "Plano Pro Anual VIP",
-        badge = "🏆 MAIOR ECONOMIA • -46% OFF",
-        priceMain = "R$ 650,00",
-        cadence = "/ano no PIX",
-        dailyPrice = "Equivale a R$ 54,16/mês • R$ 1,78/dia",
-        description = "Economize 46% em relação ao plano mensal! Acesso VIP o ano inteiro, mesclagem inteligente de rotas e suporte prioritário.",
-        savingsBadge = "46% DE ECONOMIA",
-        priceValue = 650.00,
-        accentColor = FintechGold
-    ),
     WEEKLY(
         id = "weekly",
         title = "Plano Semanal",
-        badge = "⚡ PORTA DE ENTRADA PARA QUEM RODA HOJE",
-        priceMain = "R$ 25,00",
-        cadence = "/semana no PIX",
-        dailyPrice = "Apenas R$ 3,57 por dia",
+        badge = "⚡ PRA TESTAR SEM MEDO",
+        priceMain = "R$ 3,57",
+        cadence = "/ dia",
+        dailyPrice = "Cobrança semanal de R$ 25,00 no PIX",
         description = "Acesso imediato ao Semáforo de R$/km, leitura passiva na tela e alertas por voz no capacete.",
         savingsBadge = "TESTE RÁPIDO",
         priceValue = 25.00,
@@ -173,15 +161,27 @@ enum class FintechPlanOption(
     ),
     MONTHLY(
         id = "monthly",
-        title = "Plano Pro Mensal",
-        badge = "⭐ MAIS ESCOLHIDO • PIX AUTOMÁTICO ASAAS",
-        priceMain = "R$ 99,90",
-        cadence = "/mês",
-        dailyPrice = "R$ 3,33/dia • Pix Automático Asaas",
+        title = "Plano Mensal PRO",
+        badge = "⭐ MAIS ESCOLHIDO",
+        priceMain = "R$ 3,33",
+        cadence = "/ dia",
+        dailyPrice = "Cobrança mensal de R$ 99,90 no PIX • menos que meia corrida por dia",
         description = "Renovação prática mensal via Pix Automático Asaas sem fidelidade. Cancele quando quiser.",
-        savingsBadge = "R$ 3,33/DIA",
+        savingsBadge = "MAIS ESCOLHIDO",
         priceValue = 99.90,
         accentColor = FintechCyan
+    ),
+    ANNUAL(
+        id = "annual",
+        title = "Plano Anual VIP",
+        badge = "🔥 ECONOMIZE 58%",
+        priceMain = "R$ 1,36",
+        cadence = "/ dia",
+        dailyPrice = "Equivale a R$ 41,41/mês • R$ 497,00 à vista no PIX",
+        description = "Economize R$ 701 no ano em relação ao mensal! Acesso VIP o ano inteiro, mesclagem inteligente e suporte prioritário.",
+        savingsBadge = "58% DE ECONOMIA",
+        priceValue = 497.00,
+        accentColor = FintechGold
     )
 }
 
@@ -612,9 +612,9 @@ fun FintechPlansSelectionScreen(
                             pixTransactionId = res.paymentId.ifBlank { res.subscriptionId }
                             pixStatusToken = res.statusToken
                             pixFormattedAmount = when (selectedPlan) {
-                                FintechPlanOption.ANNUAL -> "R$ 650,00 (Anual VIP)"
-                                FintechPlanOption.MONTHLY -> "R$ 99,90 (Mensal)"
-                                FintechPlanOption.WEEKLY -> "R$ 25,00 (Semanal)"
+                                FintechPlanOption.ANNUAL -> "R$ 497,00 (Anual VIP • R$ 1,36/dia)"
+                                FintechPlanOption.MONTHLY -> "R$ 99,90 (Mensal PRO • R$ 3,33/dia)"
+                                FintechPlanOption.WEEKLY -> "R$ 25,00 (Semanal • R$ 3,57/dia)"
                             }
                             pixCopiaEColaCode = res.pixCopiaECola
                             pixEncodedImage = res.encodedImage
@@ -656,7 +656,7 @@ fun FintechPlansSelectionScreen(
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = when (selectedPlan) {
-                                    FintechPlanOption.ANNUAL -> "ATIVAR ANUAL VIP NO PIX (R$ 650) ⚡"
+                                    FintechPlanOption.ANNUAL -> "ATIVAR ANUAL VIP NO PIX (R$ 497,00) ⚡"
                                     FintechPlanOption.WEEKLY -> "PAGAR SEMANAL NO PIX (R$ 25,00) ⚡"
                                     FintechPlanOption.MONTHLY -> "PAGAR MENSAL NO PIX (R$ 99,90) ⚡"
                                 },
@@ -898,7 +898,19 @@ private fun FintechHeroHeader() {
         Spacer(modifier = Modifier.height(4.dp))
 
         Text(
-            text = "Tecnologia para motoboys: veja o R$/km real antes de aceitar, mescle iFood + 99 no mesmo sentido e ouça tudo no fone.",
+            text = "Uma única corrida ruim evitada na semana já paga o Radar inteiro.",
+            color = FintechEmerald,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center,
+            lineHeight = 18.sp,
+            modifier = Modifier.padding(horizontal = 8.dp)
+        )
+
+        Spacer(modifier = Modifier.height(4.dp))
+
+        Text(
+            text = "Veja o R$/km real antes de aceitar, mescle corridas no mesmo sentido e ouça tudo no fone.",
             color = FintechTextMuted,
             fontSize = 12.sp,
             textAlign = TextAlign.Center,
