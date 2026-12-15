@@ -921,6 +921,9 @@ private fun StartupCockpitTab(
             FcmRealtimeOfferAlertCard(onAcceptOffer = onAcceptFcmOffer)
         }
 
+        // 0.2 Veredito do Radar (MESCLAR/ACEITAR/RECUSAR) — só informa, não aceita nada
+        item { MergeVerdictBanner() }
+
         // 0.5 CARD-HERÓI DE MESCLAGEM DIRETO NA HOME (Fase 3: Mesclagem comanda o Radar)
         if (topHeroCombo != null) {
             item {

@@ -16,6 +16,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import com.example.merge.ActiveRouteHolder
+import com.example.merge.AdvisorOffer
+import com.example.merge.AdvisorResult
+import com.example.merge.MergeAdvisor
 import java.util.Locale
 import java.util.regex.Pattern
 
@@ -57,6 +61,12 @@ class AppNotificationListenerService : NotificationListenerService() {
         val lastInterceptedOffer: StateFlow<RadarOffer?> = _lastInterceptedOffer.asStateFlow()
 
         // Total de ofertas interceptadas nesta sessão
+        // Veredito do Mesclagem Viva (MESCLAR/ACEITAR/RECUSAR). Só informa; nunca aceita nada sozinho.
+        private val _lastVerdict = MutableStateFlow<AdvisorResult?>(null)
+        val lastVerdict: StateFlow<AdvisorResult?> = _lastVerdict.asStateFlow()
+
+        private val mergeAdvisor = MergeAdvisor()
+
         private val _interceptedOffersCount = MutableStateFlow(0)
         val interceptedOffersCount: StateFlow<Int> = _interceptedOffersCount.asStateFlow()
 
@@ -387,10 +397,11 @@ class AppNotificationListenerService : NotificationListenerService() {
                 return
             }
 
-            // Vocaliza imediatamente no capacete via TTS nativo do Android
+            // Vocaliza o veredito (MESCLAR/ACEITAR/RECUSAR + motivo em 1 frase, sempre estimativa)
             try {
+                val verdict = adviseAndPublish(offer.id, rd.financials.payoutBrl, rd.financials.totalDistanceKm)
                 OfferTextToSpeechEngine.getInstance(applicationContext).speak(
-                    rd.voiceAlert.text,
+                    verdict.voiceText,
                     android.speech.tts.TextToSpeech.QUEUE_FLUSH
                 )
             } catch (e: Exception) {
@@ -430,6 +441,16 @@ class AppNotificationListenerService : NotificationListenerService() {
             Log.w(TAG, "Falha no feedback tátil legado: ${e.message}")
         }
 
+        try {
+            val verdict = adviseAndPublish("notif_fallback", value, distanceKm)
+            OfferTextToSpeechEngine.getInstance(applicationContext).speak(
+                verdict.voiceText,
+                android.speech.tts.TextToSpeech.QUEUE_FLUSH
+            )
+        } catch (e: Exception) {
+            Log.w(TAG, "Falha ao falar veredito: ${e.message}")
+        }
+
         // Decisão Neural preliminar com base nas metas do condutor
         val decision = NeuralDecision(
             if (isAccept) RadarDecision.ACCEPT else RadarDecision.DECLINE,
@@ -452,6 +473,17 @@ class AppNotificationListenerService : NotificationListenerService() {
         _interceptedOffersCount.value += 1
 
         Log.d(TAG, "Oferta interceptada de $appName: R$ $value | $distanceKm km | R$ $gainPerKm/km -> Decisão: ${decision.decision}")
+    }
+
+    /**
+     * Calcula o veredito e publica para o HUD. A notificação só traz valor e km (sem coordenadas reais),
+     * então a geometria vai null: MESCLAR só aparece quando houver rota ativa + coordenadas reais.
+     */
+    private fun adviseAndPublish(orderId: String, payoutBrl: Double, distanceKm: Double): AdvisorResult {
+        val result = mergeAdvisor.advise(AdvisorOffer(orderId, payoutBrl, distanceKm), ActiveRouteHolder.current)
+        _lastVerdict.value = result
+        Log.i(TAG, "Veredito (estimativa): ${result.verdict} | ${result.reason}")
+        return result
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification?) {

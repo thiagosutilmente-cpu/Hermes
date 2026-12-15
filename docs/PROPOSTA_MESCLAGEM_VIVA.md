@@ -1,6 +1,6 @@
 # Proposta — Mesclagem Viva
 
-Status: Fase 0 e Fase 1 implementadas (commit local). Fases 2+ pendentes.
+Status: Fases 0, 1 e 2 implementadas (commits locais, sem push). Fases 3+ pendentes.
 
 ## Problema
 A mesclagem atual mistura cálculo real com catálogo fictício, números fixos (QS 98%, 89% de chance,
@@ -35,7 +35,22 @@ Kotlin puro, sem Android/Compose, testável em JVM.
   atraso imposto a pedidos já em rota e violação **nova** de prazo. Veredito ACCEPT/MARGINAL/REJECT +
   `confidence` (qualidade dos dados, não chance de sucesso) + motivos.
 
+## Fase 2 — Núcleo ligado ao Radar e à voz (feita, aprovada pelo dono)
+- `merge/MergeAdvisor`: veredito **MESCLAR / ACEITAR / RECUSAR** + motivo em 1 frase, sempre como estimativa.
+  - Rota ativa + coordenadas reais -> `InsertionEvaluator`: ACCEPT = MESCLAR; MARGINAL e REJECT = RECUSAR.
+  - Sem isso -> oferta avulsa pelo `CostModel`: ACEITAR ou RECUSAR. **MESCLAR nunca é dito sem geometria real.**
+- `AppNotificationListenerService`: calcula o veredito (flow `lastVerdict`) e fala `"<Veredito>. <motivo>"` no lugar do
+  `voiceAlert` antigo. Não altera `RadarOffer.neuralDecision` (para não influenciar o Auto-Aceite).
+- **HUD (registro da alteração):** novo `MergeVerdictBanner` (palavra grande + motivo + "Estimativa, não garantia. Você
+  decide."), 1 `item` no topo de `StartupDeliveryCockpitScreen`. Sem botão de ação.
+- Não tocados: checkout/Asaas, `JarvisAccessibilityService`, `UltraProfitAutoAcceptManager`, assinatura.
+
 ## Pendente (não feito)
+0. **Fonte da rota ativa:** `ActiveRouteHolder.current` ninguém preenche; sem pedidos aceitos com coordenadas reais o app
+   só dirá ACEITAR/RECUSAR. Ler isso exige acessibilidade/outra fonte -> **precisa de proposta do dono**.
+   Também: o listener ainda sintetiza coordenadas de destino para o `DeepOrderPoolMergingEngine` (não são reais).
+   Também: `MainActivity` (observador de notificações) ainda fala via `voiceManager.announceNewOffer` e ainda tem o caminho
+   Auto-Aceite (padrão desligado) -> possível voz duplicada e conflito com "nunca aceita sozinho".
 1. Migrar `HybridParcelPassengerEngine`, `AngularProximityKitchenMergingOptimizer`, `MergedDeliverySearchEngine`
    e `FuelProfitCalculator` para o `CostModel` único.
 2. Ligar `InsertionEvaluator` a ofertas reais (Radar) e à voz; hoje o núcleo não é chamado pelo app.
