@@ -21,7 +21,7 @@ data class SubDeliveryOrder(
 )
 
 /**
- * Ponto de Sincronização 4D de Cozinha (Zero Espera no Balcão)
+ * Ponto de Sincronização 4D de Cozinha (estimativa de espera no balcão)
  */
 data class KitchenSyncPoint(
     val restaurant: String,
@@ -38,10 +38,10 @@ data class HyperQuantumTelemetry(
     val vectorDeviationDegrees: Double = 6.4, // desvio angular da rota natural
     val kitchenSyncPoints: List<KitchenSyncPoint> = emptyList(),
     val fuelSavedMilliliters: Int = 340, // ml de combustível poupados
-    val penaltyRiskPercent: Double = 0.0, // risco de atraso (0.0% = Escudo Anti-Ban)
+    val penaltyRiskPercent: Double = 0.0, // risco de atraso ESTIMADO (0.0 = não estimado; não é garantia)
     val isTriStack: Boolean = false, // Modo Tri-Stack (3 apps simultâneos)
     val inFlightIntercept: Boolean = false, // Interceptação Dinâmica de Voo
-    val aiInsight: String = "Sincronia 4D de Cozinha perfeita: zero minutos de espera na calçada."
+    val aiInsight: String = "Espera estimada no balcão baixa, conforme tempo de preparo informado."
 )
 
 /**
@@ -63,9 +63,9 @@ data class GhostSequencePrediction(
  * (Jarvis Quantum Stacking Engine 4.0)
  * 
  * Inovações sem precedentes:
- * 1. Sincronia 4D de Cozinha em Tempo Real (Kitchen Heatmap & Zero-Wait Balcão)
+ * 1. Sincronia 4D de Cozinha em Tempo Real (Kitchen Heatmap & estimativa de espera no balcão)
  * 2. Interceptação Dinâmica em Voo 360° (In-Flight Vector Intercept sem desvio)
- * 3. Tri-Stack Quântico com Escudo Anti-Ban (3 Apps Simultâneos com SLA 100% Seguro)
+ * 3. Tri-Stack (3 apps) com estimativa de atraso; sem garantia de prazo
  * 4. Telemetria de Combustível Poupado em Mililitros e Ganho Exponencial por Km (R$/km)
  */
 object MergedDeliverySearchEngine {
@@ -80,7 +80,7 @@ object MergedDeliverySearchEngine {
             sourceApp = "Rappi",
             pickupCorridor = "Corredor Paulista ➔ Bela Cintra",
             potentialBonus = 22.50,
-            message = "89% chance de intercepção vetorial Rappi em 3 min sem desvio",
+            message = "Exemplo de demonstração: possível pedido Rappi no mesmo corredor em ~3 min",
             quantumVectorAngle = 4.8,
             targetPlatform = "Rappi + iFood"
         )
@@ -163,7 +163,7 @@ object MergedDeliverySearchEngine {
                     penaltyRiskPercent = 0.0,
                     isTriStack = true,
                     inFlightIntercept = false,
-                    aiInsight = "Tri-Stack Perfeito: 3 coletas alinhadas na mesma quadra com espera zero no balcão e ganho de R$ 10,38/km."
+                    aiInsight = "Tri-Stack estimado: 3 coletas próximas, espera estimada baixa e ganho estimado de R$ 10,38/km."
                 )
             ),
 
@@ -224,7 +224,7 @@ object MergedDeliverySearchEngine {
                     penaltyRiskPercent = 0.0,
                     isTriStack = false,
                     inFlightIntercept = true,
-                    aiInsight = "Intercepção dinâmica sem desvio: segunda coleta a apenas 140m na mesma via. R$ 9,50/km líquido."
+                    aiInsight = "Segunda coleta estimada a ~140m na mesma via. R$ 9,50/km líquido."
                 )
             ),
 
@@ -285,7 +285,7 @@ object MergedDeliverySearchEngine {
                     penaltyRiskPercent = 0.0,
                     isTriStack = false,
                     inFlightIntercept = false,
-                    aiInsight = "Sincronia perfeita de rotas paralelas (Paulista e Al. Santos) com R$ 7,86/km."
+                    aiInsight = "Rotas paralelas estimadas (Paulista e Al. Santos) com R$ 7,86/km."
                 )
             ),
 
@@ -417,6 +417,10 @@ object MergedDeliverySearchEngine {
     /**
      * Gera uma nova entrega mesclada otimizada sob demanda com Telemetria Quântica 4D completa
      */
+    /** Fallback fictício: só retorna stack sintético no Modo Demo; em produção retorna null. */
+    fun demoFallbackStack(isDemoMode: Boolean): RadarOffer? =
+        if (isDemoMode) generateRealtimeMergedStack() else null
+
     fun generateRealtimeMergedStack(preferTriStack: Boolean = false): RadarOffer {
         val isTri = preferTriStack || (1..100).random() <= 35 // 35% de chance de Tri-Stack Quântico
 
@@ -525,7 +529,7 @@ object MergedDeliverySearchEngine {
                     penaltyRiskPercent = 0.0,
                     isTriStack = true,
                     inFlightIntercept = false,
-                    aiInsight = "Tri-Stack 4D ativado: R$ ${String.format(Locale("pt", "BR"), "%.2f", totalVal / distTotal)}/km com zero minutos perdidos na calçada."
+                    aiInsight = "Tri-Stack 4D ativado: R$ ${String.format(Locale("pt", "BR"), "%.2f", totalVal / distTotal)}/km com pouca espera estimada."
                 )
             )
         }
@@ -618,7 +622,7 @@ object MergedDeliverySearchEngine {
                 penaltyRiskPercent = 0.0,
                 isTriStack = false,
                 inFlightIntercept = inFlight,
-                aiInsight = if (inFlight) "Intercepção vetorial em voo: pedido interceptado a 250m do curso atual sem desvio." else "Sincronia de Cozinha 4D: tempo de espera na calçada zero."
+                aiInsight = if (inFlight) "Segundo pedido estimado a ~250m do curso atual." else "Espera estimada no balcão baixa."
             )
         )
     }
@@ -964,7 +968,7 @@ object MergedDeliverySearchEngine {
                 penaltyRiskPercent = 0.0,
                 isTriStack = isTri,
                 inFlightIntercept = true,
-                aiInsight = "Sincronia 4D com Zero Espera de Balcão e Escudo Anti-Ban ativo."
+                aiInsight = "Estimativa: espera baixa no balcão. Resultado real depende da cozinha e do trânsito."
             )
         } else {
             null

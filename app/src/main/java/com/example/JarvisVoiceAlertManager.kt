@@ -171,7 +171,7 @@ object JarvisVoiceAlertManager {
 
         val (action, score, reason, voiceAlert) = when {
             isBatched -> {
-                val alert = "Rota dupla! Adicional de R$ ${formatMoney(payoutBrl)} por ${formatKm(distanceKm)} km. Renda extra garantida."
+                val alert = "Rota dupla! Adicional de R$ ${formatMoney(payoutBrl)} por ${formatKm(distanceKm)} km. Renda extra estimada."
                 DecisionTuple("BATCH", 90, "Corrida no mesmo eixo com baixo desvio de rota.", alert)
             }
             ratePerKm >= 1.80 && estimatedHourlyRate >= 30.0 -> {

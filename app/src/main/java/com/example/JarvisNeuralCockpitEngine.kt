@@ -415,7 +415,7 @@ object JarvisNeuralCockpitEngine {
                 when (action) {
                     "ACCEPT" -> "Atenção soldado! Oferta de elite: R$ $rateFmt o quilômetro. Aceitar missão imediatamente!"
                     "BATCH" -> "Comboio tático liberado! Dupla entrega em rota otimizada. Proceder com avanço!"
-                    else -> "Soldado, recuse essa missão! Prejuízo de combustível garantido. Aguarde a próxima."
+                    else -> "Soldado, recuse essa missão! Prejuízo de combustível provável. Aguarde a próxima."
                 }
             }
             VoiceAlertStyle.STANDARD -> {

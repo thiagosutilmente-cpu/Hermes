@@ -332,7 +332,7 @@ class OfferTextToSpeechEngine private constructor(private val context: Context) 
      * @param isGoodDeal Sinalização algorítmica de rentabilidade (Verde/Alta vs Vermelho/Baixa)
      * @param hasDualRoute Indica se há pedido sobreposto na mesma rota
      * @param dualRouteAppName Nome do app compatível para rota dupla
-     * @param dualRouteExtraGain Valor adicional garantido na rota dupla
+     * @param dualRouteExtraGain Valor adicional estimado na rota dupla
      */
     fun speakOfferSummary(
         appName: String,
@@ -592,7 +592,7 @@ class OfferTextToSpeechEngine private constructor(private val context: Context) 
      */
     fun speakAcceptance(restaurant: String, value: Double) {
         val valFormatted = formatSpokenCurrency(value)
-        speak("Corrida aceita no $restaurant. Mais $valFormatted garantidos! Boa viagem.", TextToSpeech.QUEUE_FLUSH)
+        speak("Corrida aceita no $restaurant. Mais $valFormatted estimados! Boa viagem.", TextToSpeech.QUEUE_FLUSH)
     }
 
     /**

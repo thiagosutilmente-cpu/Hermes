@@ -160,7 +160,7 @@ fun DualSplitWindowSimulatorCard(
                 isApproved = true,
                 badgeLabel = "🟡 DESVIO MODERADO (+650m)",
                 badgeColor = Color(0xFFFFB800),
-                reason = "Ruas paralelas na mesma região gastronômica. Desvio aceitável de 3 min extras sem violar o SLA de comida quente."
+                reason = "Ruas paralelas na mesma região gastronômica. Desvio aceitável de 3 min extras com pouco impacto estimado na comida quente."
             ),
             SplitScenario(
                 id = 3,

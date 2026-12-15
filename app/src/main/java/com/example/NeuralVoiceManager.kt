@@ -158,7 +158,7 @@ class NeuralVoiceManager(private val context: Context) : TextToSpeech.OnInitList
      */
     fun announceAccept(restaurant: String, value: Double) {
         val formattedVal = String.format(Locale.GERMANY, "%.2f", value).replace(".", ",")
-        speak("Corrida aceita no $restaurant. Mais $formattedVal reais garantidos. Abrindo rota no mapa.")
+        speak("Corrida aceita no $restaurant. Mais $formattedVal reais estimados. Abrindo rota no mapa.")
     }
 
     /**

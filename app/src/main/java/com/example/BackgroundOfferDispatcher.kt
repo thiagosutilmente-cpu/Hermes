@@ -70,8 +70,8 @@ object BackgroundOfferDispatcher {
                     continue
                 }
 
-                val newOffer = LiveDispatchSimulator.generateNextOffer()
-                processIncomingOffer(context, localNotificationManager, newOffer)
+                // Fase 0: sem ofertas simuladas em produção; somente ofertas reais
+                // chegam via AppNotificationListenerService (coletor acima).
             }
         }
     }

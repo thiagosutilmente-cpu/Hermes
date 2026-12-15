@@ -1184,13 +1184,13 @@ fun RadarDeliveryDashboard(
                         policy = filterCriteria.categoryMergingPolicy,
                         vehicleProfile = filterCriteria.vehicleCargoProfile
                     ).firstOrNull()
-                        ?: MergedDeliverySearchEngine.generateRealtimeMergedStack()
-                    if (!offersList.any { it.id == newMerged.id }) {
+                        ?: MergedDeliverySearchEngine.demoFallbackStack(isDemoModeEnabled)
+                    if (newMerged != null && !offersList.any { it.id == newMerged.id }) {
                         offersList.add(0, newMerged)
                     }
                     filterCriteria = filterCriteria.copy(onlyMultiStack = true)
                     FilterPreferencesManager.saveCriteria(context, filterCriteria)
-                    voiceManager?.speak("Varredura neural concluída. Entrega mesclada com alta sinergia identificada.")
+                    voiceManager?.speak((if (newMerged != null) "Varredura neural concluída. Entrega mesclada possível, confira antes de aceitar." else "Nenhuma combinação encontrada nas ofertas reais agora."))
                 }
                 VoiceActionCommand.FILTER_RAIN_PRESET -> {
                     HapticFeedbackHelper.vibrateSuccess(context)
@@ -2063,13 +2063,13 @@ fun RadarDeliveryDashboard(
                         policy = filterCriteria.categoryMergingPolicy,
                         vehicleProfile = filterCriteria.vehicleCargoProfile
                     ).firstOrNull()
-                        ?: MergedDeliverySearchEngine.generateRealtimeMergedStack()
-                    if (!offersList.any { it.id == newMerged.id }) {
+                        ?: MergedDeliverySearchEngine.demoFallbackStack(isDemoModeEnabled)
+                    if (newMerged != null && !offersList.any { it.id == newMerged.id }) {
                         offersList.add(0, newMerged)
                     }
                     filterCriteria = filterCriteria.copy(onlyMultiStack = true)
                     if (isVoiceEnabled && voiceManager != null) {
-                        voiceManager.speak("Varredura de entregas mescladas concluída! Nova combinação de alta sinergia identificada.")
+                        voiceManager.speak((if (newMerged != null) "Varredura de entregas mescladas concluída! Nova combinação possível, confira antes de aceitar." else "Nenhuma combinação encontrada nas ofertas reais agora."))
                     }
                 },
                 onOpenAdvancedSettings = { showFilterSettingsScreen = true }
@@ -3187,13 +3187,13 @@ fun RadarDeliveryDashboard(
                                     policy = filterCriteria.categoryMergingPolicy,
                                     vehicleProfile = filterCriteria.vehicleCargoProfile
                                 ).firstOrNull()
-                                    ?: MergedDeliverySearchEngine.generateRealtimeMergedStack()
-                                if (!offersList.any { it.id == newMerged.id }) {
+                                    ?: MergedDeliverySearchEngine.demoFallbackStack(isDemoModeEnabled)
+                                if (newMerged != null && !offersList.any { it.id == newMerged.id }) {
                                     offersList.add(0, newMerged)
                                 }
                                 filterCriteria = filterCriteria.copy(onlyMultiStack = true, searchQuery = "")
                                 if (isVoiceEnabled && voiceManager != null) {
-                                    voiceManager.speak("Varredura de entregas mescladas concluída! Nova combinação de alta sinergia identificada.")
+                                    voiceManager.speak((if (newMerged != null) "Varredura de entregas mescladas concluída! Nova combinação possível, confira antes de aceitar." else "Nenhuma combinação encontrada nas ofertas reais agora."))
                                 }
                             },
                             colors = ButtonDefaults.buttonColors(containerColor = NeonGreen),
@@ -3206,7 +3206,7 @@ fun RadarDeliveryDashboard(
                 }
             } else {
                 // Banner da Ghost Sequence exibido quando há interesse ou presença de entregas mescladas
-                if (filterCriteria.onlyMultiStack || displayedOffers.any { it.isMultiStack }) {
+                if (isDemoModeEnabled && (filterCriteria.onlyMultiStack || displayedOffers.any { it.isMultiStack })) {
                     item(key = "ghost_sequence_predictor_banner") {
                         GhostSequencePredictorBanner(
                             onTriggerSearch = {
@@ -3217,8 +3217,8 @@ fun RadarDeliveryDashboard(
                                     policy = filterCriteria.categoryMergingPolicy,
                                     vehicleProfile = filterCriteria.vehicleCargoProfile
                                 ).firstOrNull()
-                                    ?: MergedDeliverySearchEngine.generateRealtimeMergedStack()
-                                if (!offersList.any { it.id == newMerged.id }) {
+                                    ?: MergedDeliverySearchEngine.demoFallbackStack(isDemoModeEnabled)
+                                if (newMerged != null && !offersList.any { it.id == newMerged.id }) {
                                     offersList.add(0, newMerged)
                                 }
                                 filterCriteria = filterCriteria.copy(onlyMultiStack = true)
@@ -4461,7 +4461,7 @@ fun OfferCard(
                                     Text(text = "🌌", fontSize = 12.sp)
                                     Spacer(modifier = Modifier.width(5.dp))
                                     Text(
-                                        text = "JARVIS QUANTUM 4D • QS ${telemetry.quantumScore}%",
+                                        text = "SINERGIA ESTIMADA • ${telemetry.quantumScore}%",
                                         color = Color(0xFF00E5FF),
                                         fontSize = 10.5.sp,
                                         fontWeight = FontWeight.Black,
@@ -4476,7 +4476,7 @@ fun OfferCard(
                                         .padding(horizontal = 6.dp, vertical = 2.dp)
                                 ) {
                                     Text(
-                                        text = "🛡️ ESCUDO ANTI-BAN 100%",
+                                        text = "📊 ESTIMATIVA, NÃO GARANTIA",
                                         color = Color(0xFF00E5FF),
                                         fontSize = 8.5.sp,
                                         fontWeight = FontWeight.Black
@@ -4501,7 +4501,7 @@ fun OfferCard(
                                 ) {
                                     Column {
                                         Text("⏱️ BALCÃO", color = TextMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
-                                        Text("Zero Espera", color = NeonGreen, fontSize = 9.5.sp, fontWeight = FontWeight.Black)
+                                        Text("Espera estimada baixa", color = NeonGreen, fontSize = 9.5.sp, fontWeight = FontWeight.Black)
                                     }
                                 }
                                 // 2. Desvio Vetorial
@@ -4527,7 +4527,7 @@ fun OfferCard(
                                 ) {
                                     Column {
                                         Text("⛽ POUPADO", color = TextMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
-                                        Text("-${telemetry.fuelSavedMilliliters} ml", color = Color(0xFFFFD700), fontSize = 9.5.sp, fontWeight = FontWeight.Black)
+                                        Text("~-${telemetry.fuelSavedMilliliters} ml (est.)", color = Color(0xFFFFD700), fontSize = 9.5.sp, fontWeight = FontWeight.Black)
                                     }
                                 }
                             }

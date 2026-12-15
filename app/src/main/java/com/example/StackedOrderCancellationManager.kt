@@ -388,8 +388,15 @@ object StackedOrderCancellationManager {
                 neuralDecision = NeuralDecision(decision = "accept", confidence = 0.90, reason = "Ativa em rota")
             )
         } else {
-            // Fallback para stack demonstrativo se nenhum encontrado
-            MergedDeliverySearchEngine.getCuratedMergedStacks().first()
+            // Sem oferta correspondente: oferta neutra com o alvo real, sem valores inventados
+            RadarOffer(
+                id = "cancel_unmatched_${targetRestaurantOrApp.hashCode()}",
+                appName = targetRestaurantOrApp,
+                restaurant = targetRestaurantOrApp,
+                value = 0.0,
+                distanceKm = 0.0,
+                isMultiStack = false
+            )
         }
 
         return processSubOrderCancellation(context, offerToCancel, targetRestaurantOrApp)

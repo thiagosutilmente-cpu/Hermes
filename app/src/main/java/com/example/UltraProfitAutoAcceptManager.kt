@@ -23,7 +23,7 @@ import java.util.UUID
  * Critérios pré-definidos de lucratividade para a Resposta Automática (Auto-Aceite).
  */
 data class AutoAcceptCriteria(
-    val isEnabled: Boolean = true,
+    val isEnabled: Boolean = false,
     val minGainPerKm: Double = 4.50, // Padrão de R$ 4,50/km (acima da média das plataformas)
     val minValueBrl: Double = 16.00, // Valor mínimo da corrida em R$
     val maxDistanceKm: Double = 5.5, // Distância máxima aceitável em km
@@ -400,7 +400,7 @@ class UltraProfitAutoAcceptManager private constructor(private val context: Cont
 
     private fun loadCriteriaFromPrefs(): AutoAcceptCriteria {
         return AutoAcceptCriteria(
-            isEnabled = prefs.getBoolean(KEY_ENABLED, true),
+            isEnabled = prefs.getBoolean(KEY_ENABLED, false),
             minGainPerKm = prefs.getFloat(KEY_MIN_GAIN_KM, 4.50f).toDouble(),
             minValueBrl = prefs.getFloat(KEY_MIN_VALUE, 16.00f).toDouble(),
             maxDistanceKm = prefs.getFloat(KEY_MAX_DISTANCE, 5.5f).toDouble(),

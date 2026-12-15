@@ -201,7 +201,7 @@ fun AssistedDualRouteCard(
                             modifier = Modifier.size(12.dp)
                         )
                         Text(
-                            text = if (isPaidSubscriber) "SLA ${opportunity.slaProtectionScore}% SEGURO" else "LIBERE NO PLANO",
+                            text = if (isPaidSubscriber) "ROTA DUPLA • estimativa" else "LIBERE NO PLANO",
                             color = if (isPaidSubscriber) Color(0xFF34D399) else Color(0xFFFFB800),
                             fontWeight = FontWeight.Bold,
                             fontSize = 10.sp
