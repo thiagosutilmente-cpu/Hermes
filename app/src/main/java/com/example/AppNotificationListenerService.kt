@@ -19,7 +19,11 @@ import kotlinx.coroutines.launch
 import com.example.merge.ActiveRouteHolder
 import com.example.merge.AdvisorOffer
 import com.example.merge.AdvisorResult
+import com.example.merge.FlagStore
+import com.example.merge.IntervalEngine
 import com.example.merge.MergeAdvisor
+import com.example.merge.ShadowSwitch
+import com.example.merge.ShadowedAdvisor
 import java.util.Locale
 import java.util.regex.Pattern
 
@@ -66,6 +70,12 @@ class AppNotificationListenerService : NotificationListenerService() {
         val lastVerdict: StateFlow<AdvisorResult?> = _lastVerdict.asStateFlow()
 
         private val mergeAdvisor = MergeAdvisor()
+        // E3.5: sombra do motor novo. Só observa; o veredito exibido continua sendo o do MergeAdvisor.
+        @Volatile private var shadowStore: FlagStore = object : FlagStore { override fun get(key: String): Boolean? = null }
+        private val shadowedAdvisor = ShadowedAdvisor(
+            mergeAdvisor, IntervalEngine()::evaluate,
+            switch = { try { ShadowSwitch.isEnabled(shadowStore) } catch (_: Throwable) { false } }
+        )
 
         private val _interceptedOffersCount = MutableStateFlow(0)
         val interceptedOffersCount: StateFlow<Int> = _interceptedOffersCount.asStateFlow()
@@ -473,7 +483,11 @@ class AppNotificationListenerService : NotificationListenerService() {
      * então a geometria vai null: MESCLAR só aparece quando houver rota ativa + coordenadas reais.
      */
     private fun adviseAndPublish(orderId: String, payoutBrl: Double, distanceKm: Double?): AdvisorResult {
-        val result = mergeAdvisor.advise(AdvisorOffer(orderId, payoutBrl, distanceKm), ActiveRouteHolder.current)
+        shadowStore = object : FlagStore {
+            // Erro ao ler a chave = sombra desligada (kill).
+            override fun get(key: String): Boolean? = try { getSharedPreferences("shadow_prefs", MODE_PRIVATE).getBoolean(key, false) } catch (_: Throwable) { true }
+        }
+        val result = shadowedAdvisor.advise(AdvisorOffer(orderId, payoutBrl, distanceKm), ActiveRouteHolder.current)
         _lastVerdict.value = result
         Log.i(TAG, "Veredito (estimativa): ${result.verdict} | ${result.reason}")
         return result
