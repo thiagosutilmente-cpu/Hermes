@@ -82,6 +82,12 @@ class JarvisAccessibilityService : AccessibilityService() {
             RouteLiveBridge.reset("erro ao ler tela de navegação")
         }
 
+        // E2 - leitura versionada do cartão do Rappi: SOMENTE texto, com consentimento e kill switch. Falha => silêncio.
+        if (RappiScreenReadBridge.isRappiPackage(packageName)) {
+            try { RappiScreenReadBridge.onScreenTexts(applicationContext, packageName, textNodes) }
+            catch (_: Throwable) { RappiScreenReadBridge.clear() }
+        }
+
         // 0. Detecção Crítica de Cancelamento de Pedido na Tela do App Parceiro (Multi-Stack Dissolution)
         val cancellationKeywords = listOf(
             "pedido cancelado",

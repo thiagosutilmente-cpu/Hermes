@@ -2129,6 +2129,11 @@ fun RadarDeliveryDashboard(
                     AudioRouteAlertControlCard()
                 }
 
+                // E2: consentimento revogável da leitura de tela do Rappi (desligado por padrão)
+                item(key = "rappi_screen_read_consent_card") {
+                    RappiScreenReadConsentCard()
+                }
+
                 // Geofencing Dinâmico Adaptativo (Raio Ajustável por Velocidade e Densidade Gastronômica)
                 item(key = "dynamic_geofencing_control_card") {
                     DynamicGeofencingControlCard()
