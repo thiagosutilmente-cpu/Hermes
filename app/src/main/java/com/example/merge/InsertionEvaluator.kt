@@ -110,6 +110,15 @@ class InsertionEvaluator(
         )
     }
 
+    /**
+     * E3: decisão em intervalos (3 zonas) com enumeração exaustiva do par coleta-entrega.
+     * O [evaluate] acima continua igual (compatibilidade); este é o caminho que só diz MESCLAR em zona VERDE.
+     */
+    fun evaluateIntervals(
+        route: LiveRoute, offer: IntervalOffer,
+        engine: IntervalEngine = IntervalEngine(cost = cost)
+    ): IntervalResult = engine.evaluate(route, offer)
+
     private class Candidate(
         val pickupIdx: Int, val dropIdx: Int, val est: RouteEstimate,
         val addedKm: Double, val delay: Double, val violates: Boolean
