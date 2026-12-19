@@ -20,17 +20,24 @@ data class GeoPoint(val lat: Double, val lng: Double) {
 
 enum class StopType { PICKUP, DROPOFF }
 
+/** De onde veio a parada da rota viva. null = desconhecido (o [ActiveRouteHolder] recusa). */
+enum class StopSource { SCREEN_POST_ACCEPT, MANUAL }
+
 /**
  * Parada da rota viva.
  * @param promisedByMinute prazo prometido ao cliente, em minutos a partir de agora (null = desconhecido).
  * @param readyInMinutes   minutos até o pedido ficar pronto (só para PICKUP; null = desconhecido).
+ * @param source     origem da parada (leitura de tela pós-aceite ou manual).
+ * @param confidence 0.0..1.0 — qualidade do dado (leitura+geocodificação ou digitação), não chance de sucesso.
  */
 data class Stop(
     val orderId: String,
     val type: StopType,
     val point: GeoPoint,
     val promisedByMinute: Double? = null,
-    val readyInMinutes: Double? = null
+    val readyInMinutes: Double? = null,
+    val source: StopSource? = null,
+    val confidence: Double = 0.0
 )
 
 /** Parâmetros de deslocamento: velocidade média e fator de rua sobre a linha reta. */

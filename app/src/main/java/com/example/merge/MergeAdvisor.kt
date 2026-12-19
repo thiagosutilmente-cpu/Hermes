@@ -10,7 +10,8 @@ enum class AdvisorVerdict(val spoken: String) { MESCLAR("Mesclar"), ACEITAR("Ace
 data class AdvisorOffer(
     val orderId: String,
     val payoutBrl: Double,
-    val distanceKm: Double,
+    /** null = distância NÃO lida. Nunca preencha com número chutado. */
+    val distanceKm: Double?,
     val pickup: GeoPoint? = null,
     val dropoff: GeoPoint? = null,
     val readyInMinutes: Double? = null,
@@ -77,12 +78,13 @@ class MergeAdvisor(
     }
 
     private fun standalone(o: AdvisorOffer, hadRoute: Boolean): AdvisorResult {
-        if (o.payoutBrl <= 0.0 || o.distanceKm <= 0.0 || !o.distanceKm.isFinite()) {
+        val km = o.distanceKm
+        if (o.payoutBrl <= 0.0 || km == null || km <= 0.0 || !km.isFinite()) {
             return AdvisorResult(AdvisorVerdict.RECUSAR, "Não consegui ler valor e distância direito, confira na tela.", 0.0, 0.2, false)
         }
-        val minutes = o.distanceKm / travel.avgSpeedKmh * 60.0
-        val net = o.payoutBrl - cost.cost(o.distanceKm, minutes)
-        val perKm = net / o.distanceKm
+        val minutes = km / travel.avgSpeedKmh * 60.0
+        val net = o.payoutBrl - cost.cost(km, minutes)
+        val perKm = net / km
         // Sem coordenadas não dá para provar mesclagem; confiança menor, e isso é dito.
         val conf = if (hadRoute) 0.5 else 0.6
         return if (net >= policy.minNetBrl && perKm >= policy.minNetPerKm) {
@@ -98,12 +100,4 @@ class MergeAdvisor(
     }
 
     private fun brl(v: Double): String = "R$ " + String.format(java.util.Locale("pt", "BR"), "%.2f", v)
-}
-
-/**
- * Rota ativa do entregador. Hoje NINGUÉM a preenche (precisa de fonte real de pedidos aceitos com
- * coordenadas; ver docs/PROPOSTA_MESCLAGEM_VIVA.md). Enquanto null, o Radar nunca diz MESCLAR.
- */
-object ActiveRouteHolder {
-    @Volatile var current: LiveRoute? = null
 }

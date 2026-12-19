@@ -75,6 +75,13 @@ class JarvisAccessibilityService : AccessibilityService() {
 
         if (textNodes.isEmpty()) return
 
+        // E1 - rota viva: SOMENTE leitura de texto. Nunca clica; qualquer erro/dúvida esvazia a rota.
+        try {
+            RouteLiveBridge.onScreenTexts(applicationContext, textNodes)
+        } catch (_: Exception) {
+            RouteLiveBridge.reset("erro ao ler tela de navegação")
+        }
+
         // 0. Detecção Crítica de Cancelamento de Pedido na Tela do App Parceiro (Multi-Stack Dissolution)
         val cancellationKeywords = listOf(
             "pedido cancelado",
@@ -341,14 +348,8 @@ class JarvisAccessibilityService : AccessibilityService() {
                             it.contains("Bairro", true)
                         } ?: "Destino de Entrega"
 
-                        val currentGps = LocationService.globalLocationState.value
-                        val pLat = if (currentGps.latitude != 0.0) currentGps.latitude else -23.561684
-                        val pLng = if (currentGps.longitude != 0.0) currentGps.longitude else -46.655981
-
-                        // Projeta coordenadas de destino consistentes com a distância em km do card (evita erro Haversine de 0.0, 0.0)
-                        val deltaDeg = (distDouble * 0.0065).coerceIn(0.004, 0.08)
-                        val dLat = pLat + deltaDeg * 0.72
-                        val dLng = pLng + deltaDeg * 0.69
+                        // E1: o card só traz texto, nunca coordenada real. NÃO sintetizar ponto:
+                        // pickup/dropoff ficam NaN (padrão de ScreenPoolOffer) e o motor descarta a mesclagem.
 
                         val offerCategory = OfferCategoryClassifier.classify(
                             packageName = packageName,
@@ -367,10 +368,6 @@ class JarvisAccessibilityService : AccessibilityService() {
                                 dropoffAddress = drop,
                                 value = valDouble,
                                 distanceKm = distDouble,
-                                pickupLat = pLat,
-                                pickupLng = pLng,
-                                dropoffLat = dLat,
-                                dropoffLng = dLng,
                                 category = offerCategory
                             )
                         )
@@ -442,6 +439,7 @@ class JarvisAccessibilityService : AccessibilityService() {
     }
 
     override fun onUnbind(intent: Intent?): Boolean {
+        RouteLiveBridge.reset("serviço de acessibilidade desligado")
         instance = null
         isServiceRunning = false
         _latestDetectedOffer.value = null
@@ -454,6 +452,7 @@ class JarvisAccessibilityService : AccessibilityService() {
 
     override fun onDestroy() {
         super.onDestroy()
+        RouteLiveBridge.reset("serviço de acessibilidade destruído")
         instance = null
         isServiceRunning = false
         _latestDetectedOffer.value = null

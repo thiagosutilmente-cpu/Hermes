@@ -267,17 +267,18 @@ class AppNotificationListenerService : NotificationListenerService() {
         }
 
         // 2. Extração da Distância Total (km ou metros)
-        var distanceKm = 1.0
+        // null = distância NÃO lida. Nunca assumir número (E1): o MergeAdvisor recusa/degrada quando não lê.
+        var distanceKm: Double? = null
         val distMatcher = DISTANCE_REGEX.matcher(fullText)
         if (distMatcher.find()) {
-            val rawDist = distMatcher.group(1)?.replace(",", ".") ?: "1.0"
-            distanceKm = rawDist.toDoubleOrNull() ?: 1.0
+            val rawDist = distMatcher.group(1)?.replace(",", ".")
+            distanceKm = rawDist?.toDoubleOrNull()?.takeIf { it > 0.0 && it.isFinite() }
         } else {
             // Suporte para coletas e entregas curtas expressas em metros (ex: 800m ou 500 metros)
             val metersMatcher = METERS_REGEX.matcher(fullText)
             if (metersMatcher.find()) {
-                val meters = metersMatcher.group(1)?.toDoubleOrNull() ?: 1000.0
-                distanceKm = (meters / 1000.0).coerceAtLeast(0.1)
+                val meters = metersMatcher.group(1)?.toDoubleOrNull()
+                distanceKm = meters?.takeIf { it > 0.0 && it.isFinite() }?.let { (it / 1000.0).coerceAtLeast(0.1) }
             }
         }
 
@@ -300,7 +301,7 @@ class AppNotificationListenerService : NotificationListenerService() {
         }
 
         // 3.B. Filtro Anti-Duplicata Inteligente com Janela de Resfriamento (12s)
-        val fingerprint = "${pkg}_${(value * 100).toInt()}_${(distanceKm * 10).toInt()}_${restaurantName.take(15).trim()}"
+        val fingerprint = "${pkg}_${(value * 100).toInt()}_${((distanceKm ?: 0.0) * 10).toInt()}_${restaurantName.take(15).trim()}"
         if (isDuplicateOffer(fingerprint)) {
             _blockedDuplicatesCount.value += 1
             Log.d(TAG, "🛡️ [FILTRO ANTI-DUPLICATA] Notificação repetida descartada silenciosamente: $appName - R$ $value (${_blockedDuplicatesCount.value} duplicatas evitadas)")
@@ -340,11 +341,7 @@ class AppNotificationListenerService : NotificationListenerService() {
 
             // Alimenta o motor de Mesclagem Profunda para cruzamento imediato com outras ofertas abertas
             try {
-                val locNow = LocationService.globalLocationState.value
-                val pLat = if (locNow.latitude != 0.0) locNow.latitude else -23.561684
-                val pLng = if (locNow.longitude != 0.0) locNow.longitude else -46.655981
-                val delta = (rd.financials.totalDistanceKm * 0.0065).coerceIn(0.004, 0.08)
-
+                // E1: notificação não traz coordenadas reais. Sem pickup/dropoff (ficam NaN e o motor recusa).
                 val poolOffer = ScreenPoolOffer(
                     appName = rd.platform,
                     packageName = pkg,
@@ -353,10 +350,6 @@ class AppNotificationListenerService : NotificationListenerService() {
                     dropoffAddress = "Destino Push",
                     value = rd.financials.payoutBrl,
                     distanceKm = rd.financials.totalDistanceKm,
-                    pickupLat = pLat,
-                    pickupLng = pLng,
-                    dropoffLat = pLat + delta * 0.72,
-                    dropoffLng = pLng + delta * 0.69,
                     category = offerCategory
                 )
                 DeepOrderPoolMergingEngine.getInstance(applicationContext).ingestPoolOffers(rd.platform, listOf(poolOffer))
@@ -426,14 +419,14 @@ class AppNotificationListenerService : NotificationListenerService() {
         }
 
         // Fallback legado se a notificação não tiver o formato completo
-        val gainPerKm = if (distanceKm > 0) value / distanceKm else value
-        val isAccept = gainPerKm >= 3.0
+        val gainPerKm = if (distanceKm != null && distanceKm > 0.0) value / distanceKm else 0.0
+        val isAccept = distanceKm != null && gainPerKm >= 3.0
 
         // Dispara assinatura tátil para a notificação de fallback
         try {
             HapticFeedbackEngine.getInstance(applicationContext).classifyAndVibrate(
                 payout = value,
-                distanceKm = distanceKm,
+                distanceKm = distanceKm ?: 0.0, // 0.0 = não lida (sentinela de exibição, não é distância assumida)
                 isAutoRejected = !isAccept,
                 platform = appName
             )
@@ -454,7 +447,7 @@ class AppNotificationListenerService : NotificationListenerService() {
         // Decisão Neural preliminar com base nas metas do condutor
         val decision = NeuralDecision(
             if (isAccept) RadarDecision.ACCEPT else RadarDecision.DECLINE,
-            if (isAccept) "Ganho excelente: R$ ${String.format(Locale.US, "%.2f", gainPerKm)}/km" else "Abaixo do piso",
+            if (isAccept) "Ganho excelente: R$ ${String.format(Locale.US, "%.2f", gainPerKm)}/km" else if (distanceKm == null) "Distância não lida" else "Abaixo do piso",
             if (isAccept) 0.96 else 0.45
         )
 
@@ -463,7 +456,7 @@ class AppNotificationListenerService : NotificationListenerService() {
             appName = appName,
             restaurant = restaurantName,
             value = value,
-            distanceKm = distanceKm,
+            distanceKm = distanceKm ?: 0.0, // 0.0 = não lida (sentinela de exibição, não é distância assumida)
             timeMinutes = timeMin,
             neuralDecision = decision,
             itemsCount = 1
@@ -479,7 +472,7 @@ class AppNotificationListenerService : NotificationListenerService() {
      * Calcula o veredito e publica para o HUD. A notificação só traz valor e km (sem coordenadas reais),
      * então a geometria vai null: MESCLAR só aparece quando houver rota ativa + coordenadas reais.
      */
-    private fun adviseAndPublish(orderId: String, payoutBrl: Double, distanceKm: Double): AdvisorResult {
+    private fun adviseAndPublish(orderId: String, payoutBrl: Double, distanceKm: Double?): AdvisorResult {
         val result = mergeAdvisor.advise(AdvisorOffer(orderId, payoutBrl, distanceKm), ActiveRouteHolder.current)
         _lastVerdict.value = result
         Log.i(TAG, "Veredito (estimativa): ${result.verdict} | ${result.reason}")

@@ -1,0 +1,98 @@
+package com.example
+
+import android.content.Context
+import android.location.Geocoder
+import com.example.merge.ActiveRouteHolder
+import com.example.merge.AddressResolver
+import com.example.merge.GeoPoint
+import com.example.merge.GpsFix
+import com.example.merge.ManualRouteEntry
+import com.example.merge.NavScreenKind
+import com.example.merge.NavScreenParser
+import com.example.merge.RouteLiveWriter
+import java.util.Locale
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicInteger
+
+/**
+ * Cola Android da rota viva (E1). SOMENTE LEITURA: recebe textos já lidos da tela, nunca toca em botão.
+ * Tudo que é duvidoso esvazia o [ActiveRouteHolder] em vez de guardar rota velha.
+ */
+object RouteLiveBridge {
+    private val executor = Executors.newSingleThreadExecutor { r -> Thread(r, "route-live").apply { isDaemon = true } }
+    private val generation = AtomicInteger(0)
+    private const val RETRY_SAME_SCREEN_MS = 20_000L
+    @Volatile private var lastKey: String? = null
+    @Volatile private var lastAttemptMs: Long = 0L
+
+    /** Posição só se o GPS é real (rastreio ligado, precisão medida, recente). Nunca o ponto padrão. */
+    fun realPosition(): GeoPoint? {
+        val s = LocationService.globalLocationState.value
+        val real = GpsFix.isReal(s.isTracking, s.accuracyMeters, System.currentTimeMillis() - s.lastUpdateTimeMillis)
+        if (!real || (s.latitude == 0.0 && s.longitude == 0.0)) return null
+        return GeoPoint(s.latitude, s.longitude)
+    }
+
+    private fun geocoder(context: Context): AddressResolver {
+        val app = context.applicationContext
+        return AddressResolver { address ->
+            try {
+                if (!Geocoder.isPresent()) null else {
+                    @Suppress("DEPRECATION")
+                    val r = Geocoder(app, Locale("pt", "BR")).getFromLocationName(address, 1)
+                    r?.firstOrNull()?.let { GeoPoint(it.latitude, it.longitude) }
+                }
+            } catch (_: Exception) { null }
+        }
+    }
+
+    /** Chamado pelo serviço de acessibilidade com os textos lidos da tela. */
+    fun onScreenTexts(context: Context, texts: List<String>) {
+        val parsed = NavScreenParser.parse(texts)
+        when (parsed.kind) {
+            NavScreenKind.DELIVERY_ENDED -> {
+                generation.incrementAndGet()
+                lastKey = null
+                RouteLiveWriter.onScreen(parsed, null, { null })
+            }
+            NavScreenKind.NAV_STOPS -> {
+                val key = parsed.stops.joinToString("|") { "${it.type}:${it.address}" } + "|amb=${parsed.ambiguous}"
+                val now = System.currentTimeMillis()
+                if (key == lastKey && now - lastAttemptMs < RETRY_SAME_SCREEN_MS) return
+                lastKey = key
+                lastAttemptMs = now
+                val gen = generation.get()
+                val base = geocoder(context)
+                val position = realPosition()
+                executor.execute {
+                    // Se a entrega mudou/encerrou enquanto geocodificava, o resolvedor devolve null => esvazia.
+                    val guarded = AddressResolver { a -> if (generation.get() != gen) null else base.resolve(a) }
+                    try { RouteLiveWriter.onScreen(parsed, position, guarded) }
+                    catch (_: Exception) { ActiveRouteHolder.clear("erro ao gravar rota") }
+                }
+            }
+            NavScreenKind.OFFER_CARD, NavScreenKind.UNKNOWN -> Unit // tela de oferta/desconhecida: não mexe
+        }
+    }
+
+    /** Esvazia a rota (serviço desligado, erro, troca de entrega). */
+    fun reset(reason: String) {
+        generation.incrementAndGet()
+        lastKey = null
+        ActiveRouteHolder.clear(reason)
+    }
+
+    /** Último destino lido que não virou rota, para o entregador confirmar parado. */
+    fun suggestion(): String? = RouteLiveWriter.suggestion
+
+    /**
+     * Entrada manual assistida (reserva): entregador PARADO confirma o destino. Fonte MANUAL, mesmo holder.
+     * Chamar fora da thread principal (geocodifica).
+     */
+    fun confirmManualDestination(context: Context, address: String): ManualRouteEntry.Result {
+        val s = LocationService.globalLocationState.value
+        return ManualRouteEntry.confirmDestination(address, realPosition(), s.currentSpeedKmh, geocoder(context))
+    }
+
+    fun clearManual() = ManualRouteEntry.clear()
+}
