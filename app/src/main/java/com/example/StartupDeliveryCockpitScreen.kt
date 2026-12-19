@@ -34,9 +34,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.merge.ManualRouteEntry
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.Locale
 
 // Cores de marca e paleta adaptativa (Night / Modo Sol) agora vivem na fonte única RadarDesignTokens.kt
@@ -908,6 +911,81 @@ private fun StartupCockpitTab(
     onSimulateNewOffer: () -> Unit
 ) {
     val palette = LocalCockpitPalette.current
+    val context = LocalContext.current
+    val manualScope = rememberCoroutineScope()
+    var showManualDestDialog by remember { mutableStateOf(false) }
+    var manualAddressText by remember { mutableStateOf("") }
+    var isConfirmingManualDest by remember { mutableStateOf(false) }
+
+    if (showManualDestDialog) {
+        AlertDialog(
+            onDismissRequest = { if (!isConfirmingManualDest) showManualDestDialog = false },
+            containerColor = palette.surface,
+            title = {
+                Text(
+                    text = "Confirmar destino desta entrega",
+                    fontFamily = PlusJakartaFontFamily,
+                    color = palette.textPrimary,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                OutlinedTextField(
+                    value = manualAddressText,
+                    onValueChange = { manualAddressText = it },
+                    label = { Text("Endereço de destino (somente parado)") },
+                    singleLine = true,
+                    enabled = !isConfirmingManualDest,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("manual_destination_input")
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        if (isConfirmingManualDest) return@Button
+                        isConfirmingManualDest = true
+                        val addr = manualAddressText
+                        manualScope.launch {
+                            val res = withContext(Dispatchers.IO) {
+                                RouteLiveBridge.confirmManualDestination(context, addr)
+                            }
+                            isConfirmingManualDest = false
+                            when (res) {
+                                is ManualRouteEntry.Result.Ok -> {
+                                    showManualDestDialog = false
+                                    Toast.makeText(context, "Destino confirmado na rota ativa.", Toast.LENGTH_SHORT).show()
+                                }
+                                is ManualRouteEntry.Result.Refused -> {
+                                    Toast.makeText(context, res.reason, Toast.LENGTH_LONG).show()
+                                }
+                            }
+                        }
+                    },
+                    enabled = !isConfirmingManualDest,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = palette.emerald,
+                        contentColor = palette.onPrimaryAction
+                    ),
+                    modifier = Modifier
+                        .defaultMinSize(minHeight = 48.dp)
+                        .testTag("manual_destination_confirm_button")
+                ) {
+                    Text(if (isConfirmingManualDest) "Confirmando..." else "Confirmar")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { showManualDestDialog = false },
+                    enabled = !isConfirmingManualDest,
+                    modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+                ) {
+                    Text("Cancelar", color = palette.textSecondary)
+                }
+            }
+        )
+    }
 
     LazyColumn(
         modifier = Modifier
@@ -923,6 +1001,30 @@ private fun StartupCockpitTab(
 
         // 0.2 Veredito do Radar (MESCLAR/ACEITAR/RECUSAR) — só informa, não aceita nada
         item { MergeVerdictBanner() }
+
+        // 0.3 Entrada manual assistida do destino da entrega ativa (E1)
+        item {
+            OutlinedButton(
+                onClick = {
+                    manualAddressText = RouteLiveBridge.suggestion().orEmpty()
+                    showManualDestDialog = true
+                },
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(palette.borderWidth, palette.emerald),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.emerald),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = 48.dp)
+                    .testTag("confirm_manual_destination_button")
+            ) {
+                Text(
+                    text = "Confirmar destino desta entrega",
+                    fontFamily = PlusJakartaFontFamily,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
 
         // 0.5 CARD-HERÓI DE MESCLAGEM DIRETO NA HOME (Fase 3: Mesclagem comanda o Radar)
         if (topHeroCombo != null) {
