@@ -72,7 +72,7 @@ fun HostingerLatencyCockpitCard(
         targetValue = when {
             latencyState.lastLatencyMs == 0L -> Color(0xFF9EABB8)
             latencyState.isBottleneckActive || latencyState.lastLatencyMs > 500L -> RedDecline
-            latencyState.lastLatencyMs > 250L -> Color(0xFFFFB800)
+            latencyState.lastLatencyMs > 250L -> RadarAmber
             else -> NeonGreen
         },
         label = "statusColor"
@@ -86,7 +86,7 @@ fun HostingerLatencyCockpitCard(
             .padding(vertical = 6.dp)
             .border(
                 1.2.dp,
-                if (latencyState.isBottleneckActive) RedDecline.copy(alpha = 0.8f) else Color(0xFF00D2FF).copy(alpha = 0.4f),
+                if (latencyState.isBottleneckActive) RedDecline.copy(alpha = 0.8f) else RadarInfo.copy(alpha = 0.4f),
                 RoundedCornerShape(18.dp)
             )
             .testTag("hostinger_latency_cockpit_card")
@@ -124,13 +124,13 @@ fun HostingerLatencyCockpitCard(
                         .clip(RoundedCornerShape(6.dp))
                         .background(
                             if (latencyState.isBottleneckActive) RedDecline.copy(alpha = 0.2f)
-                            else Color(0xFF00D2FF).copy(alpha = 0.15f)
+                            else RadarInfo.copy(alpha = 0.15f)
                         )
                         .padding(horizontal = 7.dp, vertical = 3.dp)
                 ) {
                     Text(
                         text = if (latencyState.isBottleneckActive) "GARGALO > 500ms" else "LIMIAR: 500ms",
-                        color = if (latencyState.isBottleneckActive) RedDecline else Color(0xFF00D2FF),
+                        color = if (latencyState.isBottleneckActive) RedDecline else RadarInfo,
                         fontSize = 9.5.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -327,7 +327,7 @@ fun HostingerLatencyCockpitCard(
                             }
                         }
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00D2FF)),
+                    colors = ButtonDefaults.buttonColors(containerColor = RadarInfo),
                     shape = RoundedCornerShape(10.dp),
                     modifier = Modifier
                         .weight(1.3f)

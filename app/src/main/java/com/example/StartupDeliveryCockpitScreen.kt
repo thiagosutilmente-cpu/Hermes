@@ -44,9 +44,6 @@ import java.util.Locale
 
 // Cores de marca e paleta adaptativa (Night / Modo Sol) agora vivem na fonte única RadarDesignTokens.kt
 
-private val IFoodRed = Color(0xFFEA1D2C)
-private val NinetyNineYellow = Color(0xFFF59E0B)
-private val RappiOrange = Color(0xFFFF5722)
 
 enum class StartupTab(val label: String, val icon: ImageVector) {
     COCKPIT("Radar", Icons.Default.Navigation),
@@ -162,10 +159,10 @@ fun StartupDeliveryCockpitScreen(
             backgroundOffers.forEach { radarOffer ->
                 if (activeOffers.none { it.id == radarOffer.id }) {
                     val appColor = when {
-                        radarOffer.appName.contains("iFood", true) -> IFoodRed
-                        radarOffer.appName.contains("99", true) -> NinetyNineYellow
-                        radarOffer.appName.contains("Uber", true) -> Color(0xFF0F172A)
-                        else -> RappiOrange
+                        radarOffer.appName.contains("iFood", true) -> RadarTextMuted
+                        radarOffer.appName.contains("99", true) -> RadarAmber
+                        radarOffer.appName.contains("Uber", true) -> RadarGraphiteBg
+                        else -> RadarTextMuted
                     }
                     activeOffers.add(
                         0,
@@ -554,10 +551,10 @@ fun StartupDeliveryCockpitScreen(
                                     id = radarOffer.id,
                                     appName = radarOffer.appName,
                                     appColor = when {
-                                        radarOffer.appName.contains("iFood", true) -> IFoodRed
-                                        radarOffer.appName.contains("99", true) -> NinetyNineYellow
-                                        radarOffer.appName.contains("Uber", true) -> Color(0xFF0F172A)
-                                        else -> RappiOrange
+                                        radarOffer.appName.contains("iFood", true) -> RadarTextMuted
+                                        radarOffer.appName.contains("99", true) -> RadarAmber
+                                        radarOffer.appName.contains("Uber", true) -> RadarGraphiteBg
+                                        else -> RadarTextMuted
                                     },
                                     restaurant = radarOffer.restaurant,
                                     pickupAddress = radarOffer.restaurant,
@@ -581,10 +578,10 @@ fun StartupDeliveryCockpitScreen(
                                     id = "sim_${System.currentTimeMillis() % 10000}",
                                     appName = listOf("iFood", "99 Moto", "Uber Direct", "Rappi").random(),
                                     appColor = listOf(
-                                        IFoodRed,
-                                        NinetyNineYellow,
-                                        Color(0xFF0F172A),
-                                        RappiOrange
+                                        RadarTextMuted,
+                                        RadarAmber,
+                                        RadarGraphiteBg,
+                                        RadarTextMuted
                                     ).random(),
                                     restaurant = listOf(
                                         "Outback Steakhouse",
@@ -1400,10 +1397,10 @@ private fun StartupMultiAppStatusBar(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                StartupAppBadge(name = "iFood", accentColor = IFoodRed, dotColor = statusDotColor)
-                StartupAppBadge(name = "99", accentColor = NinetyNineYellow, dotColor = statusDotColor)
+                StartupAppBadge(name = "iFood", accentColor = RadarTextMuted, dotColor = statusDotColor)
+                StartupAppBadge(name = "99", accentColor = RadarAmber, dotColor = statusDotColor)
                 StartupAppBadge(name = "Uber", accentColor = palette.textPrimary, dotColor = statusDotColor)
-                StartupAppBadge(name = "Rappi", accentColor = RappiOrange, dotColor = statusDotColor)
+                StartupAppBadge(name = "Rappi", accentColor = RadarTextMuted, dotColor = statusDotColor)
             }
         }
     }
@@ -2513,7 +2510,7 @@ private fun StartupHistoryDeliveryRow(item: HistoryItem) {
                     Box(contentAlignment = Alignment.Center) {
                         Text(
                             text = item.app.take(1),
-                            color = if (item.color == NinetyNineYellow) Color.Black else Color.White,
+                            color = if (item.color == RadarAmber) Color.Black else Color.White,
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Black
                         )

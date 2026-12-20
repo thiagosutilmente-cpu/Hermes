@@ -186,8 +186,8 @@ fun AutoUpdateDialog(
                 .fillMaxWidth()
                 .padding(16.dp)
                 .clip(RoundedCornerShape(24.dp))
-                .border(1.dp, Color(0xFF10B981).copy(alpha = 0.5f), RoundedCornerShape(24.dp)),
-            color = Color(0xFF0F172A)
+                .border(1.dp, RadarGreenPrimary.copy(alpha = 0.5f), RoundedCornerShape(24.dp)),
+            color = RadarGraphiteBg
         ) {
             Column(
                 modifier = Modifier
@@ -200,14 +200,14 @@ fun AutoUpdateDialog(
                     modifier = Modifier
                         .size(56.dp)
                         .clip(RoundedCornerShape(16.dp))
-                        .background(Color(0xFF10B981).copy(alpha = 0.15f))
-                        .border(1.dp, Color(0xFF10B981).copy(alpha = 0.3f), RoundedCornerShape(16.dp)),
+                        .background(RadarGreenPrimary.copy(alpha = 0.15f))
+                        .border(1.dp, RadarGreenPrimary.copy(alpha = 0.3f), RoundedCornerShape(16.dp)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Default.SystemUpdate,
                         contentDescription = "Atualização",
-                        tint = Color(0xFF10B981),
+                        tint = RadarGreenPrimary,
                         modifier = Modifier.size(28.dp)
                     )
                 }
@@ -226,12 +226,12 @@ fun AutoUpdateDialog(
                     modifier = Modifier.padding(top = 4.dp)
                 ) {
                     Surface(
-                        color = Color(0xFF10B981).copy(alpha = 0.2f),
+                        color = RadarGreenPrimary.copy(alpha = 0.2f),
                         shape = RoundedCornerShape(8.dp)
                     ) {
                         Text(
                             text = "Versão ${updateInfo.versionName}",
-                            color = Color(0xFF34D399),
+                            color = RadarGreenPrimary,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
@@ -243,21 +243,21 @@ fun AutoUpdateDialog(
 
                 // Changelog / O que há de novo
                 Surface(
-                    color = Color(0xFF1E293B).copy(alpha = 0.6f),
+                    color = RadarCardDark.copy(alpha = 0.6f),
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(12.dp)) {
                         Text(
                             text = "O que há de novo:",
-                            color = Color(0xFF94A3B8),
+                            color = RadarTextMuted,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
                             text = updateInfo.changelog,
-                            color = Color(0xFFE2E8F0),
+                            color = RadarTextSecondary,
                             fontSize = 13.sp,
                             lineHeight = 18.sp
                         )
@@ -277,13 +277,13 @@ fun AutoUpdateDialog(
                                 .fillMaxWidth()
                                 .height(8.dp)
                                 .clip(RoundedCornerShape(4.dp)),
-                            color = Color(0xFF10B981),
-                            trackColor = Color(0xFF334155)
+                            color = RadarGreenPrimary,
+                            trackColor = RadarBorderDark
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
                             text = "Baixando atualização: ${(downloadProgress * 100).toInt()}%",
-                            color = Color(0xFF94A3B8),
+                            color = RadarTextMuted,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Medium
                         )
@@ -299,7 +299,7 @@ fun AutoUpdateDialog(
                                 modifier = Modifier.weight(1f),
                                 shape = RoundedCornerShape(12.dp),
                                 colors = ButtonDefaults.outlinedButtonColors(
-                                    contentColor = Color(0xFF94A3B8)
+                                    contentColor = RadarTextMuted
                                 )
                             ) {
                                 Text("Mais Tarde", fontSize = 13.sp)
@@ -311,8 +311,8 @@ fun AutoUpdateDialog(
                             modifier = Modifier.weight(1f),
                             shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = Color(0xFF10B981),
-                                contentColor = Color(0xFF0F172A)
+                                containerColor = RadarGreenPrimary,
+                                contentColor = RadarGraphiteBg
                             )
                         ) {
                             Text("Atualizar Agora", fontWeight = FontWeight.Bold, fontSize = 13.sp)

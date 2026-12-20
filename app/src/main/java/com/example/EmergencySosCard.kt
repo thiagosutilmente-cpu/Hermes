@@ -69,7 +69,7 @@ private val SosRedPrimary = Color(0xFFFF2238)
 private val SosRedDark = Color(0xFF8B0010)
 private val SosRedContainer = Color(0xFF2E080C)
 private val SosRedBorder = Color(0xFFFF334B)
-private val SosSafeGreen = Color(0xFF00E676)
+private val SosSafeGreen = RadarGreenPrimary
 private val SosWarningOrange = Color(0xFFFF9100)
 
 /**
@@ -304,7 +304,7 @@ fun EmergencySosCard(
                     ) {
                         Text(
                             text = "DISPARANDO SOS EM",
-                            color = Color(0xFFFFCDD2),
+                            color = RadarDangerSoft,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 1.sp
@@ -341,7 +341,7 @@ fun EmergencySosCard(
                                     .testTag("sos_cancel_countdown_button"),
                                 shape = RoundedCornerShape(8.dp),
                                 colors = ButtonDefaults.outlinedButtonColors(
-                                    contentColor = Color(0xFFFFCDD2)
+                                    contentColor = RadarDangerSoft
                                 )
                             ) {
                                 Icon(Icons.Default.Close, contentDescription = "Cancelar", modifier = Modifier.size(16.dp))
@@ -405,7 +405,7 @@ fun EmergencySosCard(
                         )
                         Text(
                             text = "Link gerado: ${state.mapsUrl}",
-                            color = Color(0xFF80D8FF),
+                            color = RadarInfo,
                             fontSize = 11.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -494,7 +494,7 @@ fun EmergencySosCard(
             if (contacts.isNotEmpty()) {
                 Text(
                     text = "CONTATOS VINCULADOS (${contacts.size}):",
-                    color = Color(0xFFFFCDD2),
+                    color = RadarDangerSoft,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 0.5.sp

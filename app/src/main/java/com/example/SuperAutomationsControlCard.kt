@@ -219,7 +219,7 @@ fun SuperAutomationsControlCard(
             Surface(
                 shape = RoundedCornerShape(14.dp),
                 color = Color(0xFF2E1A47),
-                border = BorderStroke(1.5.dp, Color(0xFFFFD700)),
+                border = BorderStroke(1.5.dp, RadarAmber),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(14.dp)) {
@@ -232,7 +232,7 @@ fun SuperAutomationsControlCard(
                             Icon(
                                 imageVector = Icons.Default.NotificationsActive,
                                 contentDescription = "Som de Venda",
-                                tint = Color(0xFFFFD700),
+                                tint = RadarAmber,
                                 modifier = Modifier.size(20.dp)
                             )
                             Spacer(modifier = Modifier.width(8.dp))
@@ -240,7 +240,7 @@ fun SuperAutomationsControlCard(
                                 text = "ALERTA DE VENDA (CHA-CHING! 💰)",
                                 style = MaterialTheme.typography.labelMedium.copy(
                                     fontWeight = FontWeight.Black,
-                                    color = Color(0xFFFFD700),
+                                    color = RadarAmber,
                                     fontSize = 12.sp
                                 )
                             )
@@ -250,7 +250,7 @@ fun SuperAutomationsControlCard(
                             checked = statusData.soundAlertsEnabled,
                             onCheckedChange = { toggleFeature("sound_alerts", statusData.soundAlertsEnabled) },
                             colors = SwitchDefaults.colors(
-                                checkedThumbColor = Color(0xFFFFD700),
+                                checkedThumbColor = RadarAmber,
                                 checkedTrackColor = Color(0xFF8D6E63),
                                 uncheckedThumbColor = Color.Gray,
                                 uncheckedTrackColor = Color(0xFF2C3E50)
@@ -284,7 +284,7 @@ fun SuperAutomationsControlCard(
                             .height(42.dp)
                             .testTag("test_cash_register_sound_btn"),
                         shape = RoundedCornerShape(10.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFD700))
+                        colors = ButtonDefaults.buttonColors(containerColor = RadarAmber)
                     ) {
                         Icon(
                             imageVector = Icons.Default.VolumeUp,
@@ -309,7 +309,7 @@ fun SuperAutomationsControlCard(
             Surface(
                 shape = RoundedCornerShape(12.dp),
                 color = Color(0xFF1E1035),
-                border = BorderStroke(1.dp, Color(0xFF00E676).copy(alpha = 0.4f)),
+                border = BorderStroke(1.dp, RadarGreenPrimary.copy(alpha = 0.4f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(12.dp)) {
@@ -322,7 +322,7 @@ fun SuperAutomationsControlCard(
                             Icon(
                                 imageVector = Icons.Default.Restore,
                                 contentDescription = "Recuperador",
-                                tint = Color(0xFF00E676),
+                                tint = RadarGreenPrimary,
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(modifier = Modifier.width(8.dp))
@@ -340,14 +340,14 @@ fun SuperAutomationsControlCard(
                             onCheckedChange = { toggleFeature("pix_recovery", statusData.pixRecoveryEnabled) },
                             colors = SwitchDefaults.colors(
                                 checkedThumbColor = Color.White,
-                                checkedTrackColor = Color(0xFF00E676)
+                                checkedTrackColor = RadarGreenPrimary
                             )
                         )
                     }
 
                     Text(
                         text = "Dispara lembretes automáticos via WhatsApp para motoboys que geraram Pix mas ainda não pagaram.",
-                        style = MaterialTheme.typography.bodySmall.copy(color = Color(0xFFB0BEC5), fontSize = 11.sp)
+                        style = MaterialTheme.typography.bodySmall.copy(color = RadarTextMuted, fontSize = 11.sp)
                     )
 
                     Spacer(modifier = Modifier.height(6.dp))
@@ -360,7 +360,7 @@ fun SuperAutomationsControlCard(
                         Text(
                             text = "✅ ${statusData.totalPixRecovered} recuperados (+R$ ${"%.2f".format(statusData.revenueRecoveredReais)})",
                             style = MaterialTheme.typography.labelSmall.copy(
-                                color = Color(0xFF00E676),
+                                color = RadarGreenPrimary,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 11.sp
                             )
@@ -381,10 +381,10 @@ fun SuperAutomationsControlCard(
                                 }
                             },
                             shape = RoundedCornerShape(8.dp),
-                            border = BorderStroke(1.dp, Color(0xFF00E676).copy(alpha = 0.5f)),
+                            border = BorderStroke(1.dp, RadarGreenPrimary.copy(alpha = 0.5f)),
                             modifier = Modifier.height(32.dp)
                         ) {
-                            Text("Testar Disparo", color = Color(0xFF00E676), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            Text("Testar Disparo", color = RadarGreenPrimary, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -396,7 +396,7 @@ fun SuperAutomationsControlCard(
             Surface(
                 shape = RoundedCornerShape(12.dp),
                 color = Color(0xFF1E1035),
-                border = BorderStroke(1.dp, Color(0xFF00E5FF).copy(alpha = 0.4f)),
+                border = BorderStroke(1.dp, RadarInfo.copy(alpha = 0.4f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(12.dp)) {
@@ -409,7 +409,7 @@ fun SuperAutomationsControlCard(
                             Icon(
                                 imageVector = Icons.Default.Mic,
                                 contentDescription = "Áudio",
-                                tint = Color(0xFF00E5FF),
+                                tint = RadarInfo,
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(modifier = Modifier.width(8.dp))
@@ -427,14 +427,14 @@ fun SuperAutomationsControlCard(
                             onCheckedChange = { toggleFeature("voice_engine", statusData.voiceEngineEnabled) },
                             colors = SwitchDefaults.colors(
                                 checkedThumbColor = Color.White,
-                                checkedTrackColor = Color(0xFF00E5FF)
+                                checkedTrackColor = RadarInfo
                             )
                         )
                     }
 
                     Text(
                         text = "Envia notas de voz com simulação de 'gravando áudio...' para gerar autoridade e confiança máxima com entregadores.",
-                        style = MaterialTheme.typography.bodySmall.copy(color = Color(0xFFB0BEC5), fontSize = 11.sp)
+                        style = MaterialTheme.typography.bodySmall.copy(color = RadarTextMuted, fontSize = 11.sp)
                     )
 
                     Spacer(modifier = Modifier.height(6.dp))
@@ -447,7 +447,7 @@ fun SuperAutomationsControlCard(
                         Text(
                             text = "🎙️ ${statusData.voiceAudiosSent} notas de voz enviadas",
                             style = MaterialTheme.typography.labelSmall.copy(
-                                color = Color(0xFF80D8FF),
+                                color = RadarInfo,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 11.sp
                             )
@@ -467,10 +467,10 @@ fun SuperAutomationsControlCard(
                                 }
                             },
                             shape = RoundedCornerShape(8.dp),
-                            border = BorderStroke(1.dp, Color(0xFF00E5FF).copy(alpha = 0.5f)),
+                            border = BorderStroke(1.dp, RadarInfo.copy(alpha = 0.5f)),
                             modifier = Modifier.height(32.dp)
                         ) {
-                            Text("Testar Áudio", color = Color(0xFF00E5FF), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            Text("Testar Áudio", color = RadarInfo, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -520,7 +520,7 @@ fun SuperAutomationsControlCard(
 
                     Text(
                         text = "Aumenta o orçamento quando o custo por Pix pago está baixo (ROAS 5.9x) e reduz quando sobe, sem ação humana.",
-                        style = MaterialTheme.typography.bodySmall.copy(color = Color(0xFFB0BEC5), fontSize = 11.sp)
+                        style = MaterialTheme.typography.bodySmall.copy(color = RadarTextMuted, fontSize = 11.sp)
                     )
 
                     Spacer(modifier = Modifier.height(6.dp))
@@ -566,7 +566,7 @@ fun SuperAutomationsControlCard(
                 Surface(
                     shape = RoundedCornerShape(10.dp),
                     color = Color(0xFF00332C),
-                    border = BorderStroke(1.dp, Color(0xFF00E676)),
+                    border = BorderStroke(1.dp, RadarGreenPrimary),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = 10.dp)
@@ -578,7 +578,7 @@ fun SuperAutomationsControlCard(
                         Icon(
                             imageVector = Icons.Default.CheckCircle,
                             contentDescription = "Sucesso",
-                            tint = Color(0xFF00E676),
+                            tint = RadarGreenPrimary,
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))

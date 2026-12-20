@@ -157,7 +157,7 @@ fun AiSalesPilotCard(
         colors = CardDefaults.cardColors(
             containerColor = Color(0xFF0D1B2A) // Azul Profundo Executivo
         ),
-        border = BorderStroke(1.5.dp, Color(0xFF00E5FF).copy(alpha = 0.5f)),
+        border = BorderStroke(1.5.dp, RadarInfo.copy(alpha = 0.5f)),
         elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
     ) {
         Column(
@@ -179,14 +179,14 @@ fun AiSalesPilotCard(
                         modifier = Modifier
                             .size(44.dp)
                             .clip(CircleShape)
-                            .background(Color(0xFF00E5FF).copy(alpha = 0.2f))
-                            .border(1.dp, Color(0xFF00E5FF), CircleShape),
+                            .background(RadarInfo.copy(alpha = 0.2f))
+                            .border(1.dp, RadarInfo, CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.AutoAwesome,
                             contentDescription = "IA Autônoma",
-                            tint = Color(0xFF00E5FF),
+                            tint = RadarInfo,
                             modifier = Modifier.size(24.dp)
                         )
                     }
@@ -207,7 +207,7 @@ fun AiSalesPilotCard(
                         Text(
                             text = "VPS Hostinger • Negociação & Pix Instantâneo",
                             style = MaterialTheme.typography.labelSmall.copy(
-                                color = Color(0xFF80D8FF),
+                                color = RadarInfo,
                                 fontSize = 11.sp
                             )
                         )
@@ -221,14 +221,14 @@ fun AiSalesPilotCard(
                     if (isLoadingMetrics) {
                         CircularProgressIndicator(
                             modifier = Modifier.size(18.dp),
-                            color = Color(0xFF00E5FF),
+                            color = RadarInfo,
                             strokeWidth = 2.dp
                         )
                     } else {
                         Icon(
                             imageVector = Icons.Default.Refresh,
                             contentDescription = "Atualizar",
-                            tint = Color(0xFF00E5FF)
+                            tint = RadarInfo
                         )
                     }
                 }
@@ -240,7 +240,7 @@ fun AiSalesPilotCard(
             Surface(
                 shape = RoundedCornerShape(12.dp),
                 color = Color(0xFF1B2A47),
-                border = BorderStroke(1.dp, if (isAiActive) Color(0xFF00E676) else Color(0xFFFF5252).copy(alpha = 0.5f)),
+                border = BorderStroke(1.dp, if (isAiActive) RadarGreenPrimary else RadarDanger.copy(alpha = 0.5f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -256,14 +256,14 @@ fun AiSalesPilotCard(
                                 modifier = Modifier
                                     .size(10.dp)
                                     .clip(CircleShape)
-                                    .background(if (isAiActive) Color(0xFF00E676) else Color(0xFFFF5252))
+                                    .background(if (isAiActive) RadarGreenPrimary else RadarDanger)
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = if (isAiActive) "PILOTO AUTOMÁTICO ATIVO (24H)" else "IA PAUSADA TEMPORARIAMENTE",
                                 style = MaterialTheme.typography.labelMedium.copy(
                                     fontWeight = FontWeight.Bold,
-                                    color = if (isAiActive) Color(0xFF00E676) else Color(0xFFFF8A80)
+                                    color = if (isAiActive) RadarGreenPrimary else Color(0xFFFF8A80)
                                 )
                             )
                         }
@@ -273,7 +273,7 @@ fun AiSalesPilotCard(
                             else
                                 "Atendimento pausado. Clique na chave para religar.",
                             style = MaterialTheme.typography.bodySmall.copy(
-                                color = Color(0xFFB0BEC5),
+                                color = RadarTextMuted,
                                 fontSize = 11.sp
                             )
                         )
@@ -303,7 +303,7 @@ fun AiSalesPilotCard(
                         },
                         colors = SwitchDefaults.colors(
                             checkedThumbColor = Color.White,
-                            checkedTrackColor = Color(0xFF00E676),
+                            checkedTrackColor = RadarGreenPrimary,
                             uncheckedThumbColor = Color.Gray,
                             uncheckedTrackColor = Color(0xFF2C3E50)
                         ),
@@ -324,7 +324,7 @@ fun AiSalesPilotCard(
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(12.dp),
                     colors = CardDefaults.cardColors(containerColor = Color(0xFF132238)),
-                    border = BorderStroke(1.dp, Color(0xFF00E676).copy(alpha = 0.3f))
+                    border = BorderStroke(1.dp, RadarGreenPrimary.copy(alpha = 0.3f))
                 ) {
                     Column(
                         modifier = Modifier.padding(10.dp),
@@ -334,7 +334,7 @@ fun AiSalesPilotCard(
                             text = "${metrics.pixPaidAuto}",
                             style = MaterialTheme.typography.titleLarge.copy(
                                 fontWeight = FontWeight.Black,
-                                color = Color(0xFF00E676),
+                                color = RadarGreenPrimary,
                                 fontSize = 22.sp
                             )
                         )
@@ -354,7 +354,7 @@ fun AiSalesPilotCard(
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(12.dp),
                     colors = CardDefaults.cardColors(containerColor = Color(0xFF132238)),
-                    border = BorderStroke(1.dp, Color(0xFFFFD700).copy(alpha = 0.3f))
+                    border = BorderStroke(1.dp, RadarAmber.copy(alpha = 0.3f))
                 ) {
                     Column(
                         modifier = Modifier.padding(10.dp),
@@ -364,7 +364,7 @@ fun AiSalesPilotCard(
                             text = "R$ ${"%.2f".format(metrics.totalRevenueReais)}",
                             style = MaterialTheme.typography.titleMedium.copy(
                                 fontWeight = FontWeight.Black,
-                                color = Color(0xFFFFD700),
+                                color = RadarAmber,
                                 fontSize = 16.sp
                             )
                         )
@@ -384,7 +384,7 @@ fun AiSalesPilotCard(
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(12.dp),
                     colors = CardDefaults.cardColors(containerColor = Color(0xFF132238)),
-                    border = BorderStroke(1.dp, Color(0xFF00E5FF).copy(alpha = 0.3f))
+                    border = BorderStroke(1.dp, RadarInfo.copy(alpha = 0.3f))
                 ) {
                     Column(
                         modifier = Modifier.padding(10.dp),
@@ -394,14 +394,14 @@ fun AiSalesPilotCard(
                             text = "${metrics.conversionRatePercent}%",
                             style = MaterialTheme.typography.titleLarge.copy(
                                 fontWeight = FontWeight.Black,
-                                color = Color(0xFF00E5FF),
+                                color = RadarInfo,
                                 fontSize = 22.sp
                             )
                         )
                         Text(
                             text = "CONVERSÃO DA IA",
                             style = MaterialTheme.typography.labelSmall.copy(
-                                color = Color(0xFF80D8FF),
+                                color = RadarInfo,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 9.sp
                             )
@@ -423,7 +423,7 @@ fun AiSalesPilotCard(
                 )
                 Text(
                     text = "🛡️ ${metrics.objectionsHandled} objeções quebradas",
-                    style = MaterialTheme.typography.bodySmall.copy(color = Color(0xFF80D8FF), fontSize = 11.sp)
+                    style = MaterialTheme.typography.bodySmall.copy(color = RadarInfo, fontSize = 11.sp)
                 )
                 Text(
                     text = "⚡ ${metrics.pixGenerated} Pix enviados",
@@ -440,7 +440,7 @@ fun AiSalesPilotCard(
                 Icon(
                     imageVector = Icons.Default.Psychology,
                     contentDescription = "Simulador",
-                    tint = Color(0xFF00E5FF),
+                    tint = RadarInfo,
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
@@ -457,7 +457,7 @@ fun AiSalesPilotCard(
             Text(
                 text = "Digite qualquer pergunta ou objeção que um motoboy faria para ver como a IA convence e fecha:",
                 style = MaterialTheme.typography.bodySmall.copy(
-                    color = Color(0xFFB0BEC5),
+                    color = RadarTextMuted,
                     fontSize = 12.sp
                 )
             )
@@ -480,14 +480,14 @@ fun AiSalesPilotCard(
                     Surface(
                         shape = RoundedCornerShape(8.dp),
                         color = Color(0xFF162A45),
-                        border = BorderStroke(0.8.dp, Color(0xFF00E5FF).copy(alpha = 0.4f)),
+                        border = BorderStroke(0.8.dp, RadarInfo.copy(alpha = 0.4f)),
                         onClick = { simPrompt = p }
                     ) {
                         Text(
                             text = p,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
                             style = MaterialTheme.typography.labelSmall.copy(
-                                color = Color(0xFF80D8FF),
+                                color = RadarInfo,
                                 fontSize = 10.sp
                             )
                         )
@@ -500,7 +500,7 @@ fun AiSalesPilotCard(
             OutlinedTextField(
                 value = simPrompt,
                 onValueChange = { simPrompt = it },
-                label = { Text("Pergunta ou Objeção do Motoboy", color = Color(0xFF80D8FF), fontSize = 12.sp) },
+                label = { Text("Pergunta ou Objeção do Motoboy", color = RadarInfo, fontSize = 12.sp) },
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("sim_prompt_input"),
@@ -508,7 +508,7 @@ fun AiSalesPilotCard(
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedTextColor = Color.White,
                     unfocusedTextColor = Color.White,
-                    focusedBorderColor = Color(0xFF00E5FF),
+                    focusedBorderColor = RadarInfo,
                     unfocusedBorderColor = Color(0xFF1E3A5F),
                     focusedContainerColor = Color(0xFF091422),
                     unfocusedContainerColor = Color(0xFF091422)
@@ -552,7 +552,7 @@ fun AiSalesPilotCard(
                     .height(44.dp)
                     .testTag("test_ai_simulation_btn"),
                 shape = RoundedCornerShape(10.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00E5FF)),
+                colors = ButtonDefaults.buttonColors(containerColor = RadarInfo),
                 enabled = !isSimulating
             ) {
                 if (isSimulating) {
@@ -589,7 +589,7 @@ fun AiSalesPilotCard(
                     Surface(
                         shape = RoundedCornerShape(12.dp),
                         color = Color(0xFF082032),
-                        border = BorderStroke(1.dp, Color(0xFF00E676).copy(alpha = 0.5f))
+                        border = BorderStroke(1.dp, RadarGreenPrimary.copy(alpha = 0.5f))
                     ) {
                         Column(modifier = Modifier.padding(12.dp)) {
                             Row(
@@ -601,14 +601,14 @@ fun AiSalesPilotCard(
                                     Icon(
                                         imageVector = Icons.Default.CheckCircle,
                                         contentDescription = "Sucesso",
-                                        tint = Color(0xFF00E676),
+                                        tint = RadarGreenPrimary,
                                         modifier = Modifier.size(14.dp)
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(
                                         text = "RESPOSTA QUE A IA ENVIARÁ NO WHATSAPP:",
                                         style = MaterialTheme.typography.labelSmall.copy(
-                                            color = Color(0xFF00E676),
+                                            color = RadarGreenPrimary,
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 10.sp
                                         )
@@ -659,7 +659,7 @@ fun AiSalesPilotCard(
                     Icon(
                         imageVector = Icons.Default.Paid,
                         contentDescription = "Vendas",
-                        tint = Color(0xFFFFD700),
+                        tint = RadarAmber,
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
@@ -698,7 +698,7 @@ fun AiSalesPilotCard(
                     Surface(
                         shape = RoundedCornerShape(10.dp),
                         color = Color(0xFF102035),
-                        border = BorderStroke(0.8.dp, Color(0xFF00E676).copy(alpha = 0.3f)),
+                        border = BorderStroke(0.8.dp, RadarGreenPrimary.copy(alpha = 0.3f)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
@@ -730,7 +730,7 @@ fun AiSalesPilotCard(
                                 Text(
                                     text = "R$ ${"%.2f".format(deal.valueReais)}",
                                     style = MaterialTheme.typography.bodyMedium.copy(
-                                        color = Color(0xFF00E676),
+                                        color = RadarGreenPrimary,
                                         fontWeight = FontWeight.Black,
                                         fontSize = 13.sp
                                     )
@@ -738,7 +738,7 @@ fun AiSalesPilotCard(
                                 Text(
                                     text = "CONTA LIBERADA",
                                     style = MaterialTheme.typography.labelSmall.copy(
-                                        color = Color(0xFF80D8FF),
+                                        color = RadarInfo,
                                         fontSize = 8.sp,
                                         fontWeight = FontWeight.Bold
                                     )

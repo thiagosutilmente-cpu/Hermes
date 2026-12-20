@@ -37,7 +37,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import java.util.Locale
 
-private val CyberGold = Color(0xFFFFD700)
+private val CyberGold = RadarAmber
 private val AlertRed = Color(0xFFFF4D4D)
 private val CardSurface = Color(0xFF151522)
 private val CardBorder = Color(0xFF28283C)

@@ -29,12 +29,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.radar.data.ApiConnectionStatus
 import com.example.radar.data.ConnectionState
-import com.example.radar.ui.theme.DarkSurfaceElevated
-import com.example.radar.ui.theme.StatusConnecting
-import com.example.radar.ui.theme.StatusOffline
-import com.example.radar.ui.theme.StatusOnline
-import com.example.radar.ui.theme.TextPrimary
-import com.example.radar.ui.theme.TextSecondary
+import com.example.RadarCardDark
+import com.example.RadarAmber
+import com.example.RadarDanger
+import com.example.RadarGreenPrimary
+import com.example.RadarTextPrimary
+import com.example.RadarTextSecondary
 
 @Composable
 fun ApiConnectionStatusBadge(
@@ -43,9 +43,9 @@ fun ApiConnectionStatusBadge(
     modifier: Modifier = Modifier
 ) {
     val (statusColor, statusText) = when (status.state) {
-        ConnectionState.CONNECTED -> StatusOnline to "ONLINE • ${status.latencyMs}ms"
-        ConnectionState.CONNECTING -> StatusConnecting to "SINCRONIZANDO..."
-        ConnectionState.DISCONNECTED -> StatusOffline to "OFFLINE"
+        ConnectionState.CONNECTED -> RadarGreenPrimary to "ONLINE • ${status.latencyMs}ms"
+        ConnectionState.CONNECTING -> RadarAmber to "SINCRONIZANDO..."
+        ConnectionState.DISCONNECTED -> RadarDanger to "OFFLINE"
     }
 
     val infiniteTransition = rememberInfiniteTransition(label = "pulse")
@@ -62,7 +62,7 @@ fun ApiConnectionStatusBadge(
     Row(
         modifier = modifier
             .clip(RoundedCornerShape(20.dp))
-            .background(DarkSurfaceElevated)
+            .background(RadarCardDark)
             .border(1.dp, statusColor.copy(alpha = 0.4f), RoundedCornerShape(20.dp))
             .clickable { onReconnectClick() }
             .padding(horizontal = 12.dp, vertical = 6.dp),
@@ -94,7 +94,7 @@ fun ApiConnectionStatusBadge(
 
         Text(
             text = statusText,
-            color = if (status.state == ConnectionState.CONNECTED) TextPrimary else statusColor,
+            color = if (status.state == ConnectionState.CONNECTED) RadarTextPrimary else statusColor,
             fontSize = 12.sp,
             fontWeight = FontWeight.SemiBold
         )

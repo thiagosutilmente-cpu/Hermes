@@ -81,10 +81,10 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import java.util.Locale
 
-private val DarkBackground = Color(0xFF0A0A0F)
+private val DarkBackground = RadarGraphiteBg
 private val CardSurface = Color(0xFF13131F)
-private val CyberCyan = Color(0xFF00D2FF)
-private val DangerRed = Color(0xFFFF4757)
+private val CyberCyan = RadarInfo
+private val DangerRed = RadarDanger
 
 /**
  * Tela principal de listagem de ofertas de entrega.

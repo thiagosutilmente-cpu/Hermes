@@ -33,19 +33,18 @@ import androidx.compose.ui.unit.sp
 import com.example.radar.ui.components.ApiConnectionStatusBadge
 import com.example.radar.ui.components.LiveOfferCard
 import com.example.radar.ui.components.MonitoringControlCard
-import com.example.radar.ui.theme.App99Yellow
-import com.example.radar.ui.theme.DarkBackground
-import com.example.radar.ui.theme.DarkSurface
-import com.example.radar.ui.theme.DarkSurfaceBorder
-import com.example.radar.ui.theme.DarkSurfaceElevated
-import com.example.radar.ui.theme.IFoodRed
-import com.example.radar.ui.theme.NeonEmerald
-import com.example.radar.ui.theme.RappiOrange
-import com.example.radar.ui.theme.TextMuted
-import com.example.radar.ui.theme.TextPrimary
-import com.example.radar.ui.theme.TextSecondary
+import com.example.RadarGraphiteBg
+import com.example.RadarSurfaceDark
+import com.example.RadarBorderDark
+import com.example.RadarCardDark
+import com.example.RadarGreenPrimary
+import com.example.RadarTextFaint
+import com.example.RadarTextPrimary
+import com.example.RadarTextSecondary
 import com.example.radar.viewmodel.RadarMonitorViewModel
 import java.util.Locale
+import com.example.RadarAmber
+import com.example.RadarTextMuted
 
 @Composable
 fun RadarMonitorScreen(
@@ -56,7 +55,7 @@ fun RadarMonitorScreen(
     val monitoringState by viewModel.monitoringState.collectAsState()
 
     Scaffold(
-        containerColor = DarkBackground,
+        containerColor = RadarGraphiteBg,
         modifier = modifier
             .fillMaxSize()
             .statusBarsPadding()
@@ -83,14 +82,14 @@ fun RadarMonitorScreen(
                         Column {
                             Text(
                                 text = "RADAR COORDINATOR",
-                                color = TextPrimary,
+                                color = RadarTextPrimary,
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.Black,
                                 letterSpacing = 1.2.sp
                             )
                             Text(
                                 text = "Jarvis Neural Cockpit",
-                                color = NeonEmerald,
+                                color = RadarGreenPrimary,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Medium
                             )
@@ -144,7 +143,7 @@ fun RadarMonitorScreen(
             item {
                 Text(
                     text = "OFERTA INTERCEPTADA EM TEMPO REAL",
-                    color = TextSecondary,
+                    color = RadarTextSecondary,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 1.sp,
@@ -181,16 +180,16 @@ fun ConnectedApisRow(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .background(DarkSurface)
-            .border(1.dp, DarkSurfaceBorder, RoundedCornerShape(16.dp))
+            .background(RadarSurfaceDark)
+            .border(1.dp, RadarBorderDark, RoundedCornerShape(16.dp))
             .padding(horizontal = 14.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        ApiPill(name = "iFood", color = IFoodRed)
-        ApiPill(name = "Rappi", color = RappiOrange)
-        ApiPill(name = "Uber", color = TextPrimary)
-        ApiPill(name = "99", color = App99Yellow)
+        ApiPill(name = "iFood", color = RadarGreenPrimary)
+        ApiPill(name = "Rappi", color = RadarGreenPrimary)
+        ApiPill(name = "Uber", color = RadarTextPrimary)
+        ApiPill(name = "99", color = RadarGreenPrimary)
     }
 }
 
@@ -208,7 +207,7 @@ fun ApiPill(name: String, color: androidx.compose.ui.graphics.Color) {
         Spacer(modifier = Modifier.width(6.dp))
         Text(
             text = name,
-            color = TextPrimary,
+            color = RadarTextPrimary,
             fontSize = 12.sp,
             fontWeight = FontWeight.SemiBold
         )
@@ -233,7 +232,7 @@ fun MetricsOverviewRow(
         MetricItem(
             title = "GANHO HOJE",
             value = formattedEarnings,
-            valueColor = NeonEmerald,
+            valueColor = RadarGreenPrimary,
             modifier = Modifier.weight(1.3f)
         )
     }
@@ -243,20 +242,20 @@ fun MetricsOverviewRow(
 fun MetricItem(
     title: String,
     value: String,
-    valueColor: androidx.compose.ui.graphics.Color = TextPrimary,
+    valueColor: androidx.compose.ui.graphics.Color = RadarTextPrimary,
     modifier: Modifier = Modifier
 ) {
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(16.dp))
-            .background(DarkSurfaceElevated)
-            .border(1.dp, DarkSurfaceBorder, RoundedCornerShape(16.dp))
+            .background(RadarCardDark)
+            .border(1.dp, RadarBorderDark, RoundedCornerShape(16.dp))
             .padding(vertical = 12.dp, horizontal = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
             text = title,
-            color = TextMuted,
+            color = RadarTextFaint,
             fontSize = 10.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = 0.8.sp
@@ -277,8 +276,8 @@ fun EmptyOfferState(isMonitoringActive: Boolean) {
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
-            .background(DarkSurface)
-            .border(1.dp, DarkSurfaceBorder, RoundedCornerShape(20.dp))
+            .background(RadarSurfaceDark)
+            .border(1.dp, RadarBorderDark, RoundedCornerShape(20.dp))
             .padding(32.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -292,14 +291,14 @@ fun EmptyOfferState(isMonitoringActive: Boolean) {
             Spacer(modifier = Modifier.height(10.dp))
             Text(
                 text = if (isMonitoringActive) "Radar varrendo ofertas..." else "Monitoramento desativado",
-                color = TextPrimary,
+                color = RadarTextPrimary,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Bold
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = if (isMonitoringActive) "Próxima oportunidade com R$ > 5.0/km aparecerá aqui" else "Ative o radar acima para receber ofertas inteligentes",
-                color = TextSecondary,
+                color = RadarTextSecondary,
                 fontSize = 12.sp
             )
         }

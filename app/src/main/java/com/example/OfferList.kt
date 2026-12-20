@@ -73,8 +73,8 @@ import java.util.Locale
 // Paleta visual inspirada no tema Cyberpunk / Dark Radar
 private val CardBg = Color(0xFF13131F)
 private val CardBgElevated = Color(0xFF1B1B2C)
-private val CyberCyan = Color(0xFF00D2FF)
-private val DangerRed = Color(0xFFFF4757)
+private val CyberCyan = RadarInfo
+private val DangerRed = RadarDanger
 private val AccentGold = Color(0xFFFFD166)
 
 /**
@@ -488,9 +488,9 @@ fun DeliveryOfferCard(
                                 .clip(RoundedCornerShape(6.dp))
                                 .background(
                                     when {
-                                        offer.appOrigem.contains("iFood", true) -> Color(0xFFEA1D2C).copy(alpha = 0.2f)
+                                        offer.appOrigem.contains("iFood", true) -> RadarTextMuted.copy(alpha = 0.2f)
                                         offer.appOrigem.contains("Uber", true) -> Color.White.copy(alpha = 0.15f)
-                                        offer.appOrigem.contains("99", true) -> Color(0xFFFFB300).copy(alpha = 0.25f)
+                                        offer.appOrigem.contains("99", true) -> RadarAmber.copy(alpha = 0.25f)
                                         else -> CyberCyan.copy(alpha = 0.2f)
                                     }
                                 )
@@ -499,7 +499,7 @@ fun DeliveryOfferCard(
                             Text(
                                 text = offer.appOrigem,
                                 color = when {
-                                    offer.appOrigem.contains("iFood", true) -> Color(0xFFFF5252)
+                                    offer.appOrigem.contains("iFood", true) -> RadarDanger
                                     offer.appOrigem.contains("Uber", true) -> Color.White
                                     offer.appOrigem.contains("99", true) -> Color(0xFFFFD54F)
                                     else -> CyberCyan

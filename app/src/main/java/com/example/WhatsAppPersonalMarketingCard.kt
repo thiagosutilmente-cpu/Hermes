@@ -125,7 +125,7 @@ fun WhatsAppPersonalMarketingCard(
             .fillMaxWidth()
             .testTag("whatsapp_personal_marketing_card"),
         shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF0F172A)),
+        colors = CardDefaults.cardColors(containerColor = RadarGraphiteBg),
         border = BorderStroke(1.2.dp, Color(0xFF25D366).copy(alpha = 0.6f))
     ) {
         Column(
@@ -166,18 +166,18 @@ fun WhatsAppPersonalMarketingCard(
                                     .clip(RoundedCornerShape(4.dp))
                                     .background(
                                         if (isConnected) Color(0xFF25D366).copy(alpha = 0.2f)
-                                        else Color(0xFFFF4444).copy(alpha = 0.2f)
+                                        else RadarDanger.copy(alpha = 0.2f)
                                     )
                                     .border(
                                         0.8.dp,
-                                        if (isConnected) Color(0xFF25D366) else Color(0xFFFF4444),
+                                        if (isConnected) Color(0xFF25D366) else RadarDanger,
                                         RoundedCornerShape(4.dp)
                                     )
                                     .padding(horizontal = 5.dp, vertical = 1.dp)
                             ) {
                                 Text(
                                     text = if (isConnected) "ONLINE 24H" else "DESCONECTADO",
-                                    color = if (isConnected) Color(0xFF25D366) else Color(0xFFFF4444),
+                                    color = if (isConnected) Color(0xFF25D366) else RadarDanger,
                                     fontSize = 8.5.sp,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -185,7 +185,7 @@ fun WhatsAppPersonalMarketingCard(
                         }
                         Text(
                             text = "Disparo Automático na VPS • Número: $connectedPhone",
-                            color = Color(0xFF94A3B8),
+                            color = RadarTextMuted,
                             fontSize = 10.sp
                         )
                     }
@@ -205,7 +205,7 @@ fun WhatsAppPersonalMarketingCard(
                         Icon(
                             imageVector = Icons.Default.Refresh,
                             contentDescription = "Atualizar status",
-                            tint = Color(0xFF94A3B8),
+                            tint = RadarTextMuted,
                             modifier = Modifier.size(18.dp)
                         )
                     }
@@ -219,8 +219,8 @@ fun WhatsAppPersonalMarketingCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(10.dp))
-                    .background(Color(0xFF1E293B).copy(alpha = 0.7f))
-                    .border(0.8.dp, Color(0xFF334155), RoundedCornerShape(10.dp))
+                    .background(RadarCardDark.copy(alpha = 0.7f))
+                    .border(0.8.dp, RadarBorderDark, RoundedCornerShape(10.dp))
                     .padding(10.dp)
             ) {
                 Row(verticalAlignment = Alignment.Top) {
@@ -235,7 +235,7 @@ fun WhatsAppPersonalMarketingCard(
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = "Como funciona sem clicar na tela: O motoboy clica no anúncio do Facebook/Instagram e chama no seu WhatsApp. A VPS detecta via API e responde em ${averageResponseSeconds}s com o APK e o Pix, mesmo com seu celular desligado.",
-                        color = Color(0xFFE2E8F0),
+                        color = RadarTextSecondary,
                         fontSize = 10.sp,
                         lineHeight = 14.sp
                     )
@@ -254,7 +254,7 @@ fun WhatsAppPersonalMarketingCard(
                     label = "Leads do Anúncio",
                     value = "$leadsToday",
                     subtext = "Via Instagram/FB",
-                    accentColor = Color(0xFF38BDF8),
+                    accentColor = RadarInfo,
                     modifier = Modifier.weight(1f)
                 )
 
@@ -272,7 +272,7 @@ fun WhatsAppPersonalMarketingCard(
                     label = "APKs Enviados",
                     value = "$apkDownloadsSent",
                     subtext = "Instalação ativa",
-                    accentColor = Color(0xFFF59E0B),
+                    accentColor = RadarAmber,
                     modifier = Modifier.weight(1f)
                 )
 
@@ -281,7 +281,7 @@ fun WhatsAppPersonalMarketingCard(
                     label = "Pix Convertidos",
                     value = "$pixConverted",
                     subtext = "Planos VIP pagos",
-                    accentColor = Color(0xFF00FF88),
+                    accentColor = RadarGreenPrimary,
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -292,8 +292,8 @@ fun WhatsAppPersonalMarketingCard(
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
-                border = BorderStroke(0.8.dp, Color(0xFF334155))
+                colors = CardDefaults.cardColors(containerColor = RadarCardDark),
+                border = BorderStroke(0.8.dp, RadarBorderDark)
             ) {
                 Column(
                     modifier = Modifier
@@ -347,11 +347,11 @@ fun WhatsAppPersonalMarketingCard(
                             },
                             shape = RoundedCornerShape(8.dp),
                             colors = ButtonDefaults.outlinedButtonColors(
-                                contentColor = if (autoReplyActive) Color(0xFF25D366) else Color(0xFF94A3B8)
+                                contentColor = if (autoReplyActive) Color(0xFF25D366) else RadarTextMuted
                             ),
                             border = BorderStroke(
                                 1.dp,
-                                if (autoReplyActive) Color(0xFF25D366).copy(alpha = 0.5f) else Color(0xFF475569)
+                                if (autoReplyActive) Color(0xFF25D366).copy(alpha = 0.5f) else RadarTextFaint
                             ),
                             contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 2.dp),
                             modifier = Modifier.height(30.dp)
@@ -382,7 +382,7 @@ fun WhatsAppPersonalMarketingCard(
                             placeholder = {
                                 Text(
                                     "Seu DDD + celular (ex: 11987654321)",
-                                    color = Color(0xFF64748B),
+                                    color = RadarTextFaint,
                                     fontSize = 11.sp
                                 )
                             },
@@ -395,9 +395,9 @@ fun WhatsAppPersonalMarketingCard(
                                 focusedTextColor = Color.White,
                                 unfocusedTextColor = Color.White,
                                 focusedBorderColor = Color(0xFF25D366),
-                                unfocusedBorderColor = Color(0xFF334155),
-                                focusedContainerColor = Color(0xFF0F172A),
-                                unfocusedContainerColor = Color(0xFF0F172A)
+                                unfocusedBorderColor = RadarBorderDark,
+                                focusedContainerColor = RadarGraphiteBg,
+                                unfocusedContainerColor = RadarGraphiteBg
                             )
                         )
 
@@ -429,7 +429,7 @@ fun WhatsAppPersonalMarketingCard(
                             shape = RoundedCornerShape(10.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = Color(0xFF25D366),
-                                contentColor = Color(0xFF0A0A0F)
+                                contentColor = RadarGraphiteBg
                             ),
                             modifier = Modifier
                                 .height(48.dp)
@@ -438,7 +438,7 @@ fun WhatsAppPersonalMarketingCard(
                             if (isSendingTest) {
                                 CircularProgressIndicator(
                                     modifier = Modifier.size(16.dp),
-                                    color = Color(0xFF0A0A0F),
+                                    color = RadarGraphiteBg,
                                     strokeWidth = 2.dp
                                 )
                             } else {
@@ -459,7 +459,7 @@ fun WhatsAppPersonalMarketingCard(
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
                             text = testResultFeedback ?: "",
-                            color = Color(0xFF00FF88),
+                            color = RadarGreenPrimary,
                             fontSize = 10.5.sp
                         )
                     }
@@ -479,14 +479,14 @@ fun WhatsAppPersonalMarketingCard(
             ) {
                 Text(
                     text = "VER ROTEIRO DO FUNIL DE CONVERSÃO (4 ETAPAS)",
-                    color = Color(0xFF38BDF8),
+                    color = RadarInfo,
                     fontSize = 10.5.sp,
                     fontWeight = FontWeight.Bold
                 )
                 Icon(
                     imageVector = if (showFunnelDetails) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
                     contentDescription = null,
-                    tint = Color(0xFF38BDF8),
+                    tint = RadarInfo,
                     modifier = Modifier.size(18.dp)
                 )
             }
@@ -535,14 +535,14 @@ private fun MetricMiniBox(
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(10.dp))
-            .background(Color(0xFF1E293B))
+            .background(RadarCardDark)
             .border(0.8.dp, accentColor.copy(alpha = 0.3f), RoundedCornerShape(10.dp))
             .padding(8.dp)
     ) {
         Column {
             Text(
                 text = label,
-                color = Color(0xFF94A3B8),
+                color = RadarTextMuted,
                 fontSize = 9.sp,
                 maxLines = 1
             )
@@ -556,7 +556,7 @@ private fun MetricMiniBox(
             Spacer(modifier = Modifier.height(1.dp))
             Text(
                 text = subtext,
-                color = Color(0xFF64748B),
+                color = RadarTextFaint,
                 fontSize = 8.sp,
                 maxLines = 1
             )
@@ -574,8 +574,8 @@ private fun FunnelStepItem(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(8.dp))
-            .background(Color(0xFF1E293B).copy(alpha = 0.5f))
-            .border(0.6.dp, Color(0xFF334155), RoundedCornerShape(8.dp))
+            .background(RadarCardDark.copy(alpha = 0.5f))
+            .border(0.6.dp, RadarBorderDark, RoundedCornerShape(8.dp))
             .padding(8.dp),
         verticalAlignment = Alignment.Top
     ) {
@@ -604,7 +604,7 @@ private fun FunnelStepItem(
             )
             Text(
                 text = description,
-                color = Color(0xFF94A3B8),
+                color = RadarTextMuted,
                 fontSize = 9.5.sp,
                 lineHeight = 13.sp
             )

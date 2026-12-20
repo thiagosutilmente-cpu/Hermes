@@ -131,7 +131,7 @@ fun DualSplitWindowSimulatorCard(
                 alignmentDeg = 12f,
                 isApproved = true,
                 badgeLabel = "🟢 DESVIO MÍNIMO (+280m)",
-                badgeColor = Color(0xFF00FF88),
+                badgeColor = RadarGreenPrimary,
                 reason = "As duas coletas distam 450m e entregas distam 280m no mesmo sentido viário. Lucro líquido: R$ 38,20 em 22 min."
             ),
             SplitScenario(
@@ -159,7 +159,7 @@ fun DualSplitWindowSimulatorCard(
                 alignmentDeg = 28f,
                 isApproved = true,
                 badgeLabel = "🟡 DESVIO MODERADO (+650m)",
-                badgeColor = Color(0xFFFFB800),
+                badgeColor = RadarAmber,
                 reason = "Ruas paralelas na mesma região gastronômica. Desvio aceitável de 3 min extras com pouco impacto estimado na comida quente."
             ),
             SplitScenario(
@@ -187,7 +187,7 @@ fun DualSplitWindowSimulatorCard(
                 alignmentDeg = 175f,
                 isApproved = false,
                 badgeLabel = "🔴 REJEITADO PELO MOTOR (-4.8km)",
-                badgeColor = Color(0xFFFF5252),
+                badgeColor = RadarDanger,
                 reason = "Divergência de rotas de 175° (direções opostas). Desvio causaria atraso grave e cancelamento pelo cliente."
             )
         )
@@ -204,7 +204,7 @@ fun DualSplitWindowSimulatorCard(
         modifier = modifier
             .fillMaxWidth()
             .padding(vertical = 8.dp)
-            .border(1.5.dp, Color(0xFF00D2FF).copy(alpha = 0.6f), RoundedCornerShape(22.dp))
+            .border(1.5.dp, RadarInfo.copy(alpha = 0.6f), RoundedCornerShape(22.dp))
             .testTag("dual_split_window_simulator_card")
     ) {
         Column(
@@ -225,10 +225,10 @@ fun DualSplitWindowSimulatorCard(
                         modifier = Modifier
                             .size(36.dp)
                             .clip(CircleShape)
-                            .background(Color(0xFF00D2FF).copy(alpha = 0.15f)),
+                            .background(RadarInfo.copy(alpha = 0.15f)),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Default.Splitscreen, contentDescription = null, tint = Color(0xFF00D2FF), modifier = Modifier.size(20.dp))
+                        Icon(Icons.Default.Splitscreen, contentDescription = null, tint = RadarInfo, modifier = Modifier.size(20.dp))
                     }
                     Spacer(modifier = Modifier.width(10.dp))
                     Column {
@@ -241,7 +241,7 @@ fun DualSplitWindowSimulatorCard(
                         )
                         Text(
                             text = "50% Topo (App 1) + 50% Base (App 2) + HUD Tático",
-                            color = Color(0xFF00D2FF),
+                            color = RadarInfo,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Medium
                         )
@@ -270,7 +270,7 @@ fun DualSplitWindowSimulatorCard(
             // ========================================================
             Text(
                 text = "SELECIONE O CENÁRIO DE CORRIDA:",
-                color = Color(0xFF94A3B8),
+                color = RadarTextMuted,
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 0.5.sp
@@ -283,8 +283,8 @@ fun DualSplitWindowSimulatorCard(
             ) {
                 scenarios.forEachIndexed { idx, sc ->
                     val isSelected = selectedScenarioIndex == idx
-                    val btnBorder = if (isSelected) sc.badgeColor else Color(0xFF334155)
-                    val btnBg = if (isSelected) sc.badgeColor.copy(alpha = 0.2f) else Color(0xFF0F172A)
+                    val btnBorder = if (isSelected) sc.badgeColor else RadarBorderDark
+                    val btnBg = if (isSelected) sc.badgeColor.copy(alpha = 0.2f) else RadarGraphiteBg
 
                     Surface(
                         shape = RoundedCornerShape(10.dp),
@@ -307,7 +307,7 @@ fun DualSplitWindowSimulatorCard(
                                     1 -> "🟡 Transversal"
                                     else -> "🛑 Conflito"
                                 },
-                                color = if (isSelected) Color.White else Color(0xFF94A3B8),
+                                color = if (isSelected) Color.White else RadarTextMuted,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -332,7 +332,7 @@ fun DualSplitWindowSimulatorCard(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(18.dp))
                     .background(Color(0xFF030712))
-                    .border(2.dp, Color(0xFF1E293B), RoundedCornerShape(18.dp))
+                    .border(2.dp, RadarCardDark, RoundedCornerShape(18.dp))
                     .padding(8.dp)
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
@@ -343,7 +343,7 @@ fun DualSplitWindowSimulatorCard(
                     Surface(
                         shape = RoundedCornerShape(12.dp),
                         color = Color(0xFF180A0A),
-                        border = androidx.compose.foundation.BorderStroke(1.2.dp, Color(0xFFEA1D2C).copy(alpha = 0.7f)),
+                        border = androidx.compose.foundation.BorderStroke(1.2.dp, RadarTextMuted.copy(alpha = 0.7f)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(modifier = Modifier.padding(10.dp)) {
@@ -357,19 +357,19 @@ fun DualSplitWindowSimulatorCard(
                                         modifier = Modifier
                                             .size(8.dp)
                                             .clip(CircleShape)
-                                            .background(Color(0xFFEA1D2C))
+                                            .background(RadarTextMuted)
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(
                                         text = "${currentScenario.topAppName.uppercase()} (SUPERIOR - 50%)",
-                                        color = Color(0xFFEA1D2C),
+                                        color = RadarTextMuted,
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Black
                                     )
                                 }
                                 Text(
                                     text = "R$ ${String.format(Locale.US, "%.2f", currentScenario.topValue)}",
-                                    color = Color(0xFF00FF88),
+                                    color = RadarGreenPrimary,
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.Black,
                                     fontFamily = FontFamily.Monospace
@@ -385,7 +385,7 @@ fun DualSplitWindowSimulatorCard(
                             )
                             Text(
                                 text = "📍 Entrega: ${currentScenario.topDropoff} • ${currentScenario.topDistanceKm} km",
-                                color = Color(0xFF94A3B8),
+                                color = RadarTextMuted,
                                 fontSize = 10.sp
                             )
                         }
@@ -428,7 +428,7 @@ fun DualSplitWindowSimulatorCard(
 
                                 Text(
                                     text = "Lucro Líq: R$ ${String.format(Locale.US, "%.2f", currentScenario.netProfit)}",
-                                    color = Color(0xFF00FF88),
+                                    color = RadarGreenPrimary,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Black,
                                     fontFamily = FontFamily.Monospace
@@ -450,7 +450,7 @@ fun DualSplitWindowSimulatorCard(
 
                                 Text(
                                     text = "Azimute: ${currentScenario.alignmentDeg.toInt()}°",
-                                    color = Color(0xFF00D2FF),
+                                    color = RadarInfo,
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -466,7 +466,7 @@ fun DualSplitWindowSimulatorCard(
                     Surface(
                         shape = RoundedCornerShape(12.dp),
                         color = Color(0xFF1A1608),
-                        border = androidx.compose.foundation.BorderStroke(1.2.dp, Color(0xFFFFB800).copy(alpha = 0.7f)),
+                        border = androidx.compose.foundation.BorderStroke(1.2.dp, RadarAmber.copy(alpha = 0.7f)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(modifier = Modifier.padding(10.dp)) {
@@ -480,19 +480,19 @@ fun DualSplitWindowSimulatorCard(
                                         modifier = Modifier
                                             .size(8.dp)
                                             .clip(CircleShape)
-                                            .background(Color(0xFFFFB800))
+                                            .background(RadarAmber)
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(
                                         text = "${currentScenario.bottomAppName.uppercase()} (INFERIOR - 50%)",
-                                        color = Color(0xFFFFB800),
+                                        color = RadarAmber,
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Black
                                     )
                                 }
                                 Text(
                                     text = "R$ ${String.format(Locale.US, "%.2f", currentScenario.bottomValue)}",
-                                    color = Color(0xFF00FF88),
+                                    color = RadarGreenPrimary,
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.Black,
                                     fontFamily = FontFamily.Monospace
@@ -508,7 +508,7 @@ fun DualSplitWindowSimulatorCard(
                             )
                             Text(
                                 text = "📍 Entrega: ${currentScenario.bottomDropoff} • ${currentScenario.bottomDistanceKm} km",
-                                color = Color(0xFF94A3B8),
+                                color = RadarTextMuted,
                                 fontSize = 10.sp
                             )
                         }
@@ -524,27 +524,27 @@ fun DualSplitWindowSimulatorCard(
             Card(
                 shape = RoundedCornerShape(12.dp),
                 colors = CardDefaults.cardColors(containerColor = Color(0xFF0B101D)),
-                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF1E293B)),
+                border = androidx.compose.foundation.BorderStroke(1.dp, RadarCardDark),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(10.dp)) {
                     Text(
                         text = "ROTA DE EXECUÇÃO OTIMIZADA PELO MOTOR:",
-                        color = Color(0xFF64748B),
+                        color = RadarTextFaint,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold
                     )
                     Spacer(modifier = Modifier.height(4.dp))
 
                     if (currentScenario.isApproved) {
-                        Text("1. Coletar no ${currentScenario.topRestaurant} (${currentScenario.topAppName})", color = Color(0xFFE2E8F0), fontSize = 11.sp)
-                        Text("2. Coletar no ${currentScenario.bottomRestaurant} (${currentScenario.bottomAppName}) - Desvio: +180m", color = Color(0xFFE2E8F0), fontSize = 11.sp)
-                        Text("3. Entregar em ${currentScenario.topDropoff}", color = Color(0xFFE2E8F0), fontSize = 11.sp)
-                        Text("4. Entregar em ${currentScenario.bottomDropoff} - Desvio final: +${currentScenario.haversineMeters}m", color = Color(0xFFE2E8F0), fontSize = 11.sp)
+                        Text("1. Coletar no ${currentScenario.topRestaurant} (${currentScenario.topAppName})", color = RadarTextSecondary, fontSize = 11.sp)
+                        Text("2. Coletar no ${currentScenario.bottomRestaurant} (${currentScenario.bottomAppName}) - Desvio: +180m", color = RadarTextSecondary, fontSize = 11.sp)
+                        Text("3. Entregar em ${currentScenario.topDropoff}", color = RadarTextSecondary, fontSize = 11.sp)
+                        Text("4. Entregar em ${currentScenario.bottomDropoff} - Desvio final: +${currentScenario.haversineMeters}m", color = RadarTextSecondary, fontSize = 11.sp)
                     } else {
                         Text(
                             text = "❌ CORRIDA BLOQUEADA: ${currentScenario.reason}",
-                            color = Color(0xFFFF5252),
+                            color = RadarDanger,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -610,7 +610,7 @@ fun DualSplitWindowSimulatorCard(
                         } catch (_: Exception) {}
                     },
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = if (currentScenario.isApproved) Color(0xFF059669) else Color(0xFFDC2626)
+                        containerColor = if (currentScenario.isApproved) RadarGreenDim else RadarDanger
                     ),
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier

@@ -60,10 +60,10 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Locale
 
-private val CyberCyan = Color(0xFF00D2FF)
+private val CyberCyan = RadarInfo
 private val CyberPurple = Color(0xFF9D00FF)
-private val CardSurface = Color(0xFF13131D)
-private val CardBorder = Color(0xFF232335)
+private val CardSurface = RadarSurfaceDark
+private val CardBorder = RadarCardDark
 
 @Composable
 fun GhostApiCockpitCard(
@@ -200,7 +200,7 @@ fun GhostApiCockpitCard(
                 MetricPill(
                     label = "INTERCEPTADAS",
                     value = "${telemetry.totalOffersIntercepted}",
-                    accentColor = Color(0xFFFFD700),
+                    accentColor = RadarAmber,
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -427,7 +427,7 @@ private fun MetricPill(
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(8.dp))
-            .background(Color(0xFF181824))
+            .background(RadarCardDark)
             .border(1.dp, CardBorder, RoundedCornerShape(8.dp))
             .padding(vertical = 8.dp, horizontal = 6.dp),
         contentAlignment = Alignment.Center
@@ -461,7 +461,7 @@ private fun ApiDocRow(method: String, endpoint: String, description: String) {
     ) {
         Text(
             text = method,
-            color = if (method == "GET") NeonGreen else Color(0xFFFFB800),
+            color = if (method == "GET") NeonGreen else RadarAmber,
             fontSize = 9.sp,
             fontWeight = FontWeight.Bold,
             fontFamily = FontFamily.Monospace,

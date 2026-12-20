@@ -143,9 +143,9 @@ fun RealTimeSpeedSafetyDashboardCard(
     )
 
     val targetBorderColor = if (isSpeedExceeded) {
-        Color(0xFFFF1744).copy(alpha = pulseAlpha)
+        RadarDanger.copy(alpha = pulseAlpha)
     } else {
-        Color(0xFF00FF88).copy(alpha = 0.6f)
+        RadarGreenPrimary.copy(alpha = 0.6f)
     }
 
     // Progresso relativo da velocidade até o limite (0.0 a 1.0+)
@@ -210,7 +210,7 @@ fun RealTimeSpeedSafetyDashboardCard(
                                     .size(10.dp)
                                     .clip(CircleShape)
                                     .background(
-                                        if (isSpeedExceeded) Color(0xFFFF5252) else Color(0xFF00FF88)
+                                        if (isSpeedExceeded) RadarDanger else RadarGreenPrimary
                                     )
                             )
                             Text(
@@ -218,7 +218,7 @@ fun RealTimeSpeedSafetyDashboardCard(
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = 1.sp,
-                                color = if (isSpeedExceeded) Color.White else Color(0xFF00FF88)
+                                color = if (isSpeedExceeded) Color.White else RadarGreenPrimary
                             )
                         }
 
@@ -294,7 +294,7 @@ fun RealTimeSpeedSafetyDashboardCard(
                                     text = "km/h",
                                     fontSize = 18.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (isSpeedExceeded) Color(0xFFFFCDD2) else Color(0xFF80CBC4),
+                                    color = if (isSpeedExceeded) RadarDangerSoft else Color(0xFF80CBC4),
                                     modifier = Modifier.padding(bottom = 8.dp)
                                 )
                             }
@@ -308,7 +308,7 @@ fun RealTimeSpeedSafetyDashboardCard(
                                 },
                                 fontSize = 12.sp,
                                 fontWeight = if (isSpeedExceeded) FontWeight.ExtraBold else FontWeight.Medium,
-                                color = if (isSpeedExceeded) Color.White else Color(0xFFB0BEC5)
+                                color = if (isSpeedExceeded) Color.White else RadarTextMuted
                             )
                         }
 
@@ -322,7 +322,7 @@ fun RealTimeSpeedSafetyDashboardCard(
                                 )
                                 .border(
                                     width = 1.5.dp,
-                                    color = if (isSpeedExceeded) Color.White else Color(0xFF00FF88),
+                                    color = if (isSpeedExceeded) Color.White else RadarGreenPrimary,
                                     shape = CircleShape
                                 ),
                             contentAlignment = Alignment.Center
@@ -330,7 +330,7 @@ fun RealTimeSpeedSafetyDashboardCard(
                             Icon(
                                 imageVector = if (isSpeedExceeded) Icons.Default.Lock else Icons.Default.LockOpen,
                                 contentDescription = if (isSpeedExceeded) "Tela Bloqueada" else "Tela Liberada",
-                                tint = if (isSpeedExceeded) Color.White else Color(0xFF00FF88),
+                                tint = if (isSpeedExceeded) Color.White else RadarGreenPrimary,
                                 modifier = Modifier.size(28.dp)
                             )
                         }
@@ -346,7 +346,7 @@ fun RealTimeSpeedSafetyDashboardCard(
                                 .fillMaxWidth()
                                 .height(8.dp)
                                 .clip(RoundedCornerShape(4.dp)),
-                            color = if (isSpeedExceeded) Color.White else Color(0xFF00FF88),
+                            color = if (isSpeedExceeded) Color.White else RadarGreenPrimary,
                             trackColor = if (isSpeedExceeded) Color(0x44000000) else Color(0x33FFFFFF),
                         )
                         Spacer(modifier = Modifier.height(4.dp))
@@ -357,18 +357,18 @@ fun RealTimeSpeedSafetyDashboardCard(
                             Text(
                                 text = "0 km/h",
                                 fontSize = 10.sp,
-                                color = if (isSpeedExceeded) Color(0xFFFFCDD2) else Color.Gray
+                                color = if (isSpeedExceeded) RadarDangerSoft else Color.Gray
                             )
                             Text(
                                 text = "Limite: ${configuredLimitKmh.toInt()} km/h",
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = if (isSpeedExceeded) Color.White else Color(0xFF00FF88)
+                                color = if (isSpeedExceeded) Color.White else RadarGreenPrimary
                             )
                             Text(
                                 text = "${(configuredLimitKmh * 1.5).toInt()} km/h",
                                 fontSize = 10.sp,
-                                color = if (isSpeedExceeded) Color(0xFFFFCDD2) else Color.Gray
+                                color = if (isSpeedExceeded) RadarDangerSoft else Color.Gray
                             )
                         }
                     }
@@ -453,8 +453,8 @@ fun RealTimeSpeedSafetyDashboardCard(
                                     .fillMaxWidth()
                                     .testTag("speed_limit_slider"),
                                 colors = SliderDefaults.colors(
-                                    thumbColor = Color(0xFF00FF88),
-                                    activeTrackColor = Color(0xFF00FF88),
+                                    thumbColor = RadarGreenPrimary,
+                                    activeTrackColor = RadarGreenPrimary,
                                     inactiveTrackColor = Color(0x44FFFFFF)
                                 )
                             )
@@ -480,7 +480,7 @@ fun RealTimeSpeedSafetyDashboardCard(
                                             )
                                         },
                                         colors = FilterChipDefaults.filterChipColors(
-                                            selectedContainerColor = Color(0xFF00FF88),
+                                            selectedContainerColor = RadarGreenPrimary,
                                             selectedLabelColor = Color.Black,
                                             containerColor = Color(0x1AFFFFFF),
                                             labelColor = Color.White
@@ -503,7 +503,7 @@ fun RealTimeSpeedSafetyDashboardCard(
                             text = "Testar Velocidade:",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = if (isSpeedExceeded) Color(0xFFFFCDD2) else Color.Gray
+                            color = if (isSpeedExceeded) RadarDangerSoft else Color.Gray
                         )
 
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -556,7 +556,7 @@ fun RealTimeSpeedSafetyDashboardCard(
                                     onSimulateSpeed?.invoke(exceeded)
                                 },
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = if (isSpeedExceeded) Color(0x44000000) else Color(0xFFFF5252),
+                                    containerColor = if (isSpeedExceeded) Color(0x44000000) else RadarDanger,
                                     contentColor = Color.White
                                 ),
                                 contentPadding = androidx.compose.foundation.layout.PaddingValues(
@@ -693,7 +693,7 @@ fun FullscreenSpeedLockBarrier(
                 Text(
                     text = "A tela está bloqueada porque sua velocidade ultrapassou o limite configurado (${thresholdKmh.toInt()} km/h).\n\nPara sua segurança, opere usando a voz com o Jarvis ou pare a moto para voltar a tocar na tela.",
                     fontSize = 13.sp,
-                    color = Color(0xFFFFCDD2),
+                    color = RadarDangerSoft,
                     textAlign = TextAlign.Center,
                     lineHeight = 18.sp
                 )

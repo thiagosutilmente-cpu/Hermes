@@ -84,10 +84,10 @@ fun RadarKeepAliveCard(
 
     val statusBorderColor by animateColorAsState(
         targetValue = when (socketState) {
-            is SocketConnectionState.Connected -> Color(0xFF10B981) // Verde esmeralda
-            is SocketConnectionState.Reconnecting -> Color(0xFFF59E0B) // Âmbar
-            is SocketConnectionState.Connecting -> Color(0xFF38BDF8) // Azul
-            else -> Color(0xFFEF4444) // Vermelho
+            is SocketConnectionState.Connected -> RadarGreenPrimary // Verde esmeralda
+            is SocketConnectionState.Reconnecting -> RadarAmber // Âmbar
+            is SocketConnectionState.Connecting -> RadarInfo // Azul
+            else -> RadarDanger // Vermelho
         },
         animationSpec = tween(500),
         label = "borderColor"
@@ -95,7 +95,7 @@ fun RadarKeepAliveCard(
 
     Card(
         shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF0F172A)),
+        colors = CardDefaults.cardColors(containerColor = RadarGraphiteBg),
         elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
         modifier = modifier
             .fillMaxWidth()
@@ -115,15 +115,15 @@ fun RadarKeepAliveCard(
                             .size(42.dp)
                             .clip(CircleShape)
                             .background(
-                                if (isRunning) Color(0xFF10B981).copy(alpha = 0.2f)
-                                else Color(0xFFEF4444).copy(alpha = 0.2f)
+                                if (isRunning) RadarGreenPrimary.copy(alpha = 0.2f)
+                                else RadarDanger.copy(alpha = 0.2f)
                             ),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.Sensors,
                             contentDescription = "Radar KeepAlive",
-                            tint = if (isRunning) Color(0xFF10B981) else Color(0xFFEF4444),
+                            tint = if (isRunning) RadarGreenPrimary else RadarDanger,
                             modifier = Modifier.size(24.dp)
                         )
                     }
@@ -142,7 +142,7 @@ fun RadarKeepAliveCard(
                             Spacer(modifier = Modifier.width(6.dp))
                             Surface(
                                 shape = RoundedCornerShape(4.dp),
-                                color = if (isRunning) Color(0xFF059669) else Color(0xFFDC2626)
+                                color = if (isRunning) RadarGreenDim else RadarDanger
                             ) {
                                 Text(
                                     text = if (isRunning) "24/7 ATIVO" else "PARADO",
@@ -155,7 +155,7 @@ fun RadarKeepAliveCard(
                         }
                         Text(
                             text = "CPU WakeLock + GPS Fused + Conexão WebSocket",
-                            color = Color(0xFF94A3B8),
+                            color = RadarTextMuted,
                             fontSize = 11.sp
                         )
                     }
@@ -167,7 +167,7 @@ fun RadarKeepAliveCard(
             // STATUS DO WEBSOCKET
             Surface(
                 shape = RoundedCornerShape(12.dp),
-                color = Color(0xFF1E293B).copy(alpha = 0.7f),
+                color = RadarCardDark.copy(alpha = 0.7f),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(12.dp)) {
@@ -184,9 +184,9 @@ fun RadarKeepAliveCard(
                                 },
                                 contentDescription = "WebSocket",
                                 tint = when (socketState) {
-                                    is SocketConnectionState.Connected -> Color(0xFF10B981)
-                                    is SocketConnectionState.Reconnecting -> Color(0xFFF59E0B)
-                                    else -> Color(0xFFEF4444)
+                                    is SocketConnectionState.Connected -> RadarGreenPrimary
+                                    is SocketConnectionState.Reconnecting -> RadarAmber
+                                    else -> RadarDanger
                                 },
                                 modifier = Modifier.size(18.dp)
                             )
@@ -208,7 +208,7 @@ fun RadarKeepAliveCard(
                         // Botão de forçar reconexão
                         OutlinedButton(
                             onClick = { webSocketEngine.forceReconnect() },
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF38BDF8)),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = RadarInfo),
                             border = ButtonDefaults.outlinedButtonBorder.copy(width = 1.dp),
                             modifier = Modifier.height(30.dp),
                             contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)
@@ -232,14 +232,14 @@ fun RadarKeepAliveCard(
                             } else {
                                 "Nenhum heartbeat transmitido"
                             },
-                            color = Color(0xFF94A3B8),
+                            color = RadarTextMuted,
                             fontSize = 11.sp,
                             fontFamily = FontFamily.Monospace
                         )
 
                         Text(
                             text = "Msgs Recebidas: $messagesCount",
-                            color = Color(0xFF38BDF8),
+                            color = RadarInfo,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             fontFamily = FontFamily.Monospace
@@ -264,7 +264,7 @@ fun RadarKeepAliveCard(
                         Icon(
                             Icons.Default.BatteryAlert,
                             contentDescription = "Bateria Baixa",
-                            tint = Color(0xFFFBBF24),
+                            tint = RadarAmber,
                             modifier = Modifier.size(20.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
@@ -281,7 +281,7 @@ fun RadarKeepAliveCard(
             // BOTÕES DE AÇÃO RÁPIDA DA BARRA DE NOTIFICAÇÃO (PREVIEW INTERATIVO)
             Text(
                 text = "AÇÕES RÁPIDAS DA BARRA DE NOTIFICAÇÃO (1 TOQUE):",
-                color = Color(0xFF94A3B8),
+                color = RadarTextMuted,
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 0.5.sp
@@ -300,7 +300,7 @@ fun RadarKeepAliveCard(
                             deliveryInfo = "Teste via Cockpit KeepAlive"
                         )
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC2626)),
+                    colors = ButtonDefaults.buttonColors(containerColor = RadarDanger),
                     shape = RoundedCornerShape(10.dp),
                     modifier = Modifier
                         .weight(1f)
@@ -318,7 +318,7 @@ fun RadarKeepAliveCard(
                         RadarKeepAliveForegroundService.toggleRadarState(context)
                     },
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = if (isMonitoring) Color(0xFF475569) else Color(0xFF059669)
+                        containerColor = if (isMonitoring) RadarTextFaint else RadarGreenDim
                     ),
                     shape = RoundedCornerShape(10.dp),
                     modifier = Modifier
@@ -362,11 +362,11 @@ fun RadarKeepAliveCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.NotificationsActive, contentDescription = null, tint = Color(0xFF10B981), modifier = Modifier.size(14.dp))
+                    Icon(Icons.Default.NotificationsActive, contentDescription = null, tint = RadarGreenPrimary, modifier = Modifier.size(14.dp))
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
                         text = "Notificação persistente ativa no painel do Android",
-                        color = Color(0xFF10B981),
+                        color = RadarGreenPrimary,
                         fontSize = 10.sp
                     )
                 }

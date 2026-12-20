@@ -46,15 +46,26 @@ val JetBrainsMonoFontFamily = FontFamily(
     Font(R.font.jetbrains_mono, FontWeight.Black)
 )
 
-// Cores Oficiais da Marca (Sistema Único)
-val RadarGraphiteBg = Color(0xFF070B12)        // Grafite Radar · Fundo Noturno
-val RadarSurfaceDark = Color(0xFF101826)       // Superfície · Cards Noturno
-val RadarCardDark = Color(0xFF172235)          // Card Elevado Noturno
-val RadarBorderDark = Color(0xFF283652)        // Borda Sutil Noturno
-val RadarGreenPrimary = Color(0xFF00E887)      // Verde Radar Oficial (Ação Noturna)
+// Cores Oficiais da Marca (Sistema Único) — semente verde-sinal 00D97E sobre grafite 0B0F14
+// Pares de contraste WCAG conferidos (razão sobre RadarGraphiteBg):
+//   RadarGreenPrimary 10,27:1 · texto primário 17,56:1 · secundário 12,94:1 · mudo 7,50:1
+//   RadarTextFaint 5,25:1 · RadarAmber 8,95:1 · RadarDanger 5,91:1 · RadarInfo 8,97:1
+//   RadarOnGreenPrimary sobre RadarGreenPrimary 10,10:1
+val RadarGraphiteBg = Color(0xFF0B0F14)        // Grafite Radar · Fundo Noturno
+val RadarSurfaceDark = Color(0xFF121820)       // Superfície · Cards Noturno
+val RadarCardDark = Color(0xFF1A222C)          // Card Elevado Noturno
+val RadarBorderDark = Color(0xFF2A3441)        // Borda Sutil Noturno
+val RadarGreenPrimary = Color(0xFF00D97E)      // Verde-sinal (semente) · Ação Noturna
+val RadarGreenDim = Color(0xFF00A862)          // Verde secundário (6,20:1 sobre o grafite)
 val RadarOnGreenPrimary = Color(0xFF04140D)    // Texto escuro de alto contraste sobre Verde Radar
 val RadarAmber = Color(0xFFF59E0B)             // Atenção / Risco moderado
-val RadarDanger = Color(0xFFEF4444)            // Perigo / SOS / Recusa
+val RadarDanger = Color(0xFFF25C5C)            // Perigo / SOS / Recusa
+val RadarDangerSoft = Color(0xFFFCA5A5)        // Texto de erro suave sobre fundo escuro
+val RadarInfo = Color(0xFF38BDF8)              // Informação neutra
+val RadarTextPrimary = Color(0xFFF2F5F8)
+val RadarTextSecondary = Color(0xFFCBD5E1)
+val RadarTextMuted = Color(0xFF94A3B8)
+val RadarTextFaint = Color(0xFF7B8794)
 
 val RadarSunlightBg = Color(0xFFF4F6F8)        // Off-white · Fundo Modo Sol
 val RadarSunlightSurface = Color(0xFFFFFFFF)   // Branco Puro · Cards Modo Sol
@@ -112,9 +123,9 @@ val NightCockpitPalette = CockpitPalette(
     cardSurface = RadarCardDark,
     border = RadarBorderDark,
     borderWidth = 1.dp,
-    textPrimary = Color(0xFFF9FAFB),
-    textSecondary = Color(0xFFCBD5E1),
-    textMuted = Color(0xFF94A3B8),
+    textPrimary = RadarTextPrimary,
+    textSecondary = RadarTextSecondary,
+    textMuted = RadarTextMuted,
     emerald = RadarGreenPrimary,
     onPrimaryAction = RadarOnGreenPrimary,
     emeraldTint = RadarGreenPrimary.copy(alpha = 0.14f),

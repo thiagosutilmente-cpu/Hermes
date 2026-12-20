@@ -102,11 +102,11 @@ fun ConstellationRadarMap(
     val nodes = remember(offers) {
         listOf(
             ConstellationNode("user", "Você", "🏍️", 0.50f, 0.52f, NeonGreen, isUser = true),
-            ConstellationNode("bk", "BK Paulista", "🍔", 0.28f, 0.30f, RedIFood, estimatedValue = 33.0, distanceKm = 1.2),
-            ConstellationNode("ph", "Pizza Hut Jardins", "🍕", 0.72f, 0.32f, OrangeRappi, estimatedValue = 18.0, distanceKm = 2.4),
+            ConstellationNode("bk", "BK Paulista", "🍔", 0.28f, 0.30f, RadarTextMuted, estimatedValue = 33.0, distanceKm = 1.2),
+            ConstellationNode("ph", "Pizza Hut Jardins", "🍕", 0.72f, 0.32f, RadarTextMuted, estimatedValue = 18.0, distanceKm = 2.4),
             ConstellationNode("stb", "Starbucks Frei Caneca", "☕", 0.32f, 0.76f, Color(0xFF00704A), estimatedValue = 16.5, distanceKm = 1.8),
-            ConstellationNode("dest_res", "Residencial Jardins", "🏠", 0.80f, 0.68f, Yellow99, estimatedValue = 22.0, distanceKm = 3.5),
-            ConstellationNode("ghost", "Ghost: 83% Stack", "👻", 0.62f, 0.18f, Color(0xFF00D2FF), isGhostPredicted = true)
+            ConstellationNode("dest_res", "Residencial Jardins", "🏠", 0.80f, 0.68f, RadarAmber, estimatedValue = 22.0, distanceKm = 3.5),
+            ConstellationNode("ghost", "Ghost: 83% Stack", "👻", 0.62f, 0.18f, RadarInfo, isGhostPredicted = true)
         )
     }
 
@@ -154,13 +154,13 @@ fun ConstellationRadarMap(
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
-                        .background(Color(0xFF00D2FF).copy(alpha = 0.15f))
-                        .border(1.dp, Color(0xFF00D2FF).copy(alpha = 0.6f), RoundedCornerShape(8.dp))
+                        .background(RadarInfo.copy(alpha = 0.15f))
+                        .border(1.dp, RadarInfo.copy(alpha = 0.6f), RoundedCornerShape(8.dp))
                         .padding(horizontal = 8.dp, vertical = 4.dp)
                 ) {
                     Text(
                         text = "👻 83% GHOST",
-                        color = Color(0xFF00D2FF),
+                        color = RadarInfo,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Black
                     )
@@ -257,7 +257,7 @@ fun ConstellationRadarMap(
                 // Renderização dos Nós Interativos Sobrepostos
                 nodes.forEach { node ->
                     val isSelected = selectedNode?.id == node.id
-                    val nodeBorder = if (node.isUser) NeonGreen else if (node.isGhostPredicted) Color(0xFF00D2FF) else node.appColor
+                    val nodeBorder = if (node.isUser) NeonGreen else if (node.isGhostPredicted) RadarInfo else node.appColor
 
                     Box(
                         modifier = Modifier

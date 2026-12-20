@@ -82,7 +82,7 @@ fun GeofenceHotspotCard(
     )
 
     val borderColor by animateColorAsState(
-        targetValue = if (activeZone != null) Color(0xFFFF9F1C) else NeonGreen.copy(alpha = 0.4f),
+        targetValue = if (activeZone != null) RadarAmber else NeonGreen.copy(alpha = 0.4f),
         label = "borderColor"
     )
 
@@ -119,7 +119,7 @@ fun GeofenceHotspotCard(
                             )
                             .border(
                                 1.5.dp,
-                                if (activeZone != null) Color(0xFFFF9F1C) else NeonGreen,
+                                if (activeZone != null) RadarAmber else NeonGreen,
                                 CircleShape
                             ),
                         contentAlignment = Alignment.Center
@@ -144,7 +144,7 @@ fun GeofenceHotspotCard(
                         }
                         Text(
                             text = if (activeZone != null) "Você está dentro de um hotspot!" else "Monitorando 5 polos gastronômicos em SP",
-                            color = if (activeZone != null) Color(0xFFFF9F1C) else TextMuted,
+                            color = if (activeZone != null) RadarAmber else TextMuted,
                             fontSize = 11.sp,
                             fontWeight = if (activeZone != null) FontWeight.Bold else FontWeight.Normal
                         )
@@ -156,12 +156,12 @@ fun GeofenceHotspotCard(
                     modifier = Modifier
                         .clip(RoundedCornerShape(6.dp))
                         .background(if (activeZone != null) Color(0x33FF9F1C) else Color(0x2200FF88))
-                        .border(1.dp, if (activeZone != null) Color(0xFFFF9F1C) else NeonGreen.copy(alpha = 0.5f), RoundedCornerShape(6.dp))
+                        .border(1.dp, if (activeZone != null) RadarAmber else NeonGreen.copy(alpha = 0.5f), RoundedCornerShape(6.dp))
                         .padding(horizontal = 7.dp, vertical = 3.dp)
                 ) {
                     Text(
                         text = if (activeZone != null) "EM ZONA QUENTE" else "GEOFENCE ATIVO",
-                        color = if (activeZone != null) Color(0xFFFF9F1C) else NeonGreen,
+                        color = if (activeZone != null) RadarAmber else NeonGreen,
                         fontSize = 9.sp,
                         fontWeight = FontWeight.Black
                     )
@@ -181,7 +181,7 @@ fun GeofenceHotspotCard(
                                 listOf(Color(0xFF261905), Color(0xFF1B130E))
                             )
                         )
-                        .border(1.5.dp, Color(0xFFFF9F1C).copy(alpha = 0.8f), RoundedCornerShape(12.dp))
+                        .border(1.5.dp, RadarAmber.copy(alpha = 0.8f), RoundedCornerShape(12.dp))
                         .padding(12.dp)
                 ) {
                     Column {
@@ -209,7 +209,7 @@ fun GeofenceHotspotCard(
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(8.dp))
-                                    .background(Color(0xFFFF9F1C))
+                                    .background(RadarAmber)
                                     .padding(horizontal = 8.dp, vertical = 4.dp)
                             ) {
                                 Text(
@@ -307,7 +307,7 @@ fun GeofenceHotspotCard(
                                 )
                                 .border(
                                     1.dp,
-                                    if (isCurrent) Color(0xFFFF9F1C) else DarkBorder,
+                                    if (isCurrent) RadarAmber else DarkBorder,
                                     RoundedCornerShape(8.dp)
                                 )
                                 .padding(8.dp),
@@ -331,7 +331,7 @@ fun GeofenceHotspotCard(
                             Column(horizontalAlignment = Alignment.End) {
                                 Text(
                                     text = if (isCurrent) "DENTRO" else "${String.format(Locale.GERMANY, "%.1f", distanceKm)} km",
-                                    color = if (isCurrent) Color(0xFFFF9F1C) else NeonGreen,
+                                    color = if (isCurrent) RadarAmber else NeonGreen,
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Black
                                 )
@@ -341,7 +341,7 @@ fun GeofenceHotspotCard(
                                     Box(
                                         modifier = Modifier
                                             .clip(RoundedCornerShape(4.dp))
-                                            .background(Color(0xFF222233))
+                                            .background(RadarBorderDark)
                                             .clickable { onSimulateEnterZone(zone.id) }
                                             .padding(horizontal = 5.dp, vertical = 2.dp)
                                     ) {
@@ -384,7 +384,7 @@ fun GeofenceHotspotCard(
                         .testTag("btn_simulate_enter_hotspot"),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = Color(0xFF261905),
-                        contentColor = Color(0xFFFF9F1C)
+                        contentColor = RadarAmber
                     ),
                     shape = RoundedCornerShape(8.dp),
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(4.dp)
@@ -403,7 +403,7 @@ fun GeofenceHotspotCard(
                         .height(34.dp)
                         .testTag("btn_simulate_exit_hotspot"),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFF181824),
+                        containerColor = RadarCardDark,
                         contentColor = TextMuted
                     ),
                     shape = RoundedCornerShape(8.dp),

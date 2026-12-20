@@ -358,7 +358,7 @@ fun JarvisNeuralCockpitCard(
                                 .height(40.dp)
                                 .testTag("jarvis_speak_again_button")
                         ) {
-                            Text(text = "🔊 Ouvir Voz", color = Color(0xFFFFB800), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Text(text = "🔊 Ouvir Voz", color = RadarAmber, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -373,7 +373,7 @@ fun JarvisNeuralCockpitCard(
                     val rd = resp.rideData
                     val actionColor = when (rd.decision.action) {
                         "ACCEPT" -> NeonGreen
-                        "BATCH" -> Color(0xFFFFB800)
+                        "BATCH" -> RadarAmber
                         else -> RedDecline
                     }
 
@@ -443,7 +443,7 @@ fun JarvisNeuralCockpitCard(
 
                             Text(
                                 text = "Áudio [${rd.voiceAlert.styleUsed}]: \"${rd.voiceAlert.text}\"",
-                                color = Color(0xFFFFB800),
+                                color = RadarAmber,
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
@@ -549,7 +549,7 @@ fun JarvisNeuralCockpitCard(
                             ) {
                                 Text(
                                     text = "👑 MISSÃO EMBAIXADOR",
-                                    color = Color(0xFFFFB800),
+                                    color = RadarAmber,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Black
                                 )
@@ -696,7 +696,7 @@ fun JarvisTrafficWeightScoreCard(
 
     androidx.compose.material3.Surface(
         shape = RoundedCornerShape(12.dp),
-        color = Color(0xFF0F172A),
+        color = RadarGraphiteBg,
         border = androidx.compose.foundation.BorderStroke(1.dp, actionColor.copy(alpha = 0.6f)),
         modifier = modifier.fillMaxWidth()
     ) {
@@ -745,7 +745,7 @@ fun JarvisTrafficWeightScoreCard(
             // 1. LINHA DO TRÁFEGO GOOGLE ROUTES
             androidx.compose.material3.Surface(
                 shape = RoundedCornerShape(8.dp),
-                color = Color(0xFF1E293B).copy(alpha = 0.7f),
+                color = RadarCardDark.copy(alpha = 0.7f),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(8.dp)) {
@@ -757,7 +757,7 @@ fun JarvisTrafficWeightScoreCard(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 text = "🚦 TRÁFEGO REAL:",
-                                color = Color(0xFF94A3B8),
+                                color = RadarTextMuted,
                                 fontSize = 9.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -772,7 +772,7 @@ fun JarvisTrafficWeightScoreCard(
 
                         Text(
                             text = "Peso: ${String.format(Locale.US, "%.2f", score.trafficWeight)}",
-                            color = Color(0xFFFBBF24),
+                            color = RadarAmber,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
                             fontFamily = FontFamily.Monospace
@@ -808,7 +808,7 @@ fun JarvisTrafficWeightScoreCard(
             // 2. LINHA DA ESPERA NA COZINHA E RISCO TÉRMICO
             androidx.compose.material3.Surface(
                 shape = RoundedCornerShape(8.dp),
-                color = Color(0xFF1E293B).copy(alpha = 0.7f),
+                color = RadarCardDark.copy(alpha = 0.7f),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(8.dp)) {
@@ -836,7 +836,7 @@ fun JarvisTrafficWeightScoreCard(
 
                         Text(
                             text = "Peso: ${String.format(Locale.US, "%.2f", score.kitchenWaitWeight)}",
-                            color = Color(0xFFFBBF24),
+                            color = RadarAmber,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
                             fontFamily = FontFamily.Monospace
@@ -847,7 +847,7 @@ fun JarvisTrafficWeightScoreCard(
 
                     Text(
                         text = "Risco: ${score.kitchenResult.riskLevel.label} • ${if (score.kitchenResult.peakHourSurgeApplied) "⚡ Horário de Pico (+35%)" else "Horário Normal"}",
-                        color = Color(0xFF94A3B8),
+                        color = RadarTextMuted,
                         fontSize = 9.sp
                     )
                 }
@@ -858,7 +858,7 @@ fun JarvisTrafficWeightScoreCard(
                 Spacer(modifier = Modifier.height(6.dp))
                 androidx.compose.material3.Surface(
                     shape = RoundedCornerShape(8.dp),
-                    color = Color(0xFF1E293B).copy(alpha = 0.7f),
+                    color = RadarCardDark.copy(alpha = 0.7f),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -872,7 +872,7 @@ fun JarvisTrafficWeightScoreCard(
                             Icon(
                                 imageVector = Icons.Default.Route,
                                 contentDescription = null,
-                                tint = Color(0xFF38BDF8),
+                                tint = RadarInfo,
                                 modifier = Modifier.size(13.dp)
                             )
                             Spacer(modifier = Modifier.width(4.dp))
@@ -887,7 +887,7 @@ fun JarvisTrafficWeightScoreCard(
 
                         Text(
                             text = "Peso: ${String.format(Locale.US, "%.2f", score.angularProximityWeight)}",
-                            color = Color(0xFF38BDF8),
+                            color = RadarInfo,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
                             fontFamily = FontFamily.Monospace
@@ -907,13 +907,13 @@ fun JarvisTrafficWeightScoreCard(
                 Column {
                     Text(
                         text = "GANHO NOMINAL:",
-                        color = Color(0xFF94A3B8),
+                        color = RadarTextMuted,
                         fontSize = 9.sp,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
                         text = "R$ ${String.format(Locale.US, "%.2f", score.nominalHourlyRateBrl)}/h",
-                        color = Color(0xFF94A3B8),
+                        color = RadarTextMuted,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -922,13 +922,13 @@ fun JarvisTrafficWeightScoreCard(
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
                         text = "MULTIPLICADOR:",
-                        color = Color(0xFF94A3B8),
+                        color = RadarTextMuted,
                         fontSize = 9.sp,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
                         text = "${String.format(Locale.US, "%.2f", score.compositeWeightMultiplier)}x",
-                        color = Color(0xFFFBBF24),
+                        color = RadarAmber,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Black,
                         fontFamily = FontFamily.Monospace

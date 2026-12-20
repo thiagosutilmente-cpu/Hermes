@@ -91,7 +91,7 @@ fun SystemHealthCheckupCard(
             .border(
                 1.5.dp,
                 Brush.horizontalGradient(
-                    listOf(Color(0xFF10B981), Color(0xFF059669), Color(0xFF0284C7))
+                    listOf(RadarGreenPrimary, RadarGreenDim, Color(0xFF0284C7))
                 ),
                 RoundedCornerShape(20.dp)
             )
@@ -111,7 +111,7 @@ fun SystemHealthCheckupCard(
                             .clip(CircleShape)
                             .background(
                                 Brush.linearGradient(
-                                    listOf(Color(0xFF059669), Color(0xFF10B981))
+                                    listOf(RadarGreenDim, RadarGreenPrimary)
                                 )
                             ),
                         contentAlignment = Alignment.Center
@@ -138,7 +138,7 @@ fun SystemHealthCheckupCard(
                             Spacer(modifier = Modifier.width(6.dp))
                             Surface(
                                 shape = RoundedCornerShape(4.dp),
-                                color = if (currentScore >= 90) Color(0xFF059669) else Color(0xFFD97706)
+                                color = if (currentScore >= 90) RadarGreenDim else Color(0xFFD97706)
                             ) {
                                 Text(
                                     text = if (currentScore >= 90) "BLINDADO" else "AVISO",
@@ -151,7 +151,7 @@ fun SystemHealthCheckupCard(
                         }
                         Text(
                             text = "Auto-cura silenciosa & auditoria preventiva de rua",
-                            color = Color(0xFF94A3B8),
+                            color = RadarTextMuted,
                             fontSize = 11.sp
                         )
                     }
@@ -164,8 +164,8 @@ fun SystemHealthCheckupCard(
                 ) {
                     CircularProgressIndicator(
                         progress = { scoreAnimated },
-                        color = Color(0xFF10B981),
-                        trackColor = Color(0xFF1E293B),
+                        color = RadarGreenPrimary,
+                        trackColor = RadarCardDark,
                         strokeWidth = 3.5.dp,
                         modifier = Modifier.size(46.dp)
                     )
@@ -193,7 +193,7 @@ fun SystemHealthCheckupCard(
                     Icon(
                         imageVector = Icons.Default.CheckCircle,
                         contentDescription = null,
-                        tint = Color(0xFF10B981),
+                        tint = RadarGreenPrimary,
                         modifier = Modifier.size(20.dp)
                     )
                     Spacer(modifier = Modifier.width(10.dp))
@@ -208,7 +208,7 @@ fun SystemHealthCheckupCard(
                         )
                         Text(
                             text = report?.auditSummary ?: "Verificando integridade de nós e memória...",
-                            color = Color(0xFF94A3B8),
+                            color = RadarTextMuted,
                             fontSize = 11.sp
                         )
                     }
@@ -220,7 +220,7 @@ fun SystemHealthCheckupCard(
             // ITENS DO CHECAPE MINUCIOSO
             Text(
                 text = "DIAGNÓSTICO DETALHADO POR SUBSISTEMA:",
-                color = Color(0xFF94A3B8),
+                color = RadarTextMuted,
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 0.5.sp
@@ -272,7 +272,7 @@ fun SystemHealthCheckupCard(
             }
 
             Spacer(modifier = Modifier.height(14.dp))
-            HorizontalDivider(color = Color(0xFF1E293B))
+            HorizontalDivider(color = RadarCardDark)
             Spacer(modifier = Modifier.height(12.dp))
 
             // BOTÃO PARA EXECUTAR AUDITORIA COMPLETA
@@ -284,7 +284,7 @@ fun SystemHealthCheckupCard(
                 Column {
                     Text(
                         text = "AUDITORIA EM TEMPO REAL",
-                        color = Color(0xFF64748B),
+                        color = RadarTextFaint,
                         fontSize = 9.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -292,7 +292,7 @@ fun SystemHealthCheckupCard(
                         text = report?.auditTimestamp?.let {
                             "Última: " + SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date(it))
                         } ?: "Executando...",
-                        color = Color(0xFF94A3B8),
+                        color = RadarTextMuted,
                         fontSize = 11.sp,
                         fontFamily = FontFamily.Monospace
                     )
@@ -303,7 +303,7 @@ fun SystemHealthCheckupCard(
                         supervisor.runDeepSystemHealthCheckup()
                         Toast.makeText(context, "🔍 Checape geral executado com sucesso!", Toast.LENGTH_SHORT).show()
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF059669)),
+                    colors = ButtonDefaults.buttonColors(containerColor = RadarGreenDim),
                     shape = RoundedCornerShape(10.dp),
                     enabled = !isAuditRunning,
                     modifier = Modifier.height(38.dp)
@@ -350,15 +350,15 @@ private fun SubsystemCheckRow(
                     .size(28.dp)
                     .clip(CircleShape)
                     .background(
-                        if (isHealthy) Color(0xFF059669).copy(alpha = 0.2f)
-                        else Color(0xFFDC2626).copy(alpha = 0.2f)
+                        if (isHealthy) RadarGreenDim.copy(alpha = 0.2f)
+                        else RadarDanger.copy(alpha = 0.2f)
                     ),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = if (isHealthy) Color(0xFF10B981) else Color(0xFFEF4444),
+                    tint = if (isHealthy) RadarGreenPrimary else RadarDanger,
                     modifier = Modifier.size(16.dp)
                 )
             }
@@ -374,7 +374,7 @@ private fun SubsystemCheckRow(
                 )
                 Text(
                     text = statusText,
-                    color = if (isHealthy) Color(0xFF94A3B8) else Color(0xFFFCA5A5),
+                    color = if (isHealthy) RadarTextMuted else RadarDangerSoft,
                     fontSize = 10.sp
                 )
             }
@@ -382,7 +382,7 @@ private fun SubsystemCheckRow(
             Icon(
                 imageVector = if (isHealthy) Icons.Default.CheckCircle else Icons.Default.Warning,
                 contentDescription = null,
-                tint = if (isHealthy) Color(0xFF10B981) else Color(0xFFEF4444),
+                tint = if (isHealthy) RadarGreenPrimary else RadarDanger,
                 modifier = Modifier.size(16.dp)
             )
         }

@@ -301,7 +301,7 @@ fun DailyFinancialSummaryPanel(
                     ) {
                         Text(
                             text = "📅 Ganhos Diários",
-                            color = if (selectedPeriodTab == 0) Color(0xFF0A0A0F) else TextMuted,
+                            color = if (selectedPeriodTab == 0) RadarGraphiteBg else TextMuted,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Black
                         )
@@ -324,7 +324,7 @@ fun DailyFinancialSummaryPanel(
                     ) {
                         Text(
                             text = "📆 Ganhos Semanais",
-                            color = if (selectedPeriodTab == 1) Color(0xFF0A0A0F) else TextMuted,
+                            color = if (selectedPeriodTab == 1) RadarGraphiteBg else TextMuted,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Black
                         )
@@ -420,7 +420,7 @@ fun DailyFinancialSummaryPanel(
                         label = "SURPLUS RADAR",
                         value = "+ R$ ${String.format(Locale.GERMANY, "%.2f", todaySurplus)}",
                         subtext = "vs R$ 3,20/km rua",
-                        valueColor = Color(0xFFF7C200),
+                        valueColor = RadarAmber,
                         modifier = Modifier.weight(1f)
                     )
 
@@ -456,7 +456,7 @@ fun DailyFinancialSummaryPanel(
                         )
                         Text(
                             text = String.format(Locale.GERMANY, "%.1f%%", dailyProgress * 100f),
-                            color = if (dailyProgress >= 1f) NeonGreen else Color(0xFFF7C200),
+                            color = if (dailyProgress >= 1f) NeonGreen else RadarAmber,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Black
                         )
@@ -577,7 +577,7 @@ fun DailyFinancialSummaryPanel(
                         label = "KM SEMANAL",
                         value = String.format(Locale.GERMANY, "%.0f km", weeklyTotalKm),
                         subtext = "Média ${String.format(Locale.GERMANY, "R$ %.2f/km", weeklyAvgKm)}",
-                        valueColor = Color(0xFF38BDF8),
+                        valueColor = RadarInfo,
                         modifier = Modifier.weight(1f)
                     )
 
@@ -585,7 +585,7 @@ fun DailyFinancialSummaryPanel(
                         label = "TOTAL CORRIDAS",
                         value = "$weeklyTotalDeliveries",
                         subtext = "Concluídas na semana",
-                        valueColor = Color(0xFFF7C200),
+                        valueColor = RadarAmber,
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -613,7 +613,7 @@ fun DailyFinancialSummaryPanel(
                         )
                         Text(
                             text = String.format(Locale.GERMANY, "%.1f%%", weeklyProgress * 100f),
-                            color = if (weeklyProgress >= 1f) NeonGreen else Color(0xFFF7C200),
+                            color = if (weeklyProgress >= 1f) NeonGreen else RadarAmber,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Black
                         )
@@ -623,7 +623,7 @@ fun DailyFinancialSummaryPanel(
 
                     LinearProgressIndicator(
                         progress = { animatedWeeklyProgress },
-                        color = if (weeklyProgress >= 1f) NeonGreen else Color(0xFFF7C200),
+                        color = if (weeklyProgress >= 1f) NeonGreen else RadarAmber,
                         trackColor = DarkCardElevated,
                         strokeCap = StrokeCap.Round,
                         modifier = Modifier
@@ -727,7 +727,7 @@ fun DailyFinancialSummaryPanel(
                                             when {
                                                 isSelected -> NeonGreen
                                                 day.isToday -> NeonGreen.copy(alpha = 0.75f)
-                                                day.isBestDay -> Color(0xFFFFD700)
+                                                day.isBestDay -> RadarAmber
                                                 else -> Color(0xFF262638)
                                             }
                                         )
@@ -797,10 +797,10 @@ fun DailyFinancialSummaryPanel(
                                         Box(
                                             modifier = Modifier
                                                 .clip(RoundedCornerShape(4.dp))
-                                                .background(Color(0xFFFFD700).copy(alpha = 0.2f))
+                                                .background(RadarAmber.copy(alpha = 0.2f))
                                                 .padding(horizontal = 4.dp, vertical = 2.dp)
                                         ) {
-                                            Text("RECORDE DA SEMANA 🏆", color = Color(0xFFFFD700), fontSize = 8.sp, fontWeight = FontWeight.Black)
+                                            Text("RECORDE DA SEMANA 🏆", color = RadarAmber, fontSize = 8.sp, fontWeight = FontWeight.Black)
                                         }
                                     }
                                 }
@@ -874,10 +874,10 @@ fun DailyFinancialSummaryPanel(
                     displayedAppTotals.forEach { (appName, appValue) ->
                         val sharePercent = if (currentPeriodGross > 0) (appValue / currentPeriodGross).toFloat().coerceIn(0f, 1f) else 0f
                         val appColor = when {
-                            appName.contains("iFood", ignoreCase = true) -> RedIFood
-                            appName.contains("Rappi", ignoreCase = true) -> OrangeRappi
+                            appName.contains("iFood", ignoreCase = true) -> RadarTextMuted
+                            appName.contains("Rappi", ignoreCase = true) -> RadarTextMuted
                             appName.contains("Uber", ignoreCase = true) -> Color(0xFFE0E0E0)
-                            appName.contains("99", ignoreCase = true) -> Yellow99
+                            appName.contains("99", ignoreCase = true) -> RadarAmber
                             else -> NeonGreen
                         }
 

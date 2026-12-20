@@ -89,7 +89,7 @@ fun RadarMainContent(
                         .clip(CircleShape)
                         .border(
                             2.5.dp,
-                            if (isAtivo) Color(0xFF00FF88) else MaterialTheme.colorScheme.outlineVariant,
+                            if (isAtivo) RadarGreenPrimary else MaterialTheme.colorScheme.outlineVariant,
                             CircleShape
                         )
                         .testTag("radar_app_logo")
@@ -102,7 +102,7 @@ fun RadarMainContent(
                     fontSize = 20.sp,
                     style = MaterialTheme.typography.titleLarge,
                     textAlign = TextAlign.Center,
-                    color = if (isAtivo) Color(0xFF00FF88) else MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (isAtivo) RadarGreenPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.testTag("radar_status_text")
                 )
 

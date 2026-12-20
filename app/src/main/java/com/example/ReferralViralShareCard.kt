@@ -43,10 +43,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 // Cores táticas Uber / 99 Dark
-private val DarkCardSurface = Color(0xFF11141C)
+private val DarkCardSurface = RadarSurfaceDark
 private val DarkCardBorder = Color(0xFF222938)
 private val WhatsAppGreen = Color(0xFF25D366)
-private val AmberGold = Color(0xFFFFB800)
+private val AmberGold = RadarAmber
 
 /**
  * Card de Indicação Viral no WhatsApp para o Jarvis Neural Cockpit.

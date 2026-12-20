@@ -106,11 +106,11 @@ fun DecisionAuditHistoryCard(
 
     Card(
         shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF0F172A)),
+        colors = CardDefaults.cardColors(containerColor = RadarGraphiteBg),
         elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
         modifier = modifier
             .fillMaxWidth()
-            .border(1.dp, Color(0xFF1E293B), RoundedCornerShape(18.dp))
+            .border(1.dp, RadarCardDark, RoundedCornerShape(18.dp))
             .testTag("card_decision_audit_history")
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -126,13 +126,13 @@ fun DecisionAuditHistoryCard(
                         modifier = Modifier
                             .size(38.dp)
                             .clip(CircleShape)
-                            .background(Color(0xFF38BDF8).copy(alpha = 0.15f)),
+                            .background(RadarInfo.copy(alpha = 0.15f)),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.History,
                             contentDescription = "Auditoria de Decisões",
-                            tint = Color(0xFF38BDF8),
+                            tint = RadarInfo,
                             modifier = Modifier.size(22.dp)
                         )
                     }
@@ -151,7 +151,7 @@ fun DecisionAuditHistoryCard(
                         }
                         Text(
                             text = "Histórico de ofertas analisadas e critérios aplicados",
-                            color = Color(0xFF94A3B8),
+                            color = RadarTextMuted,
                             fontSize = 11.sp
                         )
                     }
@@ -163,7 +163,7 @@ fun DecisionAuditHistoryCard(
                 ) {
                     Text(
                         text = if (isExpanded) "▲" else "▼",
-                        color = Color(0xFF94A3B8),
+                        color = RadarTextMuted,
                         fontSize = 12.sp
                     )
                 }
@@ -182,21 +182,21 @@ fun DecisionAuditHistoryCard(
                         .weight(1f)
                         .clip(RoundedCornerShape(10.dp))
                         .background(Color(0xFF064E3B).copy(alpha = 0.35f))
-                        .border(1.dp, Color(0xFF059669).copy(alpha = 0.5f), RoundedCornerShape(10.dp))
+                        .border(1.dp, RadarGreenDim.copy(alpha = 0.5f), RoundedCornerShape(10.dp))
                         .padding(10.dp)
                 ) {
                     Column {
-                        Text("ACEITAS (ACCEPT)", color = Color(0xFF34D399), fontSize = 8.5.sp, fontWeight = FontWeight.Bold)
+                        Text("ACEITAS (ACCEPT)", color = RadarGreenPrimary, fontSize = 8.5.sp, fontWeight = FontWeight.Bold)
                         Spacer(modifier = Modifier.height(2.dp))
                         Row(verticalAlignment = Alignment.Bottom) {
                             Text(
                                 text = "$totalAccepted",
-                                color = Color(0xFF10B981),
+                                color = RadarGreenPrimary,
                                 fontSize = 18.sp,
                                 fontWeight = FontWeight.Black
                             )
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("corridas", color = Color(0xFF94A3B8), fontSize = 10.sp)
+                            Text("corridas", color = RadarTextMuted, fontSize = 10.sp)
                         }
                     }
                 }
@@ -207,7 +207,7 @@ fun DecisionAuditHistoryCard(
                         .weight(1f)
                         .clip(RoundedCornerShape(10.dp))
                         .background(Color(0xFF7F1D1D).copy(alpha = 0.35f))
-                        .border(1.dp, Color(0xFFDC2626).copy(alpha = 0.5f), RoundedCornerShape(10.dp))
+                        .border(1.dp, RadarDanger.copy(alpha = 0.5f), RoundedCornerShape(10.dp))
                         .padding(10.dp)
                 ) {
                     Column {
@@ -216,12 +216,12 @@ fun DecisionAuditHistoryCard(
                         Row(verticalAlignment = Alignment.Bottom) {
                             Text(
                                 text = "$totalDeclined",
-                                color = Color(0xFFEF4444),
+                                color = RadarDanger,
                                 fontSize = 18.sp,
                                 fontWeight = FontWeight.Black
                             )
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("dispensadas", color = Color(0xFF94A3B8), fontSize = 10.sp)
+                            Text("dispensadas", color = RadarTextMuted, fontSize = 10.sp)
                         }
                     }
                 }
@@ -231,17 +231,17 @@ fun DecisionAuditHistoryCard(
                     modifier = Modifier
                         .weight(1f)
                         .clip(RoundedCornerShape(10.dp))
-                        .background(Color(0xFF1E293B).copy(alpha = 0.6f))
-                        .border(1.dp, Color(0xFF334155), RoundedCornerShape(10.dp))
+                        .background(RadarCardDark.copy(alpha = 0.6f))
+                        .border(1.dp, RadarBorderDark, RoundedCornerShape(10.dp))
                         .padding(10.dp)
                 ) {
                     Column {
-                        Text("TAXA DE ACEITE", color = Color(0xFF64748B), fontSize = 8.5.sp, fontWeight = FontWeight.Bold)
+                        Text("TAXA DE ACEITE", color = RadarTextFaint, fontSize = 8.5.sp, fontWeight = FontWeight.Bold)
                         Spacer(modifier = Modifier.height(2.dp))
                         Row(verticalAlignment = Alignment.Bottom) {
                             Text(
                                 text = "$acceptanceRate%",
-                                color = Color(0xFF38BDF8),
+                                color = RadarInfo,
                                 fontSize = 18.sp,
                                 fontWeight = FontWeight.Black
                             )
@@ -265,14 +265,14 @@ fun DecisionAuditHistoryCard(
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(8.dp))
-                                    .background(if (isSelected) Color(0xFF2563EB) else Color(0xFF1E293B))
+                                    .background(if (isSelected) Color(0xFF2563EB) else RadarCardDark)
                                     .clickable { selectedFilter = filter }
                                     .padding(horizontal = 12.dp, vertical = 6.dp)
                                     .testTag("filter_${filter.name.lowercase()}")
                             ) {
                                 Text(
                                     text = filter.label,
-                                    color = if (isSelected) Color.White else Color(0xFF94A3B8),
+                                    color = if (isSelected) Color.White else RadarTextMuted,
                                     fontSize = 11.sp,
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
                                 )
@@ -283,7 +283,7 @@ fun DecisionAuditHistoryCard(
 
                         Text(
                             text = "${filteredLogs.size} registros",
-                            color = Color(0xFF64748B),
+                            color = RadarTextFaint,
                             fontSize = 11.sp
                         )
                     }
@@ -302,7 +302,7 @@ fun DecisionAuditHistoryCard(
                         ) {
                             Text(
                                 text = "Nenhuma decisão encontrada para o filtro selecionado.",
-                                color = Color(0xFF64748B),
+                                color = RadarTextFaint,
                                 fontSize = 12.sp
                             )
                         }
@@ -340,10 +340,10 @@ private fun DecisionAuditItemRow(
     onSpeakItem: () -> Unit
 ) {
     val accentColor = when (log.action) {
-        DecisionAction.ACCEPTED -> Color(0xFF10B981)
-        DecisionAction.CANCELLED_PARTIAL -> Color(0xFFFFB800)
-        DecisionAction.FAILED -> Color(0xFFF97316)
-        else -> Color(0xFFEF4444)
+        DecisionAction.ACCEPTED -> RadarGreenPrimary
+        DecisionAction.CANCELLED_PARTIAL -> RadarAmber
+        DecisionAction.FAILED -> RadarAmber
+        else -> RadarDanger
     }
     val statusLabel = when (log.action) {
         DecisionAction.ACCEPTED -> "✅ ACCEPT"
@@ -392,12 +392,12 @@ private fun DecisionAuditItemRow(
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(6.dp))
-                            .background(Color(0xFF1E293B))
+                            .background(RadarCardDark)
                             .padding(horizontal = 7.dp, vertical = 2.dp)
                     ) {
                         Text(
                             text = log.appName,
-                            color = Color(0xFFE2E8F0),
+                            color = RadarTextSecondary,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -408,7 +408,7 @@ private fun DecisionAuditItemRow(
                     // Origem da decisão
                     Text(
                         text = "via ${log.source}",
-                        color = Color(0xFF64748B),
+                        color = RadarTextFaint,
                         fontSize = 9.sp
                     )
                 }
@@ -416,7 +416,7 @@ private fun DecisionAuditItemRow(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = log.timestampFormatted,
-                        color = Color(0xFF94A3B8),
+                        color = RadarTextMuted,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Medium
                     )
@@ -430,7 +430,7 @@ private fun DecisionAuditItemRow(
                         Icon(
                             imageVector = Icons.Default.VolumeUp,
                             contentDescription = "Ouvir Decisão no Fone",
-                            tint = Color(0xFF38BDF8),
+                            tint = RadarInfo,
                             modifier = Modifier.size(15.dp)
                         )
                     }
@@ -455,14 +455,14 @@ private fun DecisionAuditItemRow(
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text(
                         text = "R$ ${String.format(Locale.GERMAN, "%.2f", log.value)}",
-                        color = Color(0xFF00FF88),
+                        color = RadarGreenPrimary,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Black
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
                         text = "(${String.format(Locale.GERMAN, "%.1f", log.distanceKm)} km • R$ ${String.format(Locale.GERMAN, "%.2f", log.gainPerKm)}/km)",
-                        color = Color(0xFF94A3B8),
+                        color = RadarTextMuted,
                         fontSize = 10.sp
                     )
                 }
@@ -481,13 +481,13 @@ private fun DecisionAuditItemRow(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = "Motivo: ",
-                        color = Color(0xFF64748B),
+                        color = RadarTextFaint,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
                         text = log.reason,
-                        color = Color(0xFFE2E8F0),
+                        color = RadarTextSecondary,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Medium
                     )

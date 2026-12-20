@@ -38,15 +38,15 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.radar.ui.theme.DarkBackground
-import com.example.radar.ui.theme.DarkSurface
-import com.example.radar.ui.theme.DarkSurfaceBorder
-import com.example.radar.ui.theme.DarkSurfaceElevated
-import com.example.radar.ui.theme.NeonEmerald
-import com.example.radar.ui.theme.StatusOffline
-import com.example.radar.ui.theme.TextMuted
-import com.example.radar.ui.theme.TextPrimary
-import com.example.radar.ui.theme.TextSecondary
+import com.example.RadarGraphiteBg
+import com.example.RadarSurfaceDark
+import com.example.RadarBorderDark
+import com.example.RadarCardDark
+import com.example.RadarGreenPrimary
+import com.example.RadarDanger
+import com.example.RadarTextFaint
+import com.example.RadarTextPrimary
+import com.example.RadarTextSecondary
 import androidx.compose.ui.platform.LocalContext
 import com.example.JarvisVoiceAlertManager
 import java.util.Locale
@@ -65,10 +65,10 @@ fun NeuralDecisionTesterCard(
     val gainPerKm = if (distanceKm > 0) offerValue / distanceKm else offerValue
     val decisionResult = remember(offerValue, distanceKm) {
         when {
-            gainPerKm >= 5.0 -> Triple("ACEITAR", NeonEmerald, "Ganho/km acima da meta (R$ ${String.format(Locale.GERMANY, "%.2f", gainPerKm)}/km)")
-            gainPerKm >= 3.5 && distanceKm <= 4.0 -> Triple("ACEITAR", NeonEmerald, "Distância curta compensa o trajeto")
-            distanceKm > 6.0 -> Triple("RECUSAR", StatusOffline, "Distância excessiva (> 6.0 km)")
-            else -> Triple("RECUSAR", StatusOffline, "Ganho/km abaixo do ideal")
+            gainPerKm >= 5.0 -> Triple("ACEITAR", RadarGreenPrimary, "Ganho/km acima da meta (R$ ${String.format(Locale.GERMANY, "%.2f", gainPerKm)}/km)")
+            gainPerKm >= 3.5 && distanceKm <= 4.0 -> Triple("ACEITAR", RadarGreenPrimary, "Distância curta compensa o trajeto")
+            distanceKm > 6.0 -> Triple("RECUSAR", RadarDanger, "Distância excessiva (> 6.0 km)")
+            else -> Triple("RECUSAR", RadarDanger, "Ganho/km abaixo do ideal")
         }
     }
 
@@ -76,8 +76,8 @@ fun NeuralDecisionTesterCard(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
-            .background(DarkSurfaceElevated)
-            .border(1.dp, DarkSurfaceBorder, RoundedCornerShape(20.dp))
+            .background(RadarCardDark)
+            .border(1.dp, RadarBorderDark, RoundedCornerShape(20.dp))
             .padding(16.dp)
     ) {
         Column {
@@ -92,14 +92,14 @@ fun NeuralDecisionTesterCard(
                     Column {
                         Text(
                             text = "SIMULADOR DE DECISÃO NEURAL",
-                            color = TextPrimary,
+                            color = RadarTextPrimary,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 0.8.sp
                         )
                         Text(
                             text = "Avaliador de algoritmo em tempo real",
-                            color = TextSecondary,
+                            color = RadarTextSecondary,
                             fontSize = 11.sp
                         )
                     }
@@ -108,8 +108,8 @@ fun NeuralDecisionTesterCard(
                 Button(
                     onClick = { isExpanded = !isExpanded },
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = DarkSurface,
-                        contentColor = NeonEmerald
+                        containerColor = RadarSurfaceDark,
+                        contentColor = RadarGreenPrimary
                     ),
                     shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.height(34.dp)
@@ -129,10 +129,10 @@ fun NeuralDecisionTesterCard(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text("Valor da Oferta:", color = TextSecondary, fontSize = 12.sp)
+                        Text("Valor da Oferta:", color = RadarTextSecondary, fontSize = 12.sp)
                         Text(
                             "R$ ${String.format(Locale.GERMANY, "%.2f", offerValue)}",
-                            color = NeonEmerald,
+                            color = RadarGreenPrimary,
                             fontWeight = FontWeight.Bold,
                             fontSize = 13.sp
                         )
@@ -143,9 +143,9 @@ fun NeuralDecisionTesterCard(
                         valueRange = 8f..80f,
                         steps = 71,
                         colors = SliderDefaults.colors(
-                            thumbColor = NeonEmerald,
-                            activeTrackColor = NeonEmerald,
-                            inactiveTrackColor = DarkSurfaceBorder
+                            thumbColor = RadarGreenPrimary,
+                            activeTrackColor = RadarGreenPrimary,
+                            inactiveTrackColor = RadarBorderDark
                         ),
                         modifier = Modifier.testTag("slider_value")
                     )
@@ -157,10 +157,10 @@ fun NeuralDecisionTesterCard(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text("Distância do Trajeto:", color = TextSecondary, fontSize = 12.sp)
+                        Text("Distância do Trajeto:", color = RadarTextSecondary, fontSize = 12.sp)
                         Text(
                             "${String.format(Locale.GERMANY, "%.1f", distanceKm)} km",
-                            color = TextPrimary,
+                            color = RadarTextPrimary,
                             fontWeight = FontWeight.Bold,
                             fontSize = 13.sp
                         )
@@ -171,9 +171,9 @@ fun NeuralDecisionTesterCard(
                         valueRange = 1f..15f,
                         steps = 27,
                         colors = SliderDefaults.colors(
-                            thumbColor = TextPrimary,
-                            activeTrackColor = TextPrimary,
-                            inactiveTrackColor = DarkSurfaceBorder
+                            thumbColor = RadarTextPrimary,
+                            activeTrackColor = RadarTextPrimary,
+                            inactiveTrackColor = RadarBorderDark
                         ),
                         modifier = Modifier.testTag("slider_distance")
                     )
@@ -185,7 +185,7 @@ fun NeuralDecisionTesterCard(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(12.dp))
-                            .background(DarkBackground)
+                            .background(RadarGraphiteBg)
                             .border(1.dp, decisionResult.second.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
                             .padding(12.dp)
                     ) {
@@ -197,13 +197,13 @@ fun NeuralDecisionTesterCard(
                             Column {
                                 Text(
                                     text = "PARECER JARVIS:",
-                                    color = TextMuted,
+                                    color = RadarTextFaint,
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold
                                 )
                                 Text(
                                     text = decisionResult.third,
-                                    color = TextPrimary,
+                                    color = RadarTextPrimary,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Medium
                                 )
@@ -258,8 +258,8 @@ fun NeuralDecisionTesterCard(
                             onSimulateDecision(offerValue.toDouble(), distanceKm.toDouble(), selectedApp)
                         },
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = NeonEmerald,
-                            contentColor = DarkBackground
+                            containerColor = RadarGreenPrimary,
+                            contentColor = RadarGraphiteBg
                         ),
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier

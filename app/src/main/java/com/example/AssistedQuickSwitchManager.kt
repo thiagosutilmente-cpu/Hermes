@@ -148,7 +148,7 @@ fun AssistedDualRouteCard(
     isPaidSubscriber: Boolean = true,
     onUnlockPlan: () -> Unit = {}
 ) {
-    val borderColor = if (isPaidSubscriber) Color(0xFF10B981) else Color(0xFFFFB800)
+    val borderColor = if (isPaidSubscriber) RadarGreenPrimary else RadarAmber
 
     Card(
         modifier = modifier
@@ -156,7 +156,7 @@ fun AssistedDualRouteCard(
             .padding(horizontal = 12.dp, vertical = 6.dp)
             .clip(RoundedCornerShape(20.dp))
             .border(2.dp, borderColor, RoundedCornerShape(20.dp)),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF0F172A).copy(alpha = 0.96f)),
+        colors = CardDefaults.cardColors(containerColor = RadarGraphiteBg.copy(alpha = 0.96f)),
         elevation = CardDefaults.cardElevation(defaultElevation = 12.dp)
     ) {
         Column(
@@ -197,12 +197,12 @@ fun AssistedDualRouteCard(
                         Icon(
                             imageVector = Icons.Default.Shield,
                             contentDescription = "SLA Seguro",
-                            tint = if (isPaidSubscriber) Color(0xFF34D399) else Color(0xFFFFB800),
+                            tint = if (isPaidSubscriber) RadarGreenPrimary else RadarAmber,
                             modifier = Modifier.size(12.dp)
                         )
                         Text(
                             text = if (isPaidSubscriber) "ROTA DUPLA • estimativa" else "LIBERE NO PLANO",
-                            color = if (isPaidSubscriber) Color(0xFF34D399) else Color(0xFFFFB800),
+                            color = if (isPaidSubscriber) RadarGreenPrimary else RadarAmber,
                             fontWeight = FontWeight.Bold,
                             fontSize = 10.sp
                         )
@@ -221,13 +221,13 @@ fun AssistedDualRouteCard(
                 Column {
                     Text(
                         text = "${opportunity.primaryApp} (R$ ${"%.2f".format(opportunity.primaryValue)}) + ${opportunity.secondaryApp} (R$ ${"%.2f".format(opportunity.secondaryValue)})",
-                        color = Color(0xFFE2E8F0),
+                        color = RadarTextSecondary,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
                         text = "Desvio: +${opportunity.extraDeviationMeters}m (+${opportunity.extraMinutes} min) no mesmo trajeto",
-                        color = Color(0xFF94A3B8),
+                        color = RadarTextMuted,
                         fontSize = 11.sp
                     )
                 }
@@ -242,7 +242,7 @@ fun AssistedDualRouteCard(
                     )
                     Text(
                         text = "Faturamento Duplo",
-                        color = Color(0xFF64748B),
+                        color = RadarTextFaint,
                         fontSize = 9.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -260,7 +260,7 @@ fun AssistedDualRouteCard(
                     onClick = onDismiss,
                     modifier = Modifier.weight(0.35f),
                     shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF94A3B8)),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = RadarTextMuted),
                     contentPadding = PaddingValues(vertical = 12.dp)
                 ) {
                     Text("Pular", fontSize = 12.sp, fontWeight = FontWeight.Bold)
@@ -272,7 +272,7 @@ fun AssistedDualRouteCard(
                         modifier = Modifier.weight(0.65f),
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFF10B981),
+                            containerColor = RadarGreenPrimary,
                             contentColor = Color(0xFF022C22)
                         ),
                         contentPadding = PaddingValues(vertical = 12.dp)
@@ -299,7 +299,7 @@ fun AssistedDualRouteCard(
                         modifier = Modifier.weight(0.65f),
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFFFFB800),
+                            containerColor = RadarAmber,
                             contentColor = Color(0xFF1F1200)
                         ),
                         contentPadding = PaddingValues(vertical = 12.dp)

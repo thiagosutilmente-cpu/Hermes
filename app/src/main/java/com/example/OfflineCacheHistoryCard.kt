@@ -80,7 +80,7 @@ fun OfflineCacheHistoryCard(
             .fillMaxWidth()
             .border(
                 1.dp,
-                if (isOfflineModeSimulated) Color(0xFFF7C200).copy(alpha = 0.6f) else NeonGreen.copy(alpha = 0.4f),
+                if (isOfflineModeSimulated) RadarAmber.copy(alpha = 0.6f) else NeonGreen.copy(alpha = 0.4f),
                 RoundedCornerShape(22.dp)
             )
             .testTag("offline_cache_history_card")
@@ -101,7 +101,7 @@ fun OfflineCacheHistoryCard(
                         modifier = Modifier
                             .size(10.dp)
                             .clip(CircleShape)
-                            .background(if (isOfflineModeSimulated) Color(0xFFF7C200) else NeonGreen)
+                            .background(if (isOfflineModeSimulated) RadarAmber else NeonGreen)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Column {
@@ -118,14 +118,14 @@ fun OfflineCacheHistoryCard(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(6.dp))
                                     .background(
-                                        if (isOfflineModeSimulated) Color(0xFFF7C200).copy(alpha = 0.2f)
+                                        if (isOfflineModeSimulated) RadarAmber.copy(alpha = 0.2f)
                                         else NeonGreen.copy(alpha = 0.15f)
                                     )
                                     .padding(horizontal = 6.dp, vertical = 2.dp)
                             ) {
                                 Text(
                                     text = if (isOfflineModeSimulated) "MODO OFFLINE ATIVO" else "SQLITE 100% ONLINE",
-                                    color = if (isOfflineModeSimulated) Color(0xFFF7C200) else NeonGreen,
+                                    color = if (isOfflineModeSimulated) RadarAmber else NeonGreen,
                                     fontSize = 8.sp,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -214,7 +214,7 @@ fun OfflineCacheHistoryCard(
                         Text("ESTADO DE REDE", color = TextMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
                         Text(
                             if (isOfflineModeSimulated) "Sem Sinal" else "Sincronizado",
-                            color = if (isOfflineModeSimulated) Color(0xFFF7C200) else TextLight,
+                            color = if (isOfflineModeSimulated) RadarAmber else TextLight,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Black
                         )
@@ -233,11 +233,11 @@ fun OfflineCacheHistoryCard(
                     onClick = onToggleOfflineMode,
                     shape = RoundedCornerShape(10.dp),
                     colors = ButtonDefaults.outlinedButtonColors(
-                        contentColor = if (isOfflineModeSimulated) Color(0xFFF7C200) else TextLight
+                        contentColor = if (isOfflineModeSimulated) RadarAmber else TextLight
                     ),
                     border = androidx.compose.foundation.BorderStroke(
                         1.dp,
-                        if (isOfflineModeSimulated) Color(0xFFF7C200) else DarkBorder
+                        if (isOfflineModeSimulated) RadarAmber else DarkBorder
                     ),
                     modifier = Modifier
                         .weight(1f)
@@ -370,10 +370,10 @@ fun CachedOfferItemRow(
     timeStr: String
 ) {
     val appColor = when {
-        offer.appName.contains("iFood", ignoreCase = true) -> RedIFood
-        offer.appName.contains("Rappi", ignoreCase = true) -> OrangeRappi
+        offer.appName.contains("iFood", ignoreCase = true) -> RadarTextMuted
+        offer.appName.contains("Rappi", ignoreCase = true) -> RadarTextMuted
         offer.appName.contains("Uber", ignoreCase = true) -> Color(0xFFE0E0E0)
-        offer.appName.contains("99", ignoreCase = true) -> Yellow99
+        offer.appName.contains("99", ignoreCase = true) -> RadarAmber
         else -> NeonGreen
     }
 
@@ -381,7 +381,7 @@ fun CachedOfferItemRow(
         "ACCEPTED" -> NeonGreen
         "COMPLETED" -> Color(0xFF00D1FF)
         "DECLINED" -> RedDecline
-        else -> Color(0xFFF7C200)
+        else -> RadarAmber
     }
 
     val statusText = when (offer.status) {

@@ -53,7 +53,7 @@ fun AdminMobileMarketingBanner(
     Card(
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
-            containerColor = Color(0xFF0F172A)
+            containerColor = RadarGraphiteBg
         ),
         modifier = modifier
             .fillMaxWidth()
@@ -62,9 +62,9 @@ fun AdminMobileMarketingBanner(
                 width = 1.2.dp,
                 brush = Brush.horizontalGradient(
                     colors = listOf(
-                        Color(0xFF00D2FF),
-                        Color(0xFF10B981),
-                        Color(0xFF1E293B)
+                        RadarInfo,
+                        RadarGreenPrimary,
+                        RadarCardDark
                     )
                 ),
                 shape = RoundedCornerShape(16.dp)
@@ -87,13 +87,13 @@ fun AdminMobileMarketingBanner(
                         modifier = Modifier
                             .size(36.dp)
                             .clip(CircleShape)
-                            .background(Color(0xFF00D2FF).copy(alpha = 0.15f)),
+                            .background(RadarInfo.copy(alpha = 0.15f)),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.PhoneAndroid,
                             contentDescription = "Marketing Mobile",
-                            tint = Color(0xFF00D2FF),
+                            tint = RadarInfo,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -110,7 +110,7 @@ fun AdminMobileMarketingBanner(
                         )
                         Text(
                             text = "Robô de WhatsApp • Meta Ads • Pix Asaas",
-                            color = Color(0xFF10B981),
+                            color = RadarGreenPrimary,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -121,20 +121,20 @@ fun AdminMobileMarketingBanner(
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(6.dp))
-                        .background(Color(0xFF10B981).copy(alpha = 0.2f))
+                        .background(RadarGreenPrimary.copy(alpha = 0.2f))
                         .padding(horizontal = 6.dp, vertical = 3.dp)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
                             imageVector = Icons.Default.CheckCircle,
                             contentDescription = null,
-                            tint = Color(0xFF10B981),
+                            tint = RadarGreenPrimary,
                             modifier = Modifier.size(10.dp)
                         )
                         Spacer(modifier = Modifier.width(3.dp))
                         Text(
                             text = "AUTOMATIZADO",
-                            color = Color(0xFF10B981),
+                            color = RadarGreenPrimary,
                             fontSize = 8.5.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -146,7 +146,7 @@ fun AdminMobileMarketingBanner(
 
             Text(
                 text = "Você pode gerenciar todo o tráfego pago, disparar o robô de WhatsApp pela VPS e acompanhar os Pix de R$ 25,00 diretamente do seu smartphone.",
-                color = Color(0xFF94A3B8),
+                color = RadarTextMuted,
                 fontSize = 10.5.sp,
                 lineHeight = 14.sp
             )
@@ -163,7 +163,7 @@ fun AdminMobileMarketingBanner(
                     modifier = Modifier
                         .weight(1f)
                         .testTag("btn_open_marketing_hub_banner"),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00D2FF)),
+                    colors = ButtonDefaults.buttonColors(containerColor = RadarInfo),
                     shape = RoundedCornerShape(10.dp)
                 ) {
                     Icon(
@@ -186,10 +186,10 @@ fun AdminMobileMarketingBanner(
                     modifier = Modifier
                         .weight(1f)
                         .testTag("btn_open_asaas_cockpit_banner"),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF10B981)),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = RadarGreenPrimary),
                     border = ButtonDefaults.outlinedButtonBorder.copy(
                         brush = Brush.horizontalGradient(
-                            listOf(Color(0xFF10B981), Color(0xFF059669))
+                            listOf(RadarGreenPrimary, RadarGreenDim)
                         )
                     ),
                     shape = RoundedCornerShape(10.dp)
@@ -197,7 +197,7 @@ fun AdminMobileMarketingBanner(
                     Icon(
                         imageVector = Icons.Default.AccountBalanceWallet,
                         contentDescription = null,
-                        tint = Color(0xFF10B981),
+                        tint = RadarGreenPrimary,
                         modifier = Modifier.size(14.dp)
                     )
                     Spacer(modifier = Modifier.width(5.dp))

@@ -80,13 +80,11 @@ import java.util.Locale
 // -------------------------------------------------------------------------
 // DESIGN SYSTEM - CORES DO COCKPIT
 // -------------------------------------------------------------------------
-private val CyberCyan = Color(0xFF00D2FF)
-private val CardSurface = Color(0xFF13131D)
-private val CardBorder = Color(0xFF232335)
-private val RedLock = Color(0xFFFF3366)
-private val AmberWarn = Color(0xFFFFB800)
-private val IFoodColor = Color(0xFFEA1D2C)
-private val RappiColor = Color(0xFFFF441F)
+private val CyberCyan = RadarInfo
+private val CardSurface = RadarSurfaceDark
+private val CardBorder = RadarCardDark
+private val RedLock = RadarDanger
+private val AmberWarn = RadarAmber
 private val UberColor = Color(0xFF1E88E5)
 
 /**
@@ -239,7 +237,7 @@ fun MainScreen(
                             Icon(
                                 imageVector = Icons.Default.Star,
                                 contentDescription = "Plano VIP Pro",
-                                tint = if (subscriptionState.isActive) Color(0xFFFFD700) else TextMuted
+                                tint = if (subscriptionState.isActive) RadarAmber else TextMuted
                             )
                         }
                     }
@@ -291,7 +289,7 @@ fun MainScreen(
                         .testTag("banner_upgrade_pro"),
                     shape = RoundedCornerShape(10.dp),
                     colors = CardDefaults.cardColors(containerColor = Color(0xFF1B1B26)),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFFFD700).copy(alpha = 0.5f))
+                    border = androidx.compose.foundation.BorderStroke(1.dp, RadarAmber.copy(alpha = 0.5f))
                 ) {
                     Row(
                         modifier = Modifier
@@ -303,7 +301,7 @@ fun MainScreen(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "👑 SEJA PRO POR R$ 29,90/MÊS",
-                                color = Color(0xFFFFD700),
+                                color = RadarAmber,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Black
                             )
@@ -316,10 +314,10 @@ fun MainScreen(
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(6.dp))
-                                .background(Color(0xFFFFD700))
+                                .background(RadarAmber)
                                 .padding(horizontal = 8.dp, vertical = 4.dp)
                         ) {
-                            Text("ASSINAR", color = Color(0xFF0A0A0F), fontSize = 10.sp, fontWeight = FontWeight.Black)
+                            Text("ASSINAR", color = RadarGraphiteBg, fontSize = 10.sp, fontWeight = FontWeight.Black)
                         }
                     }
                 }
@@ -642,8 +640,8 @@ fun OfferCardItem(
                     Text(
                         text = offer.appName,
                         color = when {
-                            offer.appName.contains("iFood") -> IFoodColor
-                            offer.appName.contains("Rappi") -> RappiColor
+                            offer.appName.contains("iFood") -> RadarTextMuted
+                            offer.appName.contains("Rappi") -> RadarTextMuted
                             else -> UberColor
                         },
                         fontSize = 12.sp,

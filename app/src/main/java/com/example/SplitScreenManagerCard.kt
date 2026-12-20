@@ -78,21 +78,21 @@ fun SplitScreenManagerCard(
     val selectedPair by coordinator.selectedPair.collectAsState()
 
     val statusBorderColor by animateColorAsState(
-        targetValue = if (isSplitActive) Color(0xFF10B981) else Color(0xFF6366F1),
+        targetValue = if (isSplitActive) RadarGreenPrimary else Color(0xFF6366F1),
         animationSpec = tween(500),
         label = "splitBorderColor"
     )
 
     Card(
         shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF0F172A)),
+        colors = CardDefaults.cardColors(containerColor = RadarGraphiteBg),
         elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
         modifier = modifier
             .fillMaxWidth()
             .border(
                 1.5.dp,
                 Brush.horizontalGradient(
-                    listOf(statusBorderColor, Color(0xFF8B5CF6), Color(0xFF06B6D4))
+                    listOf(statusBorderColor, Color(0xFF8B5CF6), RadarInfo)
                 ),
                 RoundedCornerShape(20.dp)
             )
@@ -139,7 +139,7 @@ fun SplitScreenManagerCard(
                             Spacer(modifier = Modifier.width(6.dp))
                             Surface(
                                 shape = RoundedCornerShape(4.dp),
-                                color = if (isSplitActive) Color(0xFF059669) else Color(0xFF475569)
+                                color = if (isSplitActive) RadarGreenDim else RadarTextFaint
                             ) {
                                 Text(
                                     text = if (isSplitActive) "DIVISÃO ATIVA" else "MODO NORMAL",
@@ -152,7 +152,7 @@ fun SplitScreenManagerCard(
                         }
                         Text(
                             text = "Dois apps rodando simultâneos com leitura em tempo real",
-                            color = Color(0xFF94A3B8),
+                            color = RadarTextMuted,
                             fontSize = 11.sp
                         )
                     }
@@ -164,7 +164,7 @@ fun SplitScreenManagerCard(
             // SELETOR DE PARES DE APPS
             Text(
                 text = "ESCOLHA O PAR DE APPS PARA ABRIR DIVIDIDO:",
-                color = Color(0xFF94A3B8),
+                color = RadarTextMuted,
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 0.5.sp
@@ -179,10 +179,10 @@ fun SplitScreenManagerCard(
                     val isSelected = selectedPair.id == pair.id
                     Surface(
                         shape = RoundedCornerShape(10.dp),
-                        color = if (isSelected) Color(0xFF1E293B) else Color(0xFF0F172A),
+                        color = if (isSelected) RadarCardDark else RadarGraphiteBg,
                         border = androidx.compose.foundation.BorderStroke(
                             1.dp,
-                            if (isSelected) Color(0xFF38BDF8) else Color(0xFF334155)
+                            if (isSelected) RadarInfo else RadarBorderDark
                         ),
                         modifier = Modifier
                             .weight(1f)
@@ -194,14 +194,14 @@ fun SplitScreenManagerCard(
                         ) {
                             Text(
                                 text = pair.title.substringBefore(" (Topo)"),
-                                color = if (isSelected) Color(0xFF38BDF8) else Color(0xFFE2E8F0),
+                                color = if (isSelected) RadarInfo else RadarTextSecondary,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 textAlign = androidx.compose.ui.text.style.TextAlign.Center
                             )
                             Text(
                                 text = "+ " + pair.bottomAppName.substringBefore(" "),
-                                color = if (isSelected) Color(0xFFFBBF24) else Color(0xFF94A3B8),
+                                color = if (isSelected) RadarAmber else RadarTextMuted,
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Medium
                             )
@@ -215,7 +215,7 @@ fun SplitScreenManagerCard(
             // STATUS DAS JANELAS SIMULTÂNEAS (TOPO E BASE)
             Surface(
                 shape = RoundedCornerShape(14.dp),
-                color = Color(0xFF1E293B).copy(alpha = 0.7f),
+                color = RadarCardDark.copy(alpha = 0.7f),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(12.dp)) {
@@ -226,9 +226,9 @@ fun SplitScreenManagerCard(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.VerticalAlignTop, contentDescription = null, tint = Color(0xFF38BDF8), modifier = Modifier.size(16.dp))
+                            Icon(Icons.Default.VerticalAlignTop, contentDescription = null, tint = RadarInfo, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Metade Superior:", color = Color(0xFF94A3B8), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Text("Metade Superior:", color = RadarTextMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = topWindow?.appName ?: selectedPair.topAppName,
@@ -241,24 +241,24 @@ fun SplitScreenManagerCard(
                         topWindow?.latestOffer?.let { off ->
                             Text(
                                 text = "R$ ${String.format(Locale.US, "%.2f", off.value)}",
-                                color = Color(0xFF10B981),
+                                color = RadarGreenPrimary,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Black
                             )
-                        } ?: Text("Monitorando", color = Color(0xFF64748B), fontSize = 10.sp)
+                        } ?: Text("Monitorando", color = RadarTextFaint, fontSize = 10.sp)
                     }
 
                     topWindow?.latestOffer?.let { off ->
                         Text(
                             text = "${off.restaurantName} ➔ ${off.dropoffAddress} (${off.distanceKm} km)",
-                            color = Color(0xFFCBD5E1),
+                            color = RadarTextSecondary,
                             fontSize = 10.sp,
                             modifier = Modifier.padding(start = 22.dp, top = 2.dp)
                         )
                     }
 
                     Spacer(modifier = Modifier.height(8.dp))
-                    HorizontalDivider(color = Color(0xFF334155))
+                    HorizontalDivider(color = RadarBorderDark)
                     Spacer(modifier = Modifier.height(8.dp))
 
                     // JANELA INFERIOR
@@ -268,9 +268,9 @@ fun SplitScreenManagerCard(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.VerticalAlignBottom, contentDescription = null, tint = Color(0xFFFBBF24), modifier = Modifier.size(16.dp))
+                            Icon(Icons.Default.VerticalAlignBottom, contentDescription = null, tint = RadarAmber, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Metade Inferior:", color = Color(0xFF94A3B8), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Text("Metade Inferior:", color = RadarTextMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = bottomWindow?.appName ?: selectedPair.bottomAppName,
@@ -283,17 +283,17 @@ fun SplitScreenManagerCard(
                         bottomWindow?.latestOffer?.let { off ->
                             Text(
                                 text = "R$ ${String.format(Locale.US, "%.2f", off.value)}",
-                                color = Color(0xFF10B981),
+                                color = RadarGreenPrimary,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Black
                             )
-                        } ?: Text("Monitorando", color = Color(0xFF64748B), fontSize = 10.sp)
+                        } ?: Text("Monitorando", color = RadarTextFaint, fontSize = 10.sp)
                     }
 
                     bottomWindow?.latestOffer?.let { off ->
                         Text(
                             text = "${off.restaurantName} ➔ ${off.dropoffAddress} (${off.distanceKm} km)",
-                            color = Color(0xFFCBD5E1),
+                            color = RadarTextSecondary,
                             fontSize = 10.sp,
                             modifier = Modifier.padding(start = 22.dp, top = 2.dp)
                         )
@@ -331,7 +331,7 @@ fun SplitScreenManagerCard(
                         coordinator.simulateDualSplitWindowTelemetry()
                         Toast.makeText(context, "⚡ Simulação de leitura dupla ativada! Verifique os combos abaixo.", Toast.LENGTH_SHORT).show()
                     },
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF38BDF8)),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = RadarInfo),
                     border = ButtonDefaults.outlinedButtonBorder.copy(width = 1.dp),
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier
@@ -357,7 +357,7 @@ fun SplitScreenManagerCard(
                     modifier = Modifier.padding(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(Icons.Default.ElectricBolt, contentDescription = null, tint = Color(0xFF38BDF8), modifier = Modifier.size(16.dp))
+                    Icon(Icons.Default.ElectricBolt, contentDescription = null, tint = RadarInfo, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = "Vantagem Tática: Com os 2 apps na tela, o Jarvis detecta e calcula combos instantaneamente sem você precisar tocar no celular ou trocar de app.",

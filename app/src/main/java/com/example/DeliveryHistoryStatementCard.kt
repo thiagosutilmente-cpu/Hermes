@@ -152,9 +152,9 @@ fun DeliveryHistoryStatementCard(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 deliveries.take(4).forEach { item ->
                     val appColor = when {
-                        item.appSource.contains("iFood", ignoreCase = true) -> RedIFood
-                        item.appSource.contains("Rappi", ignoreCase = true) -> OrangeRappi
-                        item.appSource.contains("99", ignoreCase = true) -> Yellow99
+                        item.appSource.contains("iFood", ignoreCase = true) -> RadarTextMuted
+                        item.appSource.contains("Rappi", ignoreCase = true) -> RadarTextMuted
+                        item.appSource.contains("99", ignoreCase = true) -> RadarAmber
                         else -> TextLight
                     }
 

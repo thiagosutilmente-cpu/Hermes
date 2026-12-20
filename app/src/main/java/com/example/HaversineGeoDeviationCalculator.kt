@@ -234,7 +234,7 @@ fun HaversineDeviationBadge(
 
     Surface(
         shape = RoundedCornerShape(10.dp),
-        color = Color(0xFF0F172A),
+        color = RadarGraphiteBg,
         modifier = modifier
             .fillMaxWidth()
             .border(1.dp, statusColor.copy(alpha = 0.5f), RoundedCornerShape(10.dp))
@@ -290,17 +290,17 @@ fun HaversineDeviationBadge(
             ) {
                 Text(
                     text = "Coletas: +${result.distancePickup1ToPickup2Meters}m",
-                    color = Color(0xFF94A3B8),
+                    color = RadarTextMuted,
                     fontSize = 10.sp
                 )
                 Text(
                     text = "Entregas: +${result.distanceDropoff1ToDropoff2Meters}m",
-                    color = Color(0xFF94A3B8),
+                    color = RadarTextMuted,
                     fontSize = 10.sp
                 )
                 Text(
                     text = "Teto SLA: ${result.dynamicMaxAllowedMeters}m",
-                    color = Color(0xFF38BDF8),
+                    color = RadarInfo,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold
                 )
@@ -310,7 +310,7 @@ fun HaversineDeviationBadge(
 
             Text(
                 text = result.explanation,
-                color = Color(0xFFCBD5E1),
+                color = RadarTextSecondary,
                 fontSize = 10.sp,
                 lineHeight = 13.sp
             )

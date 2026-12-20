@@ -103,13 +103,13 @@ fun AdminDeveloperCockpitScreen(
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(4.dp))
-                                    .background(Color(0xFF00FF88).copy(alpha = 0.2f))
-                                    .border(0.8.dp, Color(0xFF00FF88), RoundedCornerShape(4.dp))
+                                    .background(RadarGreenPrimary.copy(alpha = 0.2f))
+                                    .border(0.8.dp, RadarGreenPrimary, RoundedCornerShape(4.dp))
                                     .padding(horizontal = 5.dp, vertical = 1.dp)
                             ) {
                                 Text(
                                     text = "ADMIN",
-                                    color = Color(0xFF00FF88),
+                                    color = RadarGreenPrimary,
                                     fontSize = 9.sp,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -117,7 +117,7 @@ fun AdminDeveloperCockpitScreen(
                         }
                         Text(
                             text = "VPS Hostinger • Asaas Pix • Telemetria Interna",
-                            color = Color(0xFF94A3B8),
+                            color = RadarTextMuted,
                             fontSize = 10.sp
                         )
                     }
@@ -142,8 +142,8 @@ fun AdminDeveloperCockpitScreen(
                             Toast.makeText(context, "🔒 Modo Administrador Bloqueado", Toast.LENGTH_SHORT).show()
                             onNavigateBack()
                         },
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFFF4444)),
-                        border = BorderStroke(1.dp, Color(0xFFFF4444).copy(alpha = 0.6f)),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = RadarDanger),
+                        border = BorderStroke(1.dp, RadarDanger.copy(alpha = 0.6f)),
                         shape = RoundedCornerShape(8.dp),
                         modifier = Modifier
                             .padding(end = 8.dp)
@@ -152,7 +152,7 @@ fun AdminDeveloperCockpitScreen(
                         Icon(
                             imageVector = Icons.Default.Lock,
                             contentDescription = "Bloquear",
-                            tint = Color(0xFFFF4444),
+                            tint = RadarDanger,
                             modifier = Modifier.size(14.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
@@ -160,11 +160,11 @@ fun AdminDeveloperCockpitScreen(
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color(0xFF0A0A0F)
+                    containerColor = RadarGraphiteBg
                 )
             )
         },
-        containerColor = Color(0xFF0A0A0F)
+        containerColor = RadarGraphiteBg
     ) { innerPadding ->
         LazyColumn(
             modifier = Modifier
@@ -179,8 +179,8 @@ fun AdminDeveloperCockpitScreen(
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFF0F172A)),
-                    border = BorderStroke(1.2.dp, Color(0xFF00FF88).copy(alpha = 0.5f))
+                    colors = CardDefaults.cardColors(containerColor = RadarGraphiteBg),
+                    border = BorderStroke(1.2.dp, RadarGreenPrimary.copy(alpha = 0.5f))
                 ) {
                     Row(
                         modifier = Modifier
@@ -192,14 +192,14 @@ fun AdminDeveloperCockpitScreen(
                             modifier = Modifier
                                 .size(44.dp)
                                 .clip(CircleShape)
-                                .background(Color(0xFF00FF88).copy(alpha = 0.15f))
-                                .border(1.dp, Color(0xFF00FF88).copy(alpha = 0.5f), CircleShape),
+                                .background(RadarGreenPrimary.copy(alpha = 0.15f))
+                                .border(1.dp, RadarGreenPrimary.copy(alpha = 0.5f), CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Security,
                                 contentDescription = null,
-                                tint = Color(0xFF00FF88),
+                                tint = RadarGreenPrimary,
                                 modifier = Modifier.size(24.dp)
                             )
                         }
@@ -213,7 +213,7 @@ fun AdminDeveloperCockpitScreen(
                             )
                             Text(
                                 text = "Este painel está 100% oculto dos motoboys. O motorista visualiza apenas a interface operacional de corridas.",
-                                color = Color(0xFF94A3B8),
+                                color = RadarTextMuted,
                                 fontSize = 10.5.sp,
                                 lineHeight = 14.sp
                             )
@@ -226,7 +226,7 @@ fun AdminDeveloperCockpitScreen(
             item {
                 Text(
                     text = "AÇÕES DE GESTÃO DO PROPRIETÁRIO",
-                    color = Color(0xFF64748B),
+                    color = RadarTextFaint,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Black,
                     letterSpacing = 0.5.sp
@@ -245,10 +245,10 @@ fun AdminDeveloperCockpitScreen(
                             .testTag("admin_open_asaas_cockpit"),
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFF1E293B),
-                            contentColor = Color(0xFF38BDF8)
+                            containerColor = RadarCardDark,
+                            contentColor = RadarInfo
                         ),
-                        border = BorderStroke(1.dp, Color(0xFF38BDF8).copy(alpha = 0.4f))
+                        border = BorderStroke(1.dp, RadarInfo.copy(alpha = 0.4f))
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text("💳", fontSize = 18.sp)
@@ -264,10 +264,10 @@ fun AdminDeveloperCockpitScreen(
                             .testTag("admin_open_marketing_hub"),
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFF1E293B),
-                            contentColor = Color(0xFFF59E0B)
+                            containerColor = RadarCardDark,
+                            contentColor = RadarAmber
                         ),
-                        border = BorderStroke(1.dp, Color(0xFFF59E0B).copy(alpha = 0.4f))
+                        border = BorderStroke(1.dp, RadarAmber.copy(alpha = 0.4f))
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text("🚀", fontSize = 18.sp)
@@ -283,10 +283,10 @@ fun AdminDeveloperCockpitScreen(
                             .testTag("admin_open_marketing_dashboard"),
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFF1E293B),
-                            contentColor = Color(0xFF10B981)
+                            containerColor = RadarCardDark,
+                            contentColor = RadarGreenPrimary
                         ),
-                        border = BorderStroke(1.dp, Color(0xFF10B981).copy(alpha = 0.4f))
+                        border = BorderStroke(1.dp, RadarGreenPrimary.copy(alpha = 0.4f))
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text("📊", fontSize = 18.sp)
@@ -304,8 +304,8 @@ fun AdminDeveloperCockpitScreen(
                         .fillMaxWidth()
                         .testTag("card_decoupled_marketing_status"),
                     shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFF0F172A)),
-                    border = BorderStroke(1.2.dp, Color(0xFF38BDF8).copy(alpha = 0.6f))
+                    colors = CardDefaults.cardColors(containerColor = RadarGraphiteBg),
+                    border = BorderStroke(1.2.dp, RadarInfo.copy(alpha = 0.6f))
                 ) {
                     Column(
                         modifier = Modifier
@@ -327,7 +327,7 @@ fun AdminDeveloperCockpitScreen(
                                 )
                                 Text(
                                     text = "Automações rodando na VPS Hostinger (Claude + N8N)",
-                                    color = Color(0xFF38BDF8),
+                                    color = RadarInfo,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Medium
                                 )
@@ -336,14 +336,14 @@ fun AdminDeveloperCockpitScreen(
 
                         Text(
                             text = "O APK do motoboy foi 100% desacoplado de robôs de vendas, campanhas de Meta Ads e disparadores de WhatsApp. Toda a máquina de aquisição opera na nuvem sem consumir a bateria ou memória do aparelho do piloto.",
-                            color = Color(0xFF94A3B8),
+                            color = RadarTextMuted,
                             fontSize = 11.sp,
                             lineHeight = 15.sp
                         )
 
                         Surface(
                             shape = RoundedCornerShape(8.dp),
-                            color = Color(0xFF1E293B)
+                            color = RadarCardDark
                         ) {
                             Row(
                                 modifier = Modifier
@@ -354,12 +354,12 @@ fun AdminDeveloperCockpitScreen(
                             ) {
                                 Text(
                                     text = "Papel do App:",
-                                    color = Color(0xFF64748B),
+                                    color = RadarTextFaint,
                                     fontSize = 10.sp
                                 )
                                 Text(
                                     text = "Apenas consulta /api/check-subscription",
-                                    color = Color(0xFF10B981),
+                                    color = RadarGreenPrimary,
                                     fontSize = 10.sp,
                                     fontFamily = FontFamily.Monospace,
                                     fontWeight = FontWeight.Bold
@@ -376,7 +376,7 @@ fun AdminDeveloperCockpitScreen(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(16.dp),
                     colors = CardDefaults.cardColors(containerColor = Color(0xFF111827)),
-                    border = BorderStroke(1.dp, Color(0xFFF59E0B).copy(alpha = 0.5f))
+                    border = BorderStroke(1.dp, RadarAmber.copy(alpha = 0.5f))
                 ) {
                     Column(
                         modifier = Modifier
@@ -387,13 +387,13 @@ fun AdminDeveloperCockpitScreen(
                             Icon(
                                 imageVector = Icons.Default.Description,
                                 contentDescription = null,
-                                tint = Color(0xFFF59E0B),
+                                tint = RadarAmber,
                                 modifier = Modifier.size(20.dp)
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = "PLAYBOOKS E GUIAS DE MARKETING EXTERNOS",
-                                color = Color(0xFFF59E0B),
+                                color = RadarAmber,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Black
                             )
@@ -403,7 +403,7 @@ fun AdminDeveloperCockpitScreen(
 
                         Text(
                             text = "Para não sobrecarregar o APK do motoboy, todos os roteiros, campanhas do Meta Ads e guias do Asaas estão salvos no repositório em arquivos dedicados:",
-                            color = Color(0xFFD1D5DB),
+                            color = RadarTextSecondary,
                             fontSize = 11.sp,
                             lineHeight = 15.sp
                         )
@@ -427,18 +427,18 @@ fun AdminDeveloperCockpitScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(vertical = 4.dp)
-                                    .background(Color(0xFF1F2937), RoundedCornerShape(8.dp))
+                                    .background(RadarCardDark, RoundedCornerShape(8.dp))
                                     .padding(horizontal = 10.dp, vertical = 6.dp)
                             ) {
                                 Text(
                                     text = path,
-                                    color = Color(0xFF38BDF8),
+                                    color = RadarInfo,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold
                                 )
                                 Text(
                                     text = desc,
-                                    color = Color(0xFF9CA3AF),
+                                    color = RadarTextMuted,
                                     fontSize = 10.sp
                                 )
                             }
@@ -451,7 +451,7 @@ fun AdminDeveloperCockpitScreen(
             item {
                 Text(
                     text = "TELEMETRIA DA VPS HOSTINGER (187.77.248.73:8000)",
-                    color = Color(0xFF64748B),
+                    color = RadarTextFaint,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Black,
                     letterSpacing = 0.5.sp
@@ -503,8 +503,8 @@ fun AdminDeveloperCockpitScreen(
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFF0F172A)),
-                    border = BorderStroke(1.dp, Color(0xFF334155))
+                    colors = CardDefaults.cardColors(containerColor = RadarGraphiteBg),
+                    border = BorderStroke(1.dp, RadarBorderDark)
                 ) {
                     Column(
                         modifier = Modifier
@@ -520,7 +520,7 @@ fun AdminDeveloperCockpitScreen(
                                 Icon(
                                     imageVector = Icons.Default.Build,
                                     contentDescription = null,
-                                    tint = Color(0xFF94A3B8),
+                                    tint = RadarTextMuted,
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
@@ -535,7 +535,7 @@ fun AdminDeveloperCockpitScreen(
                             OutlinedButton(
                                 onClick = { showChangePinSection = !showChangePinSection },
                                 shape = RoundedCornerShape(8.dp),
-                                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF00FF88))
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = RadarGreenPrimary)
                             ) {
                                 Text(if (showChangePinSection) "Fechar" else "Configurar", fontSize = 11.sp)
                             }
@@ -547,7 +547,7 @@ fun AdminDeveloperCockpitScreen(
                             OutlinedTextField(
                                 value = currentPinInput,
                                 onValueChange = { currentPinInput = it },
-                                label = { Text("Credencial Atual", color = Color(0xFF94A3B8), fontSize = 11.sp) },
+                                label = { Text("Credencial Atual", color = RadarTextMuted, fontSize = 11.sp) },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth(),
                                 colors = OutlinedTextFieldDefaults.colors(
@@ -561,7 +561,7 @@ fun AdminDeveloperCockpitScreen(
                             OutlinedTextField(
                                 value = newPinInput,
                                 onValueChange = { newPinInput = it },
-                                label = { Text("Nova Credencial (mínimo 6 caracteres)", color = Color(0xFF94A3B8), fontSize = 11.sp) },
+                                label = { Text("Nova Credencial (mínimo 6 caracteres)", color = RadarTextMuted, fontSize = 11.sp) },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth(),
                                 colors = OutlinedTextFieldDefaults.colors(
@@ -574,7 +574,7 @@ fun AdminDeveloperCockpitScreen(
                                 Spacer(modifier = Modifier.height(6.dp))
                                 Text(
                                     text = pinMessage ?: "",
-                                    color = if (pinMessage?.contains("sucesso", ignoreCase = true) == true) Color(0xFF00FF88) else Color(0xFFFF4444),
+                                    color = if (pinMessage?.contains("sucesso", ignoreCase = true) == true) RadarGreenPrimary else RadarDanger,
                                     fontSize = 11.sp
                                 )
                             }
@@ -603,8 +603,8 @@ fun AdminDeveloperCockpitScreen(
                                     }
                                 },
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = Color(0xFF00FF88),
-                                    contentColor = Color(0xFF0A0A0F)
+                                    containerColor = RadarGreenPrimary,
+                                    contentColor = RadarGraphiteBg
                                 ),
                                 shape = RoundedCornerShape(10.dp),
                                 modifier = Modifier.fillMaxWidth()

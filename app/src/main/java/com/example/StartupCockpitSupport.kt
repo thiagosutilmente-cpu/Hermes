@@ -247,7 +247,7 @@ object StartupShiftStorage {
                 list.add(
                     HistoryItem(
                         app = obj.optString("app", "App"),
-                        color = Color(obj.optInt("colorArgb", Color(0xFF00E887).toArgb())),
+                        color = Color(obj.optInt("colorArgb", RadarGreenPrimary.toArgb())),
                         restaurant = obj.optString("restaurant", "Entrega"),
                         amount = obj.optDouble("amount", 0.0),
                         time = obj.optString("time", "--:--"),

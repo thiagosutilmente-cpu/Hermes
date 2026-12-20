@@ -131,7 +131,7 @@ fun MetaOrganicControlCard(
         border = BorderStroke(
             width = 1.2.dp,
             brush = Brush.horizontalGradient(
-                listOf(Color(0xFF00FF88), Color(0xFF00F2FE))
+                listOf(RadarGreenPrimary, RadarInfo)
             )
         )
     ) {
@@ -154,14 +154,14 @@ fun MetaOrganicControlCard(
                         modifier = Modifier
                             .size(38.dp)
                             .clip(CircleShape)
-                            .background(Color(0xFF00FF88).copy(alpha = 0.16f))
-                            .border(1.dp, Color(0xFF00FF88).copy(alpha = 0.5f), CircleShape),
+                            .background(RadarGreenPrimary.copy(alpha = 0.16f))
+                            .border(1.dp, RadarGreenPrimary.copy(alpha = 0.5f), CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.Public,
                             contentDescription = "Meta Orgânico",
-                            tint = Color(0xFF00FF88),
+                            tint = RadarGreenPrimary,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -176,7 +176,7 @@ fun MetaOrganicControlCard(
                         )
                         Text(
                             text = "FB Page + IG Business + Comment-to-DM (${status?.aiProvider?.uppercase() ?: "VPS"})",
-                            color = Color(0xFF94A3B8),
+                            color = RadarTextMuted,
                             fontSize = 10.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -190,7 +190,7 @@ fun MetaOrganicControlCard(
                 ) {
                     if (isLoading) {
                         CircularProgressIndicator(
-                            color = Color(0xFF00FF88),
+                            color = RadarGreenPrimary,
                             modifier = Modifier.size(18.dp),
                             strokeWidth = 2.dp
                         )
@@ -198,7 +198,7 @@ fun MetaOrganicControlCard(
                         Icon(
                             imageVector = Icons.Default.Refresh,
                             contentDescription = "Atualizar Meta Orgânico",
-                            tint = Color(0xFF00F2FE)
+                            tint = RadarInfo
                         )
                     }
                 }
@@ -220,7 +220,7 @@ fun MetaOrganicControlCard(
 
             Text(
                 text = "Publicados: ${status?.publishedPosts ?: 0} • Na Fila: ${status?.queuedPosts ?: 0} • DMs/Comentários: ${status?.totalInteractions ?: 0}",
-                color = Color(0xFFCBD5E1),
+                color = RadarTextSecondary,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold
             )
@@ -239,10 +239,10 @@ fun MetaOrganicControlCard(
                             .weight(1f)
                             .heightIn(min = 48.dp)
                             .clip(RoundedCornerShape(8.dp))
-                            .background(if (selected) Color(0xFF00FF88).copy(alpha = 0.18f) else Color(0xFF151E1C))
+                            .background(if (selected) RadarGreenPrimary.copy(alpha = 0.18f) else Color(0xFF151E1C))
                             .border(
                                 1.dp,
-                                if (selected) Color(0xFF00FF88) else Color(0xFF263330),
+                                if (selected) RadarGreenPrimary else Color(0xFF263330),
                                 RoundedCornerShape(8.dp)
                             )
                             .clickable { selectedChannel = ch }
@@ -251,7 +251,7 @@ fun MetaOrganicControlCard(
                     ) {
                         Text(
                             text = label,
-                            color = if (selected) Color(0xFF00FF88) else Color(0xFF94A3B8),
+                            color = if (selected) RadarGreenPrimary else RadarTextMuted,
                             fontSize = 11.sp,
                             fontWeight = if (selected) FontWeight.Black else FontWeight.Medium
                         )
@@ -271,7 +271,7 @@ fun MetaOrganicControlCard(
                 placeholder = { Text("http://187.77.248.73/assets/...", color = Color.Gray, fontSize = 11.sp) },
                 singleLine = true,
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = Color(0xFF00FF88),
+                    focusedBorderColor = RadarGreenPrimary,
                     unfocusedBorderColor = Color(0xFF263330),
                     focusedTextColor = Color.White,
                     unfocusedTextColor = Color.White,
@@ -325,7 +325,7 @@ fun MetaOrganicControlCard(
                         .heightIn(min = 48.dp)
                         .testTag("btn_generate_meta_organic_post"),
                     shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00FF88), contentColor = Color.Black)
+                    colors = ButtonDefaults.buttonColors(containerColor = RadarGreenPrimary, contentColor = Color.Black)
                 ) {
                     Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(6.dp))
@@ -358,8 +358,8 @@ fun MetaOrganicControlCard(
                         .heightIn(min = 48.dp)
                         .testTag("btn_discover_meta_ig"),
                     shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF00F2FE)),
-                    border = BorderStroke(1.dp, Color(0xFF00F2FE).copy(alpha = 0.5f))
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = RadarInfo),
+                    border = BorderStroke(1.dp, RadarInfo.copy(alpha = 0.5f))
                 ) {
                     Text("Descobrir IG", fontWeight = FontWeight.Bold, fontSize = 11.sp)
                 }
@@ -384,13 +384,13 @@ fun MetaOrganicControlCard(
                         ) {
                             Text(
                                 text = "#${post.id} • ${post.status} • CTA '${post.ctaKeyword}'",
-                                color = Color(0xFFFFB800),
+                                color = RadarAmber,
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Black
                             )
                             Text(
                                 text = post.channel,
-                                color = Color(0xFF00F2FE),
+                                color = RadarInfo,
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -398,13 +398,13 @@ fun MetaOrganicControlCard(
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(post.title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                         Spacer(modifier = Modifier.height(4.dp))
-                        Text(post.caption, color = Color(0xFFCBD5E1), fontSize = 11.sp, lineHeight = 15.sp)
+                        Text(post.caption, color = RadarTextSecondary, fontSize = 11.sp, lineHeight = 15.sp)
 
                         if (post.museVideoPrompt.isNotBlank()) {
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
                                 text = "Prompt Muse Reels: ${post.museVideoPrompt}",
-                                color = Color(0xFF00F2FE),
+                                color = RadarInfo,
                                 fontSize = 10.sp,
                                 lineHeight = 14.sp
                             )
@@ -444,7 +444,7 @@ fun MetaOrganicControlCard(
                                     .heightIn(min = 48.dp)
                                     .testTag("btn_publish_meta_organic_post"),
                                 shape = RoundedCornerShape(8.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00F2FE), contentColor = Color.Black)
+                                colors = ButtonDefaults.buttonColors(containerColor = RadarInfo, contentColor = Color.Black)
                             ) {
                                 Icon(Icons.Default.Send, contentDescription = null, modifier = Modifier.size(14.dp))
                                 Spacer(modifier = Modifier.width(4.dp))
@@ -477,7 +477,7 @@ fun MetaOrganicControlCard(
             // Teste rápido Comment-to-DM
             Text(
                 text = "TESTE COMMENT-TO-DM (INSTAGRAM / FACEBOOK):",
-                color = Color(0xFF94A3B8),
+                color = RadarTextMuted,
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Bold
             )
@@ -496,7 +496,7 @@ fun MetaOrganicControlCard(
                     singleLine = true,
                     placeholder = { Text("Ex: MOTO", color = Color.Gray, fontSize = 11.sp) },
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = Color(0xFF00F2FE),
+                        focusedBorderColor = RadarInfo,
                         unfocusedBorderColor = Color(0xFF263330),
                         focusedTextColor = Color.White,
                         unfocusedTextColor = Color.White,
@@ -532,7 +532,7 @@ fun MetaOrganicControlCard(
                         .heightIn(min = 48.dp)
                         .testTag("btn_test_meta_organic_comment"),
                     shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFB800), contentColor = Color.Black)
+                    colors = ButtonDefaults.buttonColors(containerColor = RadarAmber, contentColor = Color.Black)
                 ) {
                     Icon(Icons.Default.Chat, contentDescription = null, modifier = Modifier.size(14.dp))
                     Spacer(modifier = Modifier.width(4.dp))
@@ -549,7 +549,7 @@ fun MetaOrganicControlCard(
                         .background(Color(0xFF080D0C))
                         .padding(10.dp)
                 ) {
-                    Text(simulationPreview, color = Color(0xFF00FF88), fontSize = 10.5.sp, lineHeight = 15.sp)
+                    Text(simulationPreview, color = RadarGreenPrimary, fontSize = 10.5.sp, lineHeight = 15.sp)
                 }
             }
         }
@@ -565,10 +565,10 @@ private fun OrganicStatusPill(
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(6.dp))
-            .background(if (active) Color(0xFF00FF88).copy(alpha = 0.14f) else Color(0xFF1F2937))
+            .background(if (active) RadarGreenPrimary.copy(alpha = 0.14f) else RadarCardDark)
             .border(
                 0.8.dp,
-                if (active) Color(0xFF00FF88) else Color(0xFF475569),
+                if (active) RadarGreenPrimary else RadarTextFaint,
                 RoundedCornerShape(6.dp)
             )
             .padding(horizontal = 6.dp, vertical = 5.dp),
@@ -576,7 +576,7 @@ private fun OrganicStatusPill(
     ) {
         Text(
             text = if (active) "$label OK" else "$label OFF",
-            color = if (active) Color(0xFF00FF88) else Color(0xFF94A3B8),
+            color = if (active) RadarGreenPrimary else RadarTextMuted,
             fontSize = 9.5.sp,
             fontWeight = FontWeight.Bold,
             maxLines = 1,

@@ -43,24 +43,17 @@ val SunlightRedAlert = RadarSunlightDanger       // Vermelho intenso para recusa
 val SunlightBorderHeavy = RadarSunlightBorder    // Borda escura destacada para delimitar cards sob claridade
 
 // Cores de Alto Contraste - Modo Noturno Unificado (Grafite Radar + Verde Radar)
-val CockpitOledBlack = RadarGraphiteBg           // #070B12 Grafite Radar
-val CockpitSurface = RadarSurfaceDark            // #101826 Superfície
-val CockpitSurfaceElevated = RadarCardDark       // #172235 Card Elevado
-val CockpitNeonGreen = RadarGreenPrimary         // #00E887 Verde Radar Oficial
-val CockpitNeonGreenDark = Color(0xFF00B36B)
-val CockpitNeonCyan = Color(0xFF38BDF8)
-val CockpitTextPrimary = Color(0xFFF9FAFB)
-val CockpitTextSecondary = Color(0xFFCBD5E1)
+val CockpitOledBlack = RadarGraphiteBg           // #0B0F14 Grafite Radar
+val CockpitSurface = RadarSurfaceDark            // #121820 Superfície
+val CockpitSurfaceElevated = RadarCardDark       // #1A222C Card Elevado
+val CockpitNeonGreen = RadarGreenPrimary         // #00D97E Verde-sinal
+val CockpitNeonGreenDark = RadarGreenDim
+val CockpitNeonCyan = RadarInfo
+val CockpitTextPrimary = RadarTextPrimary
+val CockpitTextSecondary = RadarTextSecondary
 val CockpitBorderNeon = RadarGreenPrimary
 val CockpitBorderSubtle = RadarBorderDark
 val CockpitOledCardBg = RadarSurfaceDark
-
-// Identidade nominativa dos aplicativos de entrega (restrita a badges de origem)
-val HighContrastIFoodRed = Color(0xFFEA1D2C)
-val HighContrastRappiOrange = Color(0xFFFF441F)
-val HighContrastUberBlack = Color(0xFF000000)
-val HighContrastUberWhite = Color(0xFFFFFFFF)
-val HighContrast99Yellow = Color(0xFFFFB800)
 
 // -----------------------------------------------------------------------------
 // ESQUEMA MATERIAL 3 - MODO SOL (ALTO CONTRASTE PARA LUZ SOLAR DIRETA)
@@ -98,10 +91,10 @@ val CockpitHighContrastColorScheme: ColorScheme = darkColorScheme(
     onPrimary = RadarOnGreenPrimary,
     primaryContainer = CockpitNeonGreenDark,
     onPrimaryContainer = CockpitTextPrimary,
-    secondary = Color(0xFF60A5FA),
+    secondary = RadarInfo,
     onSecondary = RadarGraphiteBg,
-    secondaryContainer = Color(0xFF1E3A8A),
-    onSecondaryContainer = Color(0xFFDBEAFE),
+    secondaryContainer = RadarCardDark,
+    onSecondaryContainer = RadarTextPrimary,
     tertiary = RadarAmber,
     onTertiary = RadarGraphiteBg,
     background = RadarGraphiteBg,
@@ -113,9 +106,9 @@ val CockpitHighContrastColorScheme: ColorScheme = darkColorScheme(
     outline = RadarBorderDark,
     outlineVariant = RadarBorderDark,
     error = RadarDanger,
-    onError = Color.White,
-    errorContainer = Color(0xFF450A0A),
-    onErrorContainer = Color(0xFFFCA5A5)
+    onError = RadarGraphiteBg,
+    errorContainer = RadarCardDark,
+    onErrorContainer = RadarDangerSoft
 )
 
 // =============================================================================
@@ -126,10 +119,7 @@ data class DeliverySemanticColors(
     val profitHigh: Color,
     val profitMedium: Color,
     val profitLow: Color,
-    val ifoodBadge: Color,
-    val rappiBadge: Color,
-    val uberBadge: Color,
-    val app99Badge: Color,
+    val appBadgeNeutral: Color,
     val hudBorderHighContrast: Color,
     val cardBackgroundElevated: Color,
     val quickActionAccept: Color,
@@ -140,10 +130,7 @@ val SunlightDeliveryColors = DeliverySemanticColors(
     profitHigh = RadarSunlightGreen,
     profitMedium = RadarSunlightAmber,
     profitLow = RadarSunlightDanger,
-    ifoodBadge = HighContrastIFoodRed,
-    rappiBadge = HighContrastRappiOrange,
-    uberBadge = HighContrastUberBlack,
-    app99Badge = Color(0xFFD97706),
+    appBadgeNeutral = SunlightTextSecondary,
     hudBorderHighContrast = SunlightBorderHeavy,
     cardBackgroundElevated = SunlightPureWhite,
     quickActionAccept = RadarSunlightGreen,
@@ -154,10 +141,7 @@ val CockpitDeliveryColors = DeliverySemanticColors(
     profitHigh = RadarGreenPrimary,
     profitMedium = RadarAmber,
     profitLow = RadarDanger,
-    ifoodBadge = HighContrastIFoodRed,
-    rappiBadge = HighContrastRappiOrange,
-    uberBadge = HighContrastUberWhite,
-    app99Badge = HighContrast99Yellow,
+    appBadgeNeutral = RadarTextMuted,
     hudBorderHighContrast = RadarGreenPrimary,
     cardBackgroundElevated = RadarCardDark,
     quickActionAccept = RadarGreenPrimary,

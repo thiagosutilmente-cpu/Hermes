@@ -218,7 +218,7 @@ fun JarvisWebViewCockpit(
                         modifier = Modifier
                             .size(10.dp)
                             .clip(CircleShape)
-                            .background(if (telemetry.isSafetyLockActive) Color(0xFFFF5252) else NeonGreen)
+                            .background(if (telemetry.isSafetyLockActive) RadarDanger else NeonGreen)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Column {
@@ -231,7 +231,7 @@ fun JarvisWebViewCockpit(
                         )
                         Text(
                             text = if (telemetry.isSafetyLockActive) "🔒 Trava > 10 km/h Ativa" else "⚡ Bridge JS/Kotlin Conectada • ${String.format(Locale.GERMANY, "%.1f", telemetry.speedKmh)} km/h",
-                            color = if (telemetry.isSafetyLockActive) Color(0xFFFF5252) else NeonGreen,
+                            color = if (telemetry.isSafetyLockActive) RadarDanger else NeonGreen,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -411,7 +411,7 @@ fun JarvisWebViewCockpit(
                                 .size(70.dp)
                                 .clip(CircleShape)
                                 .background(Color(0xFF2A1111))
-                                .border(2.dp, Color(0xFFFF5252), CircleShape),
+                                .border(2.dp, RadarDanger, CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
                             Text("🔒", fontSize = 32.sp)
@@ -421,7 +421,7 @@ fun JarvisWebViewCockpit(
 
                         Text(
                             text = "TRAVA DE PILOTAGEM ATIVA",
-                            color = Color(0xFFFF5252),
+                            color = RadarDanger,
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Black,
                             letterSpacing = 1.sp

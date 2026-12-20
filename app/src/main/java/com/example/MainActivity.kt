@@ -117,19 +117,16 @@ import java.util.Locale
 // CORES & TEMA (Material Design 3 - Radar Dark Cockpit)
 // ----------------------------------------------------
 val NeonGreen = RadarGreenPrimary
-val NeonGreenDark = Color(0xFF00B36B)
+val NeonGreenDark = RadarGreenDim
 val DarkBg = RadarGraphiteBg
 val DarkCard = RadarSurfaceDark
 val DarkCardElevated = RadarCardDark
 val DarkBorder = RadarBorderDark
-val TextLight = Color(0xFFF9FAFB)
-val TextMuted = Color(0xFF94A3B8)
+val TextLight = RadarTextSecondary
+val TextMuted = RadarTextMuted
 val RedDecline = RadarDanger
-val OrangeRappi = Color(0xFFFF441F)
-val RedIFood = Color(0xFFEA1D2C)
-val Yellow99 = Color(0xFFF7C200)
-val TextGray = Color(0xFF94A3B8)
-val NeonBlue = Color(0xFF38BDF8)
+val TextGray = RadarTextMuted
+val NeonBlue = RadarInfo
 
 private val RadarColorScheme = darkColorScheme(
     primary = NeonGreen,
@@ -2009,14 +2006,14 @@ fun RadarDeliveryDashboard(
                 onClick = {
                     showEmergencySosDialog = true
                 },
-                containerColor = if (isSosTriggered) Color(0xFFFF1744) else Color(0xFFD50000),
+                containerColor = if (isSosTriggered) RadarDanger else Color(0xFFD50000),
                 contentColor = Color.White,
                 modifier = Modifier
                     .testTag("sos_emergency_fab")
                     .size(56.dp)
                     .border(
                         width = 2.dp,
-                        color = if (isSosTriggered) Color.White else Color(0xFFFF5252),
+                        color = if (isSosTriggered) Color.White else RadarDanger,
                         shape = CircleShape
                     ),
                 shape = CircleShape,
@@ -2274,7 +2271,7 @@ fun RadarDeliveryDashboard(
                                 .testTag("banner_pro_upgrade_main"),
                             shape = RoundedCornerShape(16.dp),
                             colors = CardDefaults.cardColors(containerColor = Color(0xFF14141E)),
-                            border = androidx.compose.foundation.BorderStroke(1.2.dp, Color(0xFFFFD700).copy(alpha = 0.65f))
+                            border = androidx.compose.foundation.BorderStroke(1.2.dp, RadarAmber.copy(alpha = 0.65f))
                         ) {
                             Row(
                                 modifier = Modifier
@@ -2292,7 +2289,7 @@ fun RadarDeliveryDashboard(
                                     Column {
                                         Text(
                                             text = "PLANOS PRO • PIX AUTOMÁTICO",
-                                            color = Color(0xFFFFD700),
+                                            color = RadarAmber,
                                             fontSize = 12.sp,
                                             fontWeight = FontWeight.Black,
                                             letterSpacing = 0.5.sp
@@ -2307,12 +2304,12 @@ fun RadarDeliveryDashboard(
                                 Box(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(8.dp))
-                                        .background(Color(0xFFFFD700))
+                                        .background(RadarAmber)
                                         .padding(horizontal = 10.dp, vertical = 6.dp)
                                 ) {
                                     Text(
                                         text = "VER PLANOS",
-                                        color = Color(0xFF0A0A0F),
+                                        color = RadarGraphiteBg,
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.Black
                                     )
@@ -2766,10 +2763,10 @@ fun RadarDeliveryDashboard(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(8.dp))
-                                    .background(if (isDemoModeEnabled) Color(0xFFFFB300).copy(alpha = 0.18f) else DarkCardElevated)
+                                    .background(if (isDemoModeEnabled) RadarAmber.copy(alpha = 0.18f) else DarkCardElevated)
                                     .border(
                                         1.dp,
-                                        if (isDemoModeEnabled) Color(0xFFFFB300) else NeonGreen.copy(alpha = 0.55f),
+                                        if (isDemoModeEnabled) RadarAmber else NeonGreen.copy(alpha = 0.55f),
                                         RoundedCornerShape(8.dp)
                                     )
                                     .clickable {
@@ -2795,12 +2792,12 @@ fun RadarDeliveryDashboard(
                                     modifier = Modifier
                                         .size(7.dp)
                                         .clip(CircleShape)
-                                        .background(if (isDemoModeEnabled) Color(0xFFFFB300) else NeonGreen)
+                                        .background(if (isDemoModeEnabled) RadarAmber else NeonGreen)
                                 )
                                 Spacer(modifier = Modifier.width(5.dp))
                                 Text(
                                     text = if (isDemoModeEnabled) "DEMO" else "REAL",
-                                    color = if (isDemoModeEnabled) Color(0xFFFFB300) else NeonGreen,
+                                    color = if (isDemoModeEnabled) RadarAmber else NeonGreen,
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Black
                                 )
@@ -2962,8 +2959,8 @@ fun RadarDeliveryDashboard(
                                 Box(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(8.dp))
-                                        .background(if (activeTacticalPreset == "LUCRO_MAX") Color(0xFFFFD700).copy(alpha = 0.25f) else DarkBg)
-                                        .border(1.dp, if (activeTacticalPreset == "LUCRO_MAX") Color(0xFFFFD700) else DarkBorder, RoundedCornerShape(8.dp))
+                                        .background(if (activeTacticalPreset == "LUCRO_MAX") RadarAmber.copy(alpha = 0.25f) else DarkBg)
+                                        .border(1.dp, if (activeTacticalPreset == "LUCRO_MAX") RadarAmber else DarkBorder, RoundedCornerShape(8.dp))
                                         .clickable {
                                             HapticFeedbackHelper.vibrateTap(context)
                                             if (activeTacticalPreset == "LUCRO_MAX") {
@@ -2988,7 +2985,7 @@ fun RadarDeliveryDashboard(
                                 ) {
                                     Text(
                                         text = "💰 Lucro Máx (R$ 7+/km)",
-                                        color = if (activeTacticalPreset == "LUCRO_MAX") Color(0xFFFFD700) else TextLight,
+                                        color = if (activeTacticalPreset == "LUCRO_MAX") RadarAmber else TextLight,
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold
                                     )
@@ -3024,8 +3021,8 @@ fun RadarDeliveryDashboard(
                                 Box(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(8.dp))
-                                        .background(if (showNetFuelProfit) Color(0xFF00E5FF).copy(alpha = 0.15f) else DarkBg)
-                                        .border(1.dp, if (showNetFuelProfit) Color(0xFF00E5FF) else DarkBorder, RoundedCornerShape(8.dp))
+                                        .background(if (showNetFuelProfit) RadarInfo.copy(alpha = 0.15f) else DarkBg)
+                                        .border(1.dp, if (showNetFuelProfit) RadarInfo else DarkBorder, RoundedCornerShape(8.dp))
                                         .clickable {
                                             HapticFeedbackHelper.vibrateTap(context)
                                             showNetFuelProfit = !showNetFuelProfit
@@ -3035,7 +3032,7 @@ fun RadarDeliveryDashboard(
                                 ) {
                                     Text(
                                         text = if (showNetFuelProfit) "⛽ Gasolina Ativa" else "⛽ Gasolina Oculta",
-                                        color = if (showNetFuelProfit) Color(0xFF80D8FF) else TextMuted,
+                                        color = if (showNetFuelProfit) RadarInfo else TextMuted,
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold
                                     )
@@ -3788,16 +3785,16 @@ fun PartnersStatusBar(isTrackingActive: Boolean = true) {
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        AppTag(name = "iFood", color = RedIFood, active = isTrackingActive)
-        AppTag(name = "Rappi", color = OrangeRappi, active = isTrackingActive)
+        AppTag(name = "iFood", color = RadarTextMuted, active = isTrackingActive)
+        AppTag(name = "Rappi", color = RadarTextMuted, active = isTrackingActive)
         AppTag(name = "Uber", color = TextLight, active = isTrackingActive)
-        AppTag(name = "99 Food", color = Yellow99, active = isTrackingActive)
+        AppTag(name = "99 Food", color = RadarAmber, active = isTrackingActive)
     }
 }
 
 @Preview(showBackground = true, showSystemUi = true)
 @Composable
-fun AppTag(name: String = "iFood", color: Color = RedIFood, active: Boolean = true) {
+fun AppTag(name: String = "iFood", color: Color = RadarTextMuted, active: Boolean = true) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(
             modifier = Modifier
@@ -3871,7 +3868,7 @@ fun GhostSequencePredictorBanner(
             .testTag("banner_ghost_sequence"),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = Color(0xFF12121E)),
-        border = androidx.compose.foundation.BorderStroke(1.2.dp, Color(0xFF00D2FF).copy(alpha = 0.65f))
+        border = androidx.compose.foundation.BorderStroke(1.2.dp, RadarInfo.copy(alpha = 0.65f))
     ) {
         Column(
             modifier = Modifier
@@ -3889,7 +3886,7 @@ fun GhostSequencePredictorBanner(
                     Column {
                         Text(
                             text = "GHOST SEQUENCE PREDICTOR",
-                            color = Color(0xFF00D2FF),
+                            color = RadarInfo,
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.Black,
                             letterSpacing = 0.8.sp
@@ -3904,13 +3901,13 @@ fun GhostSequencePredictorBanner(
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(6.dp))
-                        .background(Color(0xFF00D2FF).copy(alpha = 0.2f))
-                        .border(1.dp, Color(0xFF00D2FF), RoundedCornerShape(6.dp))
+                        .background(RadarInfo.copy(alpha = 0.2f))
+                        .border(1.dp, RadarInfo, RoundedCornerShape(6.dp))
                         .padding(horizontal = 7.dp, vertical = 3.dp)
                 ) {
                     Text(
                         text = "${prediction.probabilityPercent}% CHANCE",
-                        color = Color(0xFF00D2FF),
+                        color = RadarInfo,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Black
                     )
@@ -3934,7 +3931,7 @@ fun GhostSequencePredictorBanner(
                         .clip(RoundedCornerShape(3.dp))
                         .background(
                             Brush.horizontalGradient(
-                                listOf(Color(0xFF00D2FF), NeonGreen)
+                                listOf(RadarInfo, NeonGreen)
                             )
                         )
                 )
@@ -4010,8 +4007,8 @@ fun OfferCard(
 
     val decision = offer.neuralDecision
     val isDecisionAccept = decision.isAccept
-    val decisionBorderColor = if (isDecisionAccept) NeonGreen else Color(0xFFFF9900)
-    val decisionBgColor = if (isDecisionAccept) NeonGreen.copy(alpha = 0.15f) else Color(0xFFFF9900).copy(alpha = 0.14f)
+    val decisionBorderColor = if (isDecisionAccept) NeonGreen else RadarAmber
+    val decisionBgColor = if (isDecisionAccept) NeonGreen.copy(alpha = 0.15f) else RadarAmber.copy(alpha = 0.14f)
 
     val cardRenderTime = remember(offer.id) { System.currentTimeMillis() }
 
@@ -4128,7 +4125,7 @@ fun OfferCard(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(8.dp))
                         .background(Color(0xFF301B00))
-                        .border(1.dp, Color(0xFFFF9F1C), RoundedCornerShape(8.dp))
+                        .border(1.dp, RadarAmber, RoundedCornerShape(8.dp))
                         .padding(horizontal = 8.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
@@ -4148,7 +4145,7 @@ fun OfferCard(
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(4.dp))
-                                .background(Color(0xFFFF9F1C))
+                                .background(RadarAmber)
                                 .padding(horizontal = 6.dp, vertical = 2.dp)
                         ) {
                             Text(
@@ -4453,7 +4450,7 @@ fun OfferCard(
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(10.dp))
                                 .background(Color(0xFF07121A))
-                                .border(1.dp, Color(0xFF00E5FF).copy(alpha = 0.55f), RoundedCornerShape(10.dp))
+                                .border(1.dp, RadarInfo.copy(alpha = 0.55f), RoundedCornerShape(10.dp))
                                 .padding(10.dp)
                         ) {
                             // Header do painel quântico
@@ -4467,7 +4464,7 @@ fun OfferCard(
                                     Spacer(modifier = Modifier.width(5.dp))
                                     Text(
                                         text = "SINERGIA ESTIMADA • ${telemetry.quantumScore}%",
-                                        color = Color(0xFF00E5FF),
+                                        color = RadarInfo,
                                         fontSize = 10.5.sp,
                                         fontWeight = FontWeight.Black,
                                         letterSpacing = 0.5.sp
@@ -4476,13 +4473,13 @@ fun OfferCard(
                                 Box(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(4.dp))
-                                        .background(Color(0xFF00E5FF).copy(alpha = 0.2f))
-                                        .border(0.8.dp, Color(0xFF00E5FF), RoundedCornerShape(4.dp))
+                                        .background(RadarInfo.copy(alpha = 0.2f))
+                                        .border(0.8.dp, RadarInfo, RoundedCornerShape(4.dp))
                                         .padding(horizontal = 6.dp, vertical = 2.dp)
                                 ) {
                                     Text(
                                         text = "📊 ESTIMATIVA, NÃO GARANTIA",
-                                        color = Color(0xFF00E5FF),
+                                        color = RadarInfo,
                                         fontSize = 8.5.sp,
                                         fontWeight = FontWeight.Black
                                     )
@@ -4519,7 +4516,7 @@ fun OfferCard(
                                 ) {
                                     Column {
                                         Text("📐 DESVIO", color = TextMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
-                                        Text("${telemetry.vectorDeviationDegrees}° curso", color = Color(0xFF00E5FF), fontSize = 9.5.sp, fontWeight = FontWeight.Black)
+                                        Text("${telemetry.vectorDeviationDegrees}° curso", color = RadarInfo, fontSize = 9.5.sp, fontWeight = FontWeight.Black)
                                     }
                                 }
                                 // 3. Gasolina economizada
@@ -4532,7 +4529,7 @@ fun OfferCard(
                                 ) {
                                     Column {
                                         Text("⛽ POUPADO", color = TextMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
-                                        Text("~-${telemetry.fuelSavedMilliliters} ml (est.)", color = Color(0xFFFFD700), fontSize = 9.5.sp, fontWeight = FontWeight.Black)
+                                        Text("~-${telemetry.fuelSavedMilliliters} ml (est.)", color = RadarAmber, fontSize = 9.5.sp, fontWeight = FontWeight.Black)
                                     }
                                 }
                             }
@@ -4651,7 +4648,7 @@ fun OfferCard(
                             offer.waypointRoute.forEach { waypoint ->
                                 Text(
                                     text = waypoint,
-                                    color = if (waypoint.contains("Coleta", ignoreCase = true)) Color(0xFFFFD700) else NeonGreen,
+                                    color = if (waypoint.contains("Coleta", ignoreCase = true)) RadarAmber else NeonGreen,
                                     fontSize = 10.5.sp,
                                     fontWeight = FontWeight.SemiBold
                                 )
@@ -4805,8 +4802,8 @@ fun OfferCard(
                         HapticFeedbackHelper.vibrateTap(context)
                         onSpeakOffer?.invoke()
                     },
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFFFD700)),
-                    border = androidx.compose.foundation.BorderStroke(1.2.dp, Color(0xFFFFD700).copy(alpha = 0.65f)),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = RadarAmber),
+                    border = androidx.compose.foundation.BorderStroke(1.2.dp, RadarAmber.copy(alpha = 0.65f)),
                     shape = RoundedCornerShape(if (isGloveMode) 14.dp else 12.dp),
                     modifier = Modifier
                         .weight(0.75f)
@@ -4827,8 +4824,8 @@ fun OfferCard(
                             waypoint = waypoint
                         )
                     },
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF00D2FF)),
-                    border = androidx.compose.foundation.BorderStroke(1.2.dp, Color(0xFF00D2FF).copy(alpha = 0.6f)),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = RadarInfo),
+                    border = androidx.compose.foundation.BorderStroke(1.2.dp, RadarInfo.copy(alpha = 0.6f)),
                     shape = RoundedCornerShape(if (isGloveMode) 14.dp else 12.dp),
                     modifier = Modifier
                         .weight(0.85f)

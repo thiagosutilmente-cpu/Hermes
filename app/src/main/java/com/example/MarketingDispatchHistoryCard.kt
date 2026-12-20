@@ -63,11 +63,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.util.Locale
 
-private val DarkSurface = Color(0xFF11141C)
-private val DarkSurfaceBorder = Color(0xFF1E2433)
-private val NeonEmerald = Color(0xFF00FF88)
-private val TikTokCyan = Color(0xFF00F2FE)
-private val AmberGold = Color(0xFFFFB800)
+private val DarkSurface = RadarSurfaceDark
+private val DarkSurfaceBorder = RadarCardDark
+private val NeonEmerald = RadarGreenPrimary
+private val TikTokCyan = RadarInfo
+private val AmberGold = RadarAmber
 
 /**
  * COMPONENTE 'MarketingDispatchHistoryCard'
@@ -147,7 +147,7 @@ fun MarketingDispatchHistoryCard(
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(6.dp))
-                            .background(Color(0xFF1E2433))
+                            .background(RadarCardDark)
                             .padding(horizontal = 7.dp, vertical = 3.dp)
                     ) {
                         Text(
@@ -385,7 +385,7 @@ private fun DispatchLogItemCard(
     val rateColor = when {
         logItem.ratePerKm >= 5.0 -> NeonEmerald
         logItem.ratePerKm >= 3.5 -> AmberGold
-        else -> Color(0xFFFF5252)
+        else -> RadarDanger
     }
 
     Column(
@@ -407,7 +407,7 @@ private fun DispatchLogItemCard(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = "📅 ${logItem.timestampFormatted}",
-                    color = Color(0xFF94A3B8),
+                    color = RadarTextMuted,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Medium
                 )
@@ -418,19 +418,19 @@ private fun DispatchLogItemCard(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .clip(RoundedCornerShape(4.dp))
-                    .background(if (logItem.isSuccess) NeonEmerald.copy(alpha = 0.12f) else Color(0xFFFF5252).copy(alpha = 0.15f))
+                    .background(if (logItem.isSuccess) NeonEmerald.copy(alpha = 0.12f) else RadarDanger.copy(alpha = 0.15f))
                     .padding(horizontal = 6.dp, vertical = 2.dp)
             ) {
                 Icon(
                     imageVector = Icons.Default.CheckCircle,
                     contentDescription = null,
-                    tint = if (logItem.isSuccess) NeonEmerald else Color(0xFFFF5252),
+                    tint = if (logItem.isSuccess) NeonEmerald else RadarDanger,
                     modifier = Modifier.size(11.dp)
                 )
                 Spacer(modifier = Modifier.width(3.dp))
                 Text(
                     text = logItem.deliveryStatus,
-                    color = if (logItem.isSuccess) NeonEmerald else Color(0xFFFF5252),
+                    color = if (logItem.isSuccess) NeonEmerald else RadarDanger,
                     fontSize = 9.sp,
                     fontWeight = FontWeight.Bold
                 )
@@ -449,7 +449,7 @@ private fun DispatchLogItemCard(
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(4.dp))
-                        .background(Color(0xFF1E2433))
+                        .background(RadarCardDark)
                         .padding(horizontal = 6.dp, vertical = 2.dp)
                 ) {
                     Text(
@@ -485,7 +485,7 @@ private fun DispatchLogItemCard(
                     logItem.profitBrl,
                     logItem.distanceKm
                 ),
-                color = Color(0xFFCBD5E1),
+                color = RadarTextSecondary,
                 fontSize = 10.sp
             )
 

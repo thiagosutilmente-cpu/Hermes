@@ -98,11 +98,11 @@ fun RadarBackendSyncCard(
 
     Card(
         shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF0F172A)),
+        colors = CardDefaults.cardColors(containerColor = RadarGraphiteBg),
         elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
         modifier = modifier
             .fillMaxWidth()
-            .border(1.dp, Color(0xFF1E293B), RoundedCornerShape(18.dp))
+            .border(1.dp, RadarCardDark, RoundedCornerShape(18.dp))
             .testTag("card_backend_sync")
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -118,9 +118,9 @@ fun RadarBackendSyncCard(
                             .size(38.dp)
                             .clip(CircleShape)
                             .background(
-                                if (syncState.isSyncing) Color(0xFF38BDF8).copy(alpha = 0.2f)
-                                else if (syncState.isConnected) Color(0xFF10B981).copy(alpha = 0.2f)
-                                else Color(0xFFEF4444).copy(alpha = 0.2f)
+                                if (syncState.isSyncing) RadarInfo.copy(alpha = 0.2f)
+                                else if (syncState.isConnected) RadarGreenPrimary.copy(alpha = 0.2f)
+                                else RadarDanger.copy(alpha = 0.2f)
                             ),
                         contentAlignment = Alignment.Center
                     ) {
@@ -132,9 +132,9 @@ fun RadarBackendSyncCard(
                             },
                             contentDescription = "Status do Servidor",
                             tint = when {
-                                syncState.isSyncing -> Color(0xFF38BDF8)
-                                syncState.isConnected -> Color(0xFF10B981)
-                                else -> Color(0xFFEF4444)
+                                syncState.isSyncing -> RadarInfo
+                                syncState.isConnected -> RadarGreenPrimary
+                                else -> RadarDanger
                             },
                             modifier = Modifier.size(22.dp)
                         )
@@ -157,8 +157,8 @@ fun RadarBackendSyncCard(
                                     .clip(RoundedCornerShape(4.dp))
                                     .background(
                                         if (syncState.isSyncing) Color(0xFF0284C7)
-                                        else if (syncState.isConnected) Color(0xFF059669)
-                                        else Color(0xFFDC2626)
+                                        else if (syncState.isConnected) RadarGreenDim
+                                        else RadarDanger
                                     )
                                     .padding(horizontal = 6.dp, vertical = 2.dp)
                             ) {
@@ -172,7 +172,7 @@ fun RadarBackendSyncCard(
                         }
                         Text(
                             text = "Envio de decisões, voz e telemetria para a VPS/API",
-                            color = Color(0xFF94A3B8),
+                            color = RadarTextMuted,
                             fontSize = 11.sp
                         )
                     }
@@ -186,7 +186,7 @@ fun RadarBackendSyncCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(10.dp))
-                    .background(Color(0xFF1E293B))
+                    .background(RadarCardDark)
                     .padding(horizontal = 12.dp, vertical = 10.dp)
             ) {
                 Row(
@@ -197,13 +197,13 @@ fun RadarBackendSyncCard(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "ENDPOINT ATIVO (API / WEBHOOK):",
-                            color = Color(0xFF64748B),
+                            color = RadarTextFaint,
                             fontSize = 9.5.sp,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
                             text = syncState.serverUrl,
-                            color = Color(0xFF38BDF8),
+                            color = RadarInfo,
                             fontSize = 12.sp,
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Medium
@@ -221,7 +221,7 @@ fun RadarBackendSyncCard(
                             Icon(
                                 imageVector = Icons.Default.Edit,
                                 contentDescription = "Editar URL",
-                                tint = Color(0xFF94A3B8),
+                                tint = RadarTextMuted,
                                 modifier = Modifier.size(16.dp)
                             )
                         }
@@ -241,22 +241,22 @@ fun RadarBackendSyncCard(
                     modifier = Modifier
                         .weight(1f)
                         .clip(RoundedCornerShape(10.dp))
-                        .background(Color(0xFF1E293B).copy(alpha = 0.6f))
-                        .border(1.dp, Color(0xFF334155), RoundedCornerShape(10.dp))
+                        .background(RadarCardDark.copy(alpha = 0.6f))
+                        .border(1.dp, RadarBorderDark, RoundedCornerShape(10.dp))
                         .padding(10.dp)
                 ) {
                     Column {
-                        Text("ENVIADOS COM SUCESSO", color = Color(0xFF64748B), fontSize = 8.5.sp, fontWeight = FontWeight.Bold)
+                        Text("ENVIADOS COM SUCESSO", color = RadarTextFaint, fontSize = 8.5.sp, fontWeight = FontWeight.Bold)
                         Spacer(modifier = Modifier.height(4.dp))
                         Row(verticalAlignment = Alignment.Bottom) {
                             Text(
                                 text = "${syncState.totalSentSuccess}",
-                                color = Color(0xFF10B981),
+                                color = RadarGreenPrimary,
                                 fontSize = 18.sp,
                                 fontWeight = FontWeight.Black
                             )
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("pacotes", color = Color(0xFF94A3B8), fontSize = 10.sp)
+                            Text("pacotes", color = RadarTextMuted, fontSize = 10.sp)
                         }
                     }
                 }
@@ -266,22 +266,22 @@ fun RadarBackendSyncCard(
                     modifier = Modifier
                         .weight(1f)
                         .clip(RoundedCornerShape(10.dp))
-                        .background(Color(0xFF1E293B).copy(alpha = 0.6f))
-                        .border(1.dp, Color(0xFF334155), RoundedCornerShape(10.dp))
+                        .background(RadarCardDark.copy(alpha = 0.6f))
+                        .border(1.dp, RadarBorderDark, RoundedCornerShape(10.dp))
                         .padding(10.dp)
                 ) {
                     Column {
-                        Text("FILA OFFLINE (RE-TENTAR)", color = Color(0xFF64748B), fontSize = 8.5.sp, fontWeight = FontWeight.Bold)
+                        Text("FILA OFFLINE (RE-TENTAR)", color = RadarTextFaint, fontSize = 8.5.sp, fontWeight = FontWeight.Bold)
                         Spacer(modifier = Modifier.height(4.dp))
                         Row(verticalAlignment = Alignment.Bottom) {
                             Text(
                                 text = "${syncState.pendingCount}",
-                                color = if (syncState.pendingCount > 0) Color(0xFFF59E0B) else Color(0xFF94A3B8),
+                                color = if (syncState.pendingCount > 0) RadarAmber else RadarTextMuted,
                                 fontSize = 18.sp,
                                 fontWeight = FontWeight.Black
                             )
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("retidos", color = Color(0xFF94A3B8), fontSize = 10.sp)
+                            Text("retidos", color = RadarTextMuted, fontSize = 10.sp)
                         }
                     }
                 }
@@ -294,7 +294,7 @@ fun RadarBackendSyncCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(10.dp))
-                    .background(Color(0xFF1E293B).copy(alpha = 0.4f))
+                    .background(RadarCardDark.copy(alpha = 0.4f))
                     .padding(horizontal = 12.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
@@ -308,7 +308,7 @@ fun RadarBackendSyncCard(
                     )
                     Text(
                         text = "Dispara HTTP POST assim que a oferta for aceita/recusada ou ouvida",
-                        color = Color(0xFF94A3B8),
+                        color = RadarTextMuted,
                         fontSize = 10.sp
                     )
                 }
@@ -318,10 +318,10 @@ fun RadarBackendSyncCard(
                         RadarBackendSyncManager.setAutoSyncEnabled(context, isEnabled)
                     },
                     colors = SwitchDefaults.colors(
-                        checkedThumbColor = Color(0xFF10B981),
+                        checkedThumbColor = RadarGreenPrimary,
                         checkedTrackColor = Color(0xFF064E3B),
-                        uncheckedThumbColor = Color(0xFF94A3B8),
-                        uncheckedTrackColor = Color(0xFF334155)
+                        uncheckedThumbColor = RadarTextMuted,
+                        uncheckedTrackColor = RadarBorderDark
                     )
                 )
             }
@@ -342,15 +342,15 @@ fun RadarBackendSyncCard(
                         }
                     },
                     modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF38BDF8)),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = RadarInfo),
                     border = ButtonDefaults.outlinedButtonBorder.copy(
-                        brush = androidx.compose.ui.graphics.SolidColor(Color(0xFF38BDF8).copy(alpha = 0.5f))
+                        brush = androidx.compose.ui.graphics.SolidColor(RadarInfo.copy(alpha = 0.5f))
                     ),
                     shape = RoundedCornerShape(10.dp)
                 ) {
                     if (isTestingPing) {
                         CircularProgressIndicator(
-                            color = Color(0xFF38BDF8),
+                            color = RadarInfo,
                             strokeWidth = 2.dp,
                             modifier = Modifier.size(14.dp)
                         )
@@ -401,13 +401,13 @@ fun RadarBackendSyncCard(
                 ) {
                     Text(
                         text = "HISTÓRICO DE TRANSMISSÃO EM TEMPO REAL",
-                        color = Color(0xFF64748B),
+                        color = RadarTextFaint,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
                         text = "${recentDispatches.size} registros",
-                        color = Color(0xFF94A3B8),
+                        color = RadarTextMuted,
                         fontSize = 10.sp
                     )
                 }
@@ -419,7 +419,7 @@ fun RadarBackendSyncCard(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(10.dp))
                         .background(Color(0xFF090D16))
-                        .border(1.dp, Color(0xFF1E293B), RoundedCornerShape(10.dp))
+                        .border(1.dp, RadarCardDark, RoundedCornerShape(10.dp))
                         .padding(8.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
@@ -458,7 +458,7 @@ fun RadarBackendSyncCard(
                                     )
                                     Text(
                                         text = "${logItem.timestampFormatted} • Toque para ver JSON",
-                                        color = Color(0xFF64748B),
+                                        color = RadarTextFaint,
                                         fontSize = 8.5.sp
                                     )
                                 }
@@ -475,7 +475,7 @@ fun RadarBackendSyncCard(
                             ) {
                                 Text(
                                     text = if (logItem.status.startsWith("ENVIADO")) "200 OK" else "FILA",
-                                    color = if (logItem.status.startsWith("ENVIADO")) Color(0xFF34D399) else Color(0xFFFBBF24),
+                                    color = if (logItem.status.startsWith("ENVIADO")) RadarGreenPrimary else RadarAmber,
                                     fontSize = 8.5.sp,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -503,7 +503,7 @@ fun RadarBackendSyncCard(
                 Column {
                     Text(
                         text = "Informe a URL da VPS ou API REST que receberá os despachos de ofertas e comandos por voz do aplicativo:",
-                        color = Color(0xFF94A3B8),
+                        color = RadarTextMuted,
                         fontSize = 12.sp
                     )
                     Spacer(modifier = Modifier.height(12.dp))
@@ -515,8 +515,8 @@ fun RadarBackendSyncCard(
                         placeholder = { Text("https://radar.coreclube333.com") },
                         singleLine = true,
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = Color(0xFF38BDF8),
-                            unfocusedBorderColor = Color(0xFF475569),
+                            focusedBorderColor = RadarInfo,
+                            unfocusedBorderColor = RadarTextFaint,
                             focusedTextColor = Color.White,
                             unfocusedTextColor = Color.White
                         )
@@ -530,13 +530,13 @@ fun RadarBackendSyncCard(
                             onClick = { tempUrlText = "https://radar.coreclube333.com" },
                             modifier = Modifier.weight(1f)
                         ) {
-                            Text("VPS Jarvis Padrão", fontSize = 10.sp, color = Color(0xFF38BDF8))
+                            Text("VPS Jarvis Padrão", fontSize = 10.sp, color = RadarInfo)
                         }
                         TextButton(
                             onClick = { tempUrlText = "https://api.radar-coordinator.local" },
                             modifier = Modifier.weight(1f)
                         ) {
-                            Text("Localhost / Mock", fontSize = 10.sp, color = Color(0xFF94A3B8))
+                            Text("Localhost / Mock", fontSize = 10.sp, color = RadarTextMuted)
                         }
                     }
                 }
@@ -555,10 +555,10 @@ fun RadarBackendSyncCard(
             },
             dismissButton = {
                 TextButton(onClick = { showEditUrlDialog = false }) {
-                    Text("Cancelar", color = Color(0xFF94A3B8))
+                    Text("Cancelar", color = RadarTextMuted)
                 }
             },
-            containerColor = Color(0xFF1E293B)
+            containerColor = RadarCardDark
         )
     }
 
@@ -578,7 +578,7 @@ fun RadarBackendSyncCard(
                 Column {
                     Text(
                         text = "Tipo: ${logItem.type} • Status: ${logItem.status}",
-                        color = Color(0xFF38BDF8),
+                        color = RadarInfo,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -592,7 +592,7 @@ fun RadarBackendSyncCard(
                     ) {
                         Text(
                             text = logItem.payloadSnippet,
-                            color = Color(0xFFE2E8F0),
+                            color = RadarTextSecondary,
                             fontSize = 10.sp,
                             fontFamily = FontFamily.Monospace
                         )
@@ -614,10 +614,10 @@ fun RadarBackendSyncCard(
             },
             dismissButton = {
                 TextButton(onClick = { showPayloadDialog = null }) {
-                    Text("Fechar", color = Color(0xFF94A3B8))
+                    Text("Fechar", color = RadarTextMuted)
                 }
             },
-            containerColor = Color(0xFF1E293B)
+            containerColor = RadarCardDark
         )
     }
 }

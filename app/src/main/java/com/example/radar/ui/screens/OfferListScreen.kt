@@ -52,16 +52,18 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.radar.data.DeliveryOffer
 import java.util.Locale
+import com.example.RadarAmber
+import com.example.RadarDanger
+import com.example.RadarGraphiteBg
+import com.example.RadarGreenPrimary
+import com.example.RadarInfo
+import com.example.RadarTextFaint
+import com.example.RadarTextMuted
 
-private val DarkBackground = Color(0xFF0A0A0F)
 private val CardSurface = Color(0xFF13131F)
-private val NeonGreen = Color(0xFF00FF88)
-private val CyberCyan = Color(0xFF00D2FF)
-private val TextMuted = Color(0xFF8E8EA0)
-private val IFoodColor = Color(0xFFEA1D2C)
-private val RappiColor = Color(0xFFFF441F)
+private val NeonGreen = RadarGreenPrimary
+private val CyberCyan = RadarInfo
 private val UberColor = Color(0xFF276EF1)
-private val App99Color = Color(0xFFF7C200)
 
 @Composable
 fun OfferListScreen(
@@ -76,7 +78,7 @@ fun OfferListScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(DarkBackground)
+            .background(RadarGraphiteBg)
             .padding(horizontal = 16.dp)
     ) {
         // Cabeçalho da Lista de Ofertas
@@ -142,7 +144,7 @@ fun OfferListScreen(
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = "O radar está monitorando os apps parceiros em tempo real...",
-                        color = TextMuted,
+                        color = RadarTextFaint,
                         fontSize = 12.sp,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center
                     )
@@ -187,10 +189,10 @@ fun DeliveryOfferItemCard(
     modifier: Modifier = Modifier
 ) {
     val appBadgeColor = when (offer.appName.uppercase()) {
-        "IFOOD" -> IFoodColor
-        "RAPPI" -> RappiColor
+        "IFOOD" -> RadarTextMuted
+        "RAPPI" -> RadarTextMuted
         "UBER", "UBER EATS" -> UberColor
-        "99", "99 FOOD" -> App99Color
+        "99", "99 FOOD" -> RadarTextMuted
         else -> NeonGreen
     }
 
@@ -276,7 +278,7 @@ fun DeliveryOfferItemCard(
                     )
                     Text(
                         text = String.format(Locale.GERMANY, "R$ %.2f/km", offer.gainPerKm),
-                        color = if (isGoodRate) NeonGreen else TextMuted,
+                        color = if (isGoodRate) NeonGreen else RadarTextFaint,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -317,13 +319,13 @@ fun DeliveryOfferItemCard(
                     Icon(
                         imageVector = Icons.Default.ArrowForward,
                         contentDescription = null,
-                        tint = TextMuted,
+                        tint = RadarTextFaint,
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = offer.deliveryAddress,
-                        color = TextMuted,
+                        color = RadarTextFaint,
                         fontSize = 12.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -361,7 +363,7 @@ fun DeliveryOfferItemCard(
                 OutlinedButton(
                     onClick = onDecline,
                     shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFFF4757)),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = RadarDanger),
                     modifier = Modifier
                         .weight(1f)
                         .height(42.dp)
@@ -392,7 +394,7 @@ fun DeliveryOfferItemCard(
                     shape = RoundedCornerShape(10.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = NeonGreen,
-                        contentColor = DarkBackground
+                        contentColor = RadarGraphiteBg
                     ),
                     modifier = Modifier
                         .weight(1.2f)
@@ -485,7 +487,7 @@ fun sampleDeliveryOffers(): List<DeliveryOffer> = listOf(
 @Composable
 fun OfferListScreenPreview() {
     MaterialTheme {
-        Surface(color = DarkBackground) {
+        Surface(color = RadarGraphiteBg) {
             OfferListScreen()
         }
     }

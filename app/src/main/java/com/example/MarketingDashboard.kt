@@ -93,11 +93,11 @@ import org.json.JSONObject
 import java.util.Locale
 
 // Paleta Dark Tática do Jarvis
-private val DarkSurface = Color(0xFF11141C)
-private val DarkSurfaceBorder = Color(0xFF1E2433)
-private val NeonEmerald = Color(0xFF00FF88)
-private val TikTokCyan = Color(0xFF00F2FE)
-private val AmberGold = Color(0xFFFFB800)
+private val DarkSurface = RadarSurfaceDark
+private val DarkSurfaceBorder = RadarCardDark
+private val NeonEmerald = RadarGreenPrimary
+private val TikTokCyan = RadarInfo
+private val AmberGold = RadarAmber
 private val ElectricPurple = Color(0xFF8B5CF6)
 
 private const val SIMULATED_CHANNEL_ID = "jarvis_simulated_marketing_channel"
@@ -722,7 +722,7 @@ fun MarketingDashboard(
                             val efficiencyColor = when {
                                 hypotheticalRate >= 5.0 -> NeonEmerald
                                 hypotheticalRate >= 3.5 -> AmberGold
-                                else -> Color(0xFFFF5252)
+                                else -> RadarDanger
                             }
                             Box(
                                 modifier = Modifier
@@ -874,7 +874,7 @@ fun MarketingDashboard(
                                     color = when {
                                         hypotheticalRate >= 5.0 -> NeonEmerald
                                         hypotheticalRate >= 3.5 -> AmberGold
-                                        else -> Color(0xFFFF5252)
+                                        else -> RadarDanger
                                     },
                                     fontWeight = FontWeight.Black,
                                     fontSize = 13.sp
@@ -1033,7 +1033,7 @@ fun MarketingDashboard(
                                     // Corpo da Notificação
                                     Text(
                                         text = body,
-                                        color = Color(0xFFD1D5DB),
+                                        color = RadarTextSecondary,
                                         fontSize = 11.sp,
                                         lineHeight = 16.sp
                                     )

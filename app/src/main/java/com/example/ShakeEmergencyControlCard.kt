@@ -64,11 +64,11 @@ fun ShakeEmergencyControlCard(
 
     Card(
         shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF0F172A)),
+        colors = CardDefaults.cardColors(containerColor = RadarGraphiteBg),
         elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
         modifier = modifier
             .fillMaxWidth()
-            .border(1.dp, Color(0xFF1E293B), RoundedCornerShape(18.dp))
+            .border(1.dp, RadarCardDark, RoundedCornerShape(18.dp))
             .testTag("card_shake_emergency_control")
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -85,15 +85,15 @@ fun ShakeEmergencyControlCard(
                             .size(38.dp)
                             .clip(CircleShape)
                             .background(
-                                if (isEnabled) Color(0xFFF59E0B).copy(alpha = 0.2f)
-                                else Color(0xFF64748B).copy(alpha = 0.2f)
+                                if (isEnabled) RadarAmber.copy(alpha = 0.2f)
+                                else RadarTextFaint.copy(alpha = 0.2f)
                             ),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.Vibration,
                             contentDescription = "Gesto Shake",
-                            tint = if (isEnabled) Color(0xFFF59E0B) else Color(0xFF64748B),
+                            tint = if (isEnabled) RadarAmber else RadarTextFaint,
                             modifier = Modifier.size(22.dp)
                         )
                     }
@@ -112,7 +112,7 @@ fun ShakeEmergencyControlCard(
                         }
                         Text(
                             text = "Silenciamento de emergência ou re-análise tática",
-                            color = Color(0xFF94A3B8),
+                            color = RadarTextMuted,
                             fontSize = 11.sp
                         )
                     }
@@ -122,10 +122,10 @@ fun ShakeEmergencyControlCard(
                     checked = isEnabled,
                     onCheckedChange = { ShakeEmergencyManager.setShakeEnabled(context, it) },
                     colors = SwitchDefaults.colors(
-                        checkedThumbColor = Color(0xFFF59E0B),
+                        checkedThumbColor = RadarAmber,
                         checkedTrackColor = Color(0xFF78350F),
-                        uncheckedThumbColor = Color(0xFF94A3B8),
-                        uncheckedTrackColor = Color(0xFF334155)
+                        uncheckedThumbColor = RadarTextMuted,
+                        uncheckedTrackColor = RadarBorderDark
                     ),
                     modifier = Modifier.testTag("switch_shake_enabled")
                 )
@@ -136,7 +136,7 @@ fun ShakeEmergencyControlCard(
             // SELEÇÃO DE AÇÃO PREFERENCIAL
             Text(
                 text = "AÇÃO EXECUTADA AO CHACOALHAR:",
-                color = Color(0xFF64748B),
+                color = RadarTextFaint,
                 fontSize = 9.5.sp,
                 fontWeight = FontWeight.Bold
             )
@@ -150,10 +150,10 @@ fun ShakeEmergencyControlCard(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(10.dp))
-                            .background(if (isSelected) Color(0xFF1E293B) else Color(0xFF090D16))
+                            .background(if (isSelected) RadarCardDark else Color(0xFF090D16))
                             .border(
                                 width = if (isSelected) 1.5.dp else 1.dp,
-                                color = if (isSelected) Color(0xFFF59E0B) else Color(0xFF1E293B),
+                                color = if (isSelected) RadarAmber else RadarCardDark,
                                 shape = RoundedCornerShape(10.dp)
                             )
                             .clickable {
@@ -175,13 +175,13 @@ fun ShakeEmergencyControlCard(
                             Column {
                                 Text(
                                     text = actionPref.label,
-                                    color = if (isSelected) Color.White else Color(0xFF94A3B8),
+                                    color = if (isSelected) Color.White else RadarTextMuted,
                                     fontSize = 11.5.sp,
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
                                 )
                                 Text(
                                     text = actionPref.description,
-                                    color = Color(0xFF64748B),
+                                    color = RadarTextFaint,
                                     fontSize = 9.sp
                                 )
                             }
@@ -198,12 +198,12 @@ fun ShakeEmergencyControlCard(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(8.dp))
                         .background(Color(0xFF064E3B).copy(alpha = 0.35f))
-                        .border(1.dp, Color(0xFF059669).copy(alpha = 0.5f), RoundedCornerShape(8.dp))
+                        .border(1.dp, RadarGreenDim.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
                         .padding(horizontal = 10.dp, vertical = 6.dp)
                 ) {
                     Text(
                         text = "Último disparo: $lastAction",
-                        color = Color(0xFF34D399),
+                        color = RadarGreenPrimary,
                         fontSize = 10.5.sp,
                         fontWeight = FontWeight.Bold
                     )

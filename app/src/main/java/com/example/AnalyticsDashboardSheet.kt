@@ -48,8 +48,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.util.Locale
 
-private val GoldAccent = Color(0xFFFFD700)
-private val BlueAccent = Color(0xFF38BDF8)
+private val GoldAccent = RadarAmber
+private val BlueAccent = RadarInfo
 
 /**
  * Painel Interativo de Métricas do Firebase Analytics:
@@ -322,7 +322,7 @@ private fun ConversionFunnelTabContent(funnel: ConversionFunnelMetrics) {
                 title = "Testes Grátis de 7 Dias",
                 count = funnel.trialStarts,
                 tag = "Trial Ativo",
-                color = Color(0xFFF97316)
+                color = RadarAmber
             )
         }
 
@@ -661,7 +661,7 @@ private fun PremiumFeatureMetricRow(
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(text = "Uso: $usedCount", color = NeonGreen, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             if (blockedCount > 0) {
-                Text(text = "Bloq: $blockedCount", color = Color(0xFFFF3366), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text(text = "Bloq: $blockedCount", color = RadarDanger, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -715,8 +715,8 @@ private fun AnalyticsEventItemCard(event: AnalyticsEvent) {
         AnalyticsCategory.PREMIUM_USAGE -> NeonGreen
         AnalyticsCategory.RETENTION -> BlueAccent
         AnalyticsCategory.RADAR_DISPATCH -> Color(0xFFA855F7)
-        AnalyticsCategory.SAFETY -> Color(0xFFFF3366)
-        AnalyticsCategory.NAVIGATION -> Color(0xFFF97316)
+        AnalyticsCategory.SAFETY -> RadarDanger
+        AnalyticsCategory.NAVIGATION -> RadarAmber
     }
 
     Card(

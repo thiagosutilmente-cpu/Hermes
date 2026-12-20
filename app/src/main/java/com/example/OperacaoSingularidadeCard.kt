@@ -57,12 +57,12 @@ fun OperacaoSingularidadeCard(
             .testTag("operacao_singularidade_card"),
         shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(
-            containerColor = Color(0xFF0F172A) // Slate ultra escuro high-tech
+            containerColor = RadarGraphiteBg // Slate ultra escuro high-tech
         ),
         border = BorderStroke(
             width = 1.5.dp,
             brush = Brush.horizontalGradient(
-                colors = listOf(Color(0xFFEAB308), Color(0xFFF97316), Color(0xFF38BDF8))
+                colors = listOf(RadarAmber, RadarAmber, RadarInfo)
             )
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
@@ -89,7 +89,7 @@ fun OperacaoSingularidadeCard(
                             .clip(CircleShape)
                             .background(
                                 Brush.linearGradient(
-                                    colors = listOf(Color(0xFFEAB308), Color(0xFFCA8A04))
+                                    colors = listOf(RadarAmber, Color(0xFFCA8A04))
                                 )
                             ),
                         contentAlignment = Alignment.Center
@@ -113,7 +113,7 @@ fun OperacaoSingularidadeCard(
                         Text(
                             text = "Meta: R$ 3.000.000,00 / Ano (10 Agentes)",
                             fontSize = 12.sp,
-                            color = Color(0xFF94A3B8)
+                            color = RadarTextMuted
                         )
                     }
                 }
@@ -149,7 +149,7 @@ fun OperacaoSingularidadeCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp))
-                    .background(Color(0xFF1E293B))
+                    .background(RadarCardDark)
                     .padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -162,7 +162,7 @@ fun OperacaoSingularidadeCard(
                         text = "Meta Diária: R$ 8.333,33",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Medium,
-                        color = Color(0xFFCBD5E1)
+                        color = RadarTextSecondary
                     )
                     Text(
                         text = "R$ %.2f (%.1f%%)".format(dashboardData.todayGrossRevenue, dashboardData.completionPct),
@@ -179,7 +179,7 @@ fun OperacaoSingularidadeCard(
                         .height(10.dp)
                         .clip(RoundedCornerShape(5.dp)),
                     color = Color(0xFF22C55E),
-                    trackColor = Color(0xFF334155)
+                    trackColor = RadarBorderDark
                 )
 
                 Row(
@@ -189,13 +189,13 @@ fun OperacaoSingularidadeCard(
                     Text(
                         text = "Lucro Líquido: R$ %.2f".format(dashboardData.todayNetProfit),
                         fontSize = 11.sp,
-                        color = Color(0xFF94A3B8)
+                        color = RadarTextMuted
                     )
                     Text(
                         text = "ROAS: %.2fx | CPA Médio: R$ %.2f".format(dashboardData.todayRoas, dashboardData.todayCpa),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = Color(0xFF38BDF8)
+                        color = RadarInfo
                     )
                 }
             }
@@ -206,7 +206,7 @@ fun OperacaoSingularidadeCard(
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 0.5.sp,
-                color = Color(0xFF94A3B8)
+                color = RadarTextMuted
             )
 
             Column(
@@ -224,15 +224,15 @@ fun OperacaoSingularidadeCard(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    AgentStatusBadge(modifier = Modifier.weight(1f), code = "04", name = "Ads-4", role = "Meta/TikTok Buyer", color = Color(0xFFEAB308))
-                    AgentStatusBadge(modifier = Modifier.weight(1f), code = "05", name = "Social-5", role = "Publisher 4x", color = Color(0xFF10B981))
+                    AgentStatusBadge(modifier = Modifier.weight(1f), code = "04", name = "Ads-4", role = "Meta/TikTok Buyer", color = RadarAmber)
+                    AgentStatusBadge(modifier = Modifier.weight(1f), code = "05", name = "Social-5", role = "Publisher 4x", color = RadarGreenPrimary)
                     AgentStatusBadge(modifier = Modifier.weight(1f), code = "06", name = "Closer-6", role = "Vendas WhatsApp", color = Color(0xFF22C55E))
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    AgentStatusBadge(modifier = Modifier.weight(1f), code = "07", name = "Ltv-7", role = "Churn Killer", color = Color(0xFFF97316))
+                    AgentStatusBadge(modifier = Modifier.weight(1f), code = "07", name = "Ltv-7", role = "Churn Killer", color = RadarAmber)
                     AgentStatusBadge(modifier = Modifier.weight(1f), code = "08", name = "Finance-8", role = "Auditor Margem", color = Color(0xFF14B8A6))
                     AgentStatusBadge(modifier = Modifier.weight(1f), code = "09", name = "Dev-9", role = "Self-Healing", color = Color(0xFF6366F1))
                 }
@@ -278,7 +278,7 @@ fun OperacaoSingularidadeCard(
                     enabled = !isLoadingCycle,
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFFEAB308),
+                        containerColor = RadarAmber,
                         contentColor = Color.Black
                     )
                 ) {
@@ -302,14 +302,14 @@ fun OperacaoSingularidadeCard(
                         .weight(1f)
                         .testTag("btn_view_singularidade_creatives"),
                     shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.dp, Color(0xFF64748B))
+                    border = BorderStroke(1.dp, RadarTextFaint)
                 ) {
-                    Icon(imageVector = Icons.Default.Videocam, contentDescription = null, tint = Color(0xFFE2E8F0), modifier = Modifier.size(16.dp))
+                    Icon(imageVector = Icons.Default.Videocam, contentDescription = null, tint = RadarTextSecondary, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
                         text = "Ver Roteiros",
                         fontSize = 12.sp,
-                        color = Color(0xFFE2E8F0)
+                        color = RadarTextSecondary
                     )
                 }
             }
@@ -418,7 +418,7 @@ private fun AgentStatusBadge(
             Text(
                 text = role,
                 fontSize = 9.sp,
-                color = Color(0xFF94A3B8),
+                color = RadarTextMuted,
                 maxLines = 1
             )
         }

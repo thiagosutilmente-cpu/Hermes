@@ -129,12 +129,12 @@ fun HapticCockpitControlCard(
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(4.dp))
-                                    .background(Color(0xFF00E676).copy(alpha = 0.2f))
+                                    .background(RadarGreenPrimary.copy(alpha = 0.2f))
                                     .padding(horizontal = 5.dp, vertical = 2.dp)
                             ) {
                                 Text(
                                     text = "CALIBRADO GUIDÃO",
-                                    color = Color(0xFF00E676),
+                                    color = RadarGreenPrimary,
                                     fontSize = 8.5.sp,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -350,7 +350,7 @@ fun HapticCockpitControlCard(
                             if (isSelected) {
                                 Text(
                                     text = "${(profile.amplitudeMultiplier * 100).toInt()}% Potência",
-                                    color = Color(0xFF00E676),
+                                    color = RadarGreenPrimary,
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold
                                 )

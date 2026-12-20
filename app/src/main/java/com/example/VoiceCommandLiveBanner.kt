@@ -346,7 +346,7 @@ fun VoiceCommandLiveBanner(
                         VoiceCommandBadge(
                             label = "🗣️ \"Saldo\"",
                             desc = "faturamento hoje",
-                            color = Color(0xFFFFB800),
+                            color = RadarAmber,
                             onClick = { onSimulateCommand?.invoke("saldo") },
                             modifier = Modifier.weight(1f)
                         )

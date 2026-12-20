@@ -88,10 +88,10 @@ fun AutoNightThemeControlCard(
     }
 
     val cardBg = if (isNightMode) Color(0xFF0C1017) else Color(0xFFF1F8E9)
-    val cardBorder = if (isNightMode) Color(0xFF00FF88).copy(alpha = 0.4f) else Color(0xFF007A3D).copy(alpha = 0.5f)
-    val accentColor = if (isNightMode) Color(0xFF00FF88) else Color(0xFF007A3D)
+    val cardBorder = if (isNightMode) RadarGreenPrimary.copy(alpha = 0.4f) else Color(0xFF007A3D).copy(alpha = 0.5f)
+    val accentColor = if (isNightMode) RadarGreenPrimary else Color(0xFF007A3D)
     val textPrimary = if (isNightMode) Color(0xFFFFFFFF) else Color(0xFF111827)
-    val textMuted = if (isNightMode) Color(0xFF9EABB8) else Color(0xFF374151)
+    val textMuted = if (isNightMode) Color(0xFF9EABB8) else RadarBorderDark
 
     Card(
         modifier = modifier
@@ -117,7 +117,7 @@ fun AutoNightThemeControlCard(
                         modifier = Modifier
                             .size(10.dp)
                             .clip(CircleShape)
-                            .background(if (isNightMode) Color(0xFF00FF88) else Color(0xFFE5A000))
+                            .background(if (isNightMode) RadarGreenPrimary else RadarAmber)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
@@ -175,7 +175,7 @@ fun AutoNightThemeControlCard(
                         shape = RoundedCornerShape(8.dp),
                         border = androidx.compose.foundation.BorderStroke(
                             1.dp,
-                            if (isSelected) accentColor else if (isNightMode) Color(0xFF243242) else Color(0xFFD1D5DB)
+                            if (isSelected) accentColor else if (isNightMode) Color(0xFF243242) else RadarTextSecondary
                         ),
                         modifier = Modifier
                             .clickable { applyThemeChange(mode) }
@@ -207,7 +207,7 @@ fun AutoNightThemeControlCard(
                 shape = RoundedCornerShape(10.dp),
                 border = androidx.compose.foundation.BorderStroke(
                     1.dp,
-                    if (isNightMode) Color(0xFF1E293B) else Color(0xFFE2E8F0)
+                    if (isNightMode) RadarCardDark else RadarTextSecondary
                 ),
                 modifier = Modifier.fillMaxWidth()
             ) {

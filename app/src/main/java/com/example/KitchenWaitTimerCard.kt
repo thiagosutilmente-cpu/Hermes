@@ -45,11 +45,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val CyberCyan = Color(0xFF00D2FF)
-private val CyberGold = Color(0xFFFFD700)
+private val CyberCyan = RadarInfo
+private val CyberGold = RadarAmber
 private val WarmOrange = Color(0xFFFF9100)
-private val CardSurface = Color(0xFF13131D)
-private val CardBorder = Color(0xFF232335)
+private val CardSurface = RadarSurfaceDark
+private val CardBorder = RadarCardDark
 
 @Composable
 fun KitchenWaitTimerCard(
@@ -295,7 +295,7 @@ private fun KitchenOrderRow(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = "[${order.appName}]",
-                        color = if (order.appName.contains("iFood")) Color(0xFFEA1D2C) else CyberGold,
+                        color = if (order.appName.contains("iFood")) RadarTextMuted else CyberGold,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Black
                     )

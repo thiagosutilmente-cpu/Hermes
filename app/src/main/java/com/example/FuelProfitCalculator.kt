@@ -118,8 +118,8 @@ fun FuelProfitCard(
             .fillMaxWidth()
             .border(
                 1.2.dp,
-                if (isDeficit) Color(0xFFFF3366).copy(alpha = 0.8f)
-                else if (fuelConfig.isRainModeActive) Color(0xFF00D2FF).copy(alpha = 0.6f)
+                if (isDeficit) RadarDanger.copy(alpha = 0.8f)
+                else if (fuelConfig.isRainModeActive) RadarInfo.copy(alpha = 0.6f)
                 else NeonGreen.copy(alpha = 0.35f),
                 RoundedCornerShape(20.dp)
             )
@@ -140,8 +140,8 @@ fun FuelProfitCard(
                             .size(10.dp)
                             .clip(CircleShape)
                             .background(
-                                if (isDeficit) Color(0xFFFF3366)
-                                else if (fuelConfig.isRainModeActive) Color(0xFF00D2FF)
+                                if (isDeficit) RadarDanger
+                                else if (fuelConfig.isRainModeActive) RadarInfo
                                 else NeonGreen
                             )
                     )
@@ -150,8 +150,8 @@ fun FuelProfitCard(
                         text = if (isDeficit) "DÉFICIT DETECTADO • GASOLINA SUPERA GANHOS"
                                else if (fuelConfig.isRainModeActive) "LUCRO REAL • MODO CHUVA ATIVO 🌧️"
                                else "LUCRO LÍQUIDO REAL NO BOLSO",
-                        color = if (isDeficit) Color(0xFFFF3366)
-                                else if (fuelConfig.isRainModeActive) Color(0xFF00D2FF)
+                        color = if (isDeficit) RadarDanger
+                                else if (fuelConfig.isRainModeActive) RadarInfo
                                 else TextLight,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
@@ -162,8 +162,8 @@ fun FuelProfitCard(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = if (isExpanded) "Ocultar" else "Calibrar Moto",
-                        color = if (isDeficit) Color(0xFFFF3366)
-                                else if (fuelConfig.isRainModeActive) Color(0xFF00D2FF)
+                        color = if (isDeficit) RadarDanger
+                                else if (fuelConfig.isRainModeActive) RadarInfo
                                 else NeonGreen,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold
@@ -172,8 +172,8 @@ fun FuelProfitCard(
                     Icon(
                         imageVector = if (isExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
                         contentDescription = "Expandir configurações de combustível",
-                        tint = if (isDeficit) Color(0xFFFF3366)
-                               else if (fuelConfig.isRainModeActive) Color(0xFF00D2FF)
+                        tint = if (isDeficit) RadarDanger
+                               else if (fuelConfig.isRainModeActive) RadarInfo
                                else NeonGreen,
                         modifier = Modifier.size(18.dp)
                     )
@@ -191,7 +191,7 @@ fun FuelProfitCard(
                 Column {
                     Text(
                         text = formattedNet,
-                        color = if (isDeficit) Color(0xFFFF3366) else NeonGreen,
+                        color = if (isDeficit) RadarDanger else NeonGreen,
                         fontSize = 28.sp,
                         fontWeight = FontWeight.Black
                     )
@@ -206,7 +206,7 @@ fun FuelProfitCard(
                 Column(horizontalAlignment = Alignment.End) {
                     Text(
                         text = formattedNetPerKm,
-                        color = Color(0xFF00E5FF),
+                        color = RadarInfo,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.ExtraBold
                     )
@@ -280,7 +280,7 @@ fun FuelProfitCard(
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(8.dp))
-                                    .background(if (isSelected) NeonGreen.copy(alpha = 0.2f) else Color(0xFF1E293B))
+                                    .background(if (isSelected) NeonGreen.copy(alpha = 0.2f) else RadarCardDark)
                                     .border(1.dp, if (isSelected) NeonGreen else DarkBorder, RoundedCornerShape(8.dp))
                                     .clickable {
                                         val modelSpec = FuelManager.findModelByNameOrId(preset.id)
@@ -353,7 +353,7 @@ fun FuelProfitCard(
                         Text(text = "Preço da Gasolina:", color = TextMuted, fontSize = 11.sp)
                         Text(
                             text = String.format(Locale.GERMANY, "R$ %.2f / L", fuelConfig.fuelPricePerLiter),
-                            color = Color(0xFFFFB300),
+                            color = RadarAmber,
                             fontWeight = FontWeight.Bold,
                             fontSize = 12.sp
                         )
@@ -364,8 +364,8 @@ fun FuelProfitCard(
                         valueRange = 4.50f..7.50f,
                         steps = 12,
                         colors = SliderDefaults.colors(
-                            thumbColor = Color(0xFFFFB300),
-                            activeTrackColor = Color(0xFFFFB300),
+                            thumbColor = RadarAmber,
+                            activeTrackColor = RadarAmber,
                             inactiveTrackColor = DarkBorder
                         )
                     )
@@ -378,7 +378,7 @@ fun FuelProfitCard(
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(10.dp))
                             .background(Color(0xFF0A1826))
-                            .border(1.dp, Color(0xFF00D2FF).copy(alpha = 0.5f), RoundedCornerShape(10.dp))
+                            .border(1.dp, RadarInfo.copy(alpha = 0.5f), RoundedCornerShape(10.dp))
                             .padding(10.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
@@ -390,7 +390,7 @@ fun FuelProfitCard(
                             Icon(
                                 imageVector = Icons.Default.WaterDrop,
                                 contentDescription = "Modo Chuva",
-                                tint = Color(0xFF00D2FF),
+                                tint = RadarInfo,
                                 modifier = Modifier.size(20.dp)
                             )
                             Spacer(modifier = Modifier.width(8.dp))
@@ -403,7 +403,7 @@ fun FuelProfitCard(
                                 )
                                 Text(
                                     text = "+35% de sobretaxa no corte mínimo do JARVIS",
-                                    color = Color(0xFF00D2FF),
+                                    color = RadarInfo,
                                     fontSize = 10.sp
                                 )
                             }
@@ -432,7 +432,7 @@ fun FuelProfitCard(
                                 }
                             },
                             colors = SwitchDefaults.colors(
-                                checkedThumbColor = Color(0xFF00D2FF),
+                                checkedThumbColor = RadarInfo,
                                 checkedTrackColor = Color(0xFF00557A),
                                 uncheckedThumbColor = TextMuted,
                                 uncheckedTrackColor = DarkBg
@@ -445,7 +445,7 @@ fun FuelProfitCard(
                         val currentSpec = FuelManager.findModelByNameOrId(fuelConfig.selectedModelId)
                         Text(
                             text = "🌧️ Ajuste Físico: Arrasto de capa de chuva e tráfego urbano aplicados (-${currentSpec.rainTrafficPenaltyPercent.toInt()}% no rendimento).",
-                            color = Color(0xFF00D2FF).copy(alpha = 0.85f),
+                            color = RadarInfo.copy(alpha = 0.85f),
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Medium
                         )

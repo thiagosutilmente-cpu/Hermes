@@ -86,9 +86,9 @@ data class GoogleMapsPickupEstimate(
 }
 
 enum class TrafficCondition(val label: String, val color: Color, val icon: String) {
-    LIGHT("Trânsito Livre", Color(0xFF00FF88), "🟢"),
-    MODERATE("Trânsito Moderado", Color(0xFFFFC107), "🟡"),
-    HEAVY("Trânsito Intenso", Color(0xFFFF4444), "🔴")
+    LIGHT("Trânsito Livre", RadarGreenPrimary, "🟢"),
+    MODERATE("Trânsito Moderado", RadarAmber, "🟡"),
+    HEAVY("Trânsito Intenso", RadarDanger, "🔴")
 }
 
 enum class PickupDecisionScore(
@@ -100,25 +100,25 @@ enum class PickupDecisionScore(
     EXCELLENT(
         title = "COLETA IMEDIATA (EXCELENTE)",
         badge = "🔥 ACEITE RECOMENDADO",
-        color = Color(0xFF00FF88),
+        color = RadarGreenPrimary,
         explanation = "Restaurante muito próximo. Deslocamento morto quase nulo, maximiza seu ganho por hora!"
     ),
     GOOD(
         title = "COLETA FAVORÁVEL",
         badge = "⚡ COMPENSA PEGAR",
-        color = Color(0xFF00D2FF),
+        color = RadarInfo,
         explanation = "Tempo até o restaurante dentro do padrão de alta rentabilidade com via rápida."
     ),
     ACCEPTABLE(
         title = "COLETA MODERADA",
         badge = "⚖️ AVALIE DESTINO",
-        color = Color(0xFFFFC107),
+        color = RadarAmber,
         explanation = "Distância intermediária até a coleta. O valor total da corrida cobre o trajeto."
     ),
     POOR(
         title = "COLETA MUITO DISTANTE",
         badge = "⚠️ DESVANTAGEM",
-        color = Color(0xFFFF4444),
+        color = RadarDanger,
         explanation = "Mais de 10 min de deslocamento vazio até a coleta. Risco de queda no faturamento horário."
     )
 }
@@ -281,8 +281,8 @@ fun GoogleMapsPickupCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(12.dp))
-                    .background(Color(0xFF0A0A0F))
-                    .border(1.dp, Color(0xFF222233), RoundedCornerShape(12.dp))
+                    .background(RadarGraphiteBg)
+                    .border(1.dp, RadarBorderDark, RoundedCornerShape(12.dp))
                     .padding(12.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
@@ -368,7 +368,7 @@ fun GoogleMapsPickupCard(
                         .weight(1f)
                         .clip(RoundedCornerShape(12.dp))
                         .background(DarkBg)
-                        .border(1.dp, Color(0xFF222233), RoundedCornerShape(12.dp))
+                        .border(1.dp, RadarBorderDark, RoundedCornerShape(12.dp))
                         .padding(vertical = 10.dp, horizontal = 8.dp),
                     contentAlignment = Alignment.Center
                 ) {
@@ -400,7 +400,7 @@ fun GoogleMapsPickupCard(
                         .weight(1.1f)
                         .clip(RoundedCornerShape(12.dp))
                         .background(DarkBg)
-                        .border(1.dp, Color(0xFF222233), RoundedCornerShape(12.dp))
+                        .border(1.dp, RadarBorderDark, RoundedCornerShape(12.dp))
                         .padding(vertical = 10.dp, horizontal = 8.dp),
                     contentAlignment = Alignment.Center
                 ) {
@@ -482,7 +482,7 @@ fun GoogleMapsPickupCard(
                         .padding(top = 10.dp)
                         .clip(RoundedCornerShape(10.dp))
                         .background(Color(0xFF0D0E16))
-                        .border(1.dp, Color(0xFF222233), RoundedCornerShape(10.dp))
+                        .border(1.dp, RadarBorderDark, RoundedCornerShape(10.dp))
                         .padding(10.dp)
                 ) {
                     Text(

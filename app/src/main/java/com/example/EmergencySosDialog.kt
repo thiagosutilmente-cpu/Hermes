@@ -74,7 +74,7 @@ import java.util.Locale
 private val DialogDarkBg = Color(0xFF140306)
 private val DialogCardBg = Color(0xFF24060A)
 private val SosRed = Color(0xFFFF2238)
-private val SosGreen = Color(0xFF00E676)
+private val SosGreen = RadarGreenPrimary
 
 /**
  * EmergencySosDialog
@@ -238,7 +238,7 @@ fun EmergencySosDialog(
                             ) {
                                 Text(
                                     text = "Pessoas que receberão sua localização:",
-                                    color = Color(0xFFFFCDD2),
+                                    color = RadarDangerSoft,
                                     fontSize = 11.5.sp
                                 )
 
@@ -459,7 +459,7 @@ fun EmergencySosDialog(
                                                     Icon(
                                                         imageVector = Icons.Default.Delete,
                                                         contentDescription = "Excluir",
-                                                        tint = Color(0xFFFF5252),
+                                                        tint = RadarDanger,
                                                         modifier = Modifier.size(16.dp)
                                                     )
                                                 }
@@ -476,7 +476,7 @@ fun EmergencySosDialog(
                         Column(modifier = Modifier.fillMaxSize()) {
                             Text(
                                 text = "Histórico de Disparos Silenciosos & Beacons:",
-                                color = Color(0xFFFFCDD2),
+                                color = RadarDangerSoft,
                                 fontSize = 11.5.sp
                             )
                             Spacer(modifier = Modifier.height(8.dp))
@@ -542,7 +542,7 @@ fun EmergencySosDialog(
                                                 )
                                                 Text(
                                                     text = "GPS: ${logEntry.latitude}, ${logEntry.longitude} (${String.format(Locale.US, "%.1f", logEntry.speedKmh)} km/h)",
-                                                    color = Color(0xFF80D8FF),
+                                                    color = RadarInfo,
                                                     fontSize = 10.sp
                                                 )
                                             }
@@ -578,17 +578,17 @@ fun EmergencySosDialog(
                                     Spacer(modifier = Modifier.height(6.dp))
                                     Text(
                                         text = "Latitude: ${locationState.latitude}",
-                                        color = Color(0xFFFFCDD2),
+                                        color = RadarDangerSoft,
                                         fontSize = 12.sp
                                     )
                                     Text(
                                         text = "Longitude: ${locationState.longitude}",
-                                        color = Color(0xFFFFCDD2),
+                                        color = RadarDangerSoft,
                                         fontSize = 12.sp
                                     )
                                     Text(
                                         text = "Precisão do Sensor: ±${locationState.accuracyMeters.toInt()} metros",
-                                        color = Color(0xFFFFCDD2),
+                                        color = RadarDangerSoft,
                                         fontSize = 12.sp
                                     )
                                     Text(

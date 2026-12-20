@@ -6,7 +6,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import com.example.radar.ui.screens.RadarMonitorScreen
-import com.example.radar.ui.theme.RadarCockpitTheme
+import com.example.DeliveryHighContrastTheme
 import com.example.radar.viewmodel.RadarMonitorViewModel
 
 class MainActivity : ComponentActivity() {
@@ -16,7 +16,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            RadarCockpitTheme {
+            DeliveryHighContrastTheme(sunlightMode = false, darkTheme = true) {
                 RadarMonitorScreen(viewModel = viewModel)
             }
         }

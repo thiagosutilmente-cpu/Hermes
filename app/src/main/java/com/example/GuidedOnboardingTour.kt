@@ -464,7 +464,7 @@ private fun OnboardingFiltersSlide(onOpenFilterSettings: (() -> Unit)?) {
         // Pilar 1: Raio Máximo
         OnboardingPillarCard(
             badge = "1. Raio de Distância Máximo (km)",
-            badgeColor = Color(0xFF00D2FF),
+            badgeColor = RadarInfo,
             title = "Evite viagens longas demais",
             detail = "Defina até quantos quilômetros você aceita se deslocar (ex: 4 a 6 km). Isso impede que pedidos em bairros distantes te tirem da sua zona lucrativa.",
             exampleText = "Exemplo recomendado: 5.0 km para centros urbanos densos."
@@ -486,7 +486,7 @@ private fun OnboardingFiltersSlide(onOpenFilterSettings: (() -> Unit)?) {
         // Pilar 3: Multiplicador de Ganho por Hora e R$/km
         OnboardingPillarCard(
             badge = "3. Multiplicador de Ganho / Hora",
-            badgeColor = Color(0xFFFFD700),
+            badgeColor = RadarAmber,
             title = "Meta de rentabilidade horária",
             detail = "Ajuste o multiplicador (1.0x a 2.5x) para mirar entre R$ 35/h e R$ 85/h e garanta ganho mínimo por km (ex: R$ 5,00/km) para proteger sua margem.",
             exampleText = "Exemplo recomendado: Multiplicador 1.3x (~R$ 45/hora) e R$ 5,00/km."
@@ -599,22 +599,22 @@ private fun OnboardingVoiceCommandsSlide() {
                 VoiceCommandRow(
                     command = "\"Recusar\" ou \"Não\"",
                     action = "Descarta a oferta e silencia o alerta",
-                    tagColor = Color(0xFFFF4757)
+                    tagColor = RadarDanger
                 )
                 VoiceCommandRow(
                     command = "\"Ouvir Oferta\" ou \"Detalhes\"",
                     action = "A IA lê restaurante, valor e km no fone",
-                    tagColor = Color(0xFF00D2FF)
+                    tagColor = RadarInfo
                 )
                 VoiceCommandRow(
                     command = "\"Modo Foco\"",
                     action = "Ativa o painel HUD de alta legibilidade",
-                    tagColor = Color(0xFFFFD700)
+                    tagColor = RadarAmber
                 )
                 VoiceCommandRow(
                     command = "\"Modo Chuva\"",
                     action = "Aplica preset de chuva com bônus e raio curto",
-                    tagColor = Color(0xFF00E5FF)
+                    tagColor = RadarInfo
                 )
                 VoiceCommandRow(
                     command = "\"Navegar\"",

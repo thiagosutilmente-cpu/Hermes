@@ -45,10 +45,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val CyberCyan = Color(0xFF00D2FF)
-private val CyberGold = Color(0xFFFFD700)
-private val CardSurface = Color(0xFF13131D)
-private val CardBorder = Color(0xFF232335)
+private val CyberCyan = RadarInfo
+private val CyberGold = RadarAmber
+private val CardSurface = RadarSurfaceDark
+private val CardBorder = RadarCardDark
 
 @Composable
 fun AudioRouteAlertControlCard(
@@ -147,7 +147,7 @@ fun AudioRouteAlertControlCard(
                     modifier = Modifier
                         .weight(1f)
                         .clip(RoundedCornerShape(8.dp))
-                        .background(Color(0xFF181824))
+                        .background(RadarCardDark)
                         .border(1.dp, CardBorder, RoundedCornerShape(8.dp))
                         .padding(vertical = 8.dp, horizontal = 6.dp),
                     contentAlignment = Alignment.Center
@@ -168,7 +168,7 @@ fun AudioRouteAlertControlCard(
                     modifier = Modifier
                         .weight(1f)
                         .clip(RoundedCornerShape(8.dp))
-                        .background(Color(0xFF181824))
+                        .background(RadarCardDark)
                         .border(1.dp, CardBorder, RoundedCornerShape(8.dp))
                         .padding(vertical = 8.dp, horizontal = 6.dp),
                     contentAlignment = Alignment.Center
@@ -207,7 +207,7 @@ fun AudioRouteAlertControlCard(
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(6.dp))
-                                .background(if (isSelected) CyberCyan.copy(alpha = 0.2f) else Color(0xFF181824))
+                                .background(if (isSelected) CyberCyan.copy(alpha = 0.2f) else RadarCardDark)
                                 .border(
                                     1.dp,
                                     if (isSelected) CyberCyan else CardBorder,

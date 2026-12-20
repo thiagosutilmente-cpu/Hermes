@@ -41,9 +41,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.util.Locale
 
-private val NeonEmerald = Color(0xFF00FF88)
-private val CyberCyan = Color(0xFF00E5FF)
-private val GoldAccent = Color(0xFFFFD700)
+private val NeonEmerald = RadarGreenPrimary
+private val CyberCyan = RadarInfo
+private val GoldAccent = RadarAmber
 private val DarkCardSurface = Color(0xFF10141D)
 private val CardBorderColor = Color(0xFF1F2636)
 
@@ -144,7 +144,7 @@ fun MeiTaxReportCard(
             ) {
                 FiscalLineItem("Faturamento Bruto (iFood/99/Uber)", "R$ ${formatCurrency(statement.grossRevenue)}", TextLight)
                 Spacer(modifier = Modifier.height(6.dp))
-                FiscalLineItem("(-) Combustível & Manutenção", "R$ ${formatCurrency(statement.totalExpenses)}", Color(0xFFFF5252))
+                FiscalLineItem("(-) Combustível & Manutenção", "R$ ${formatCurrency(statement.totalExpenses)}", RadarDanger)
                 Spacer(modifier = Modifier.height(6.dp))
                 FiscalLineItem("(=) Lucro Líquido Real", "R$ ${formatCurrency(statement.netIncome)}", NeonEmerald, isBold = true)
                 Spacer(modifier = Modifier.height(8.dp))

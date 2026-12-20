@@ -150,12 +150,12 @@ fun MetaAdsControlCard(
             .fillMaxWidth()
             .testTag("card_meta_ads_automation"),
         shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF0F172A)),
+        colors = CardDefaults.cardColors(containerColor = RadarGraphiteBg),
         border = BorderStroke(
             width = 1.2.dp,
             brush = Brush.horizontalGradient(
                 listOf(
-                    if (isActive) Color(0xFF10B981) else Color(0xFFF59E0B),
+                    if (isActive) RadarGreenPrimary else RadarAmber,
                     Color(0xFF3B82F6)
                 )
             )
@@ -199,7 +199,7 @@ fun MetaAdsControlCard(
                         )
                         Text(
                             text = "Hostinger VPS • Sem notebook ligado",
-                            color = Color(0xFF94A3B8),
+                            color = RadarTextMuted,
                             fontSize = 10.sp
                         )
                     }
@@ -210,19 +210,19 @@ fun MetaAdsControlCard(
                     modifier = Modifier
                         .clip(RoundedCornerShape(6.dp))
                         .background(
-                            if (isActive) Color(0xFF10B981).copy(alpha = 0.2f)
-                            else Color(0xFFF59E0B).copy(alpha = 0.2f)
+                            if (isActive) RadarGreenPrimary.copy(alpha = 0.2f)
+                            else RadarAmber.copy(alpha = 0.2f)
                         )
                         .border(
                             0.8.dp,
-                            if (isActive) Color(0xFF10B981) else Color(0xFFF59E0B),
+                            if (isActive) RadarGreenPrimary else RadarAmber,
                             RoundedCornerShape(6.dp)
                         )
                         .padding(horizontal = 8.dp, vertical = 3.dp)
                 ) {
                     Text(
                         text = if (isActive) "● 24H ATIVO" else "⏸️ PAUSADO",
-                        color = if (isActive) Color(0xFF10B981) else Color(0xFFF59E0B),
+                        color = if (isActive) RadarGreenPrimary else RadarAmber,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Black
                     )
@@ -239,19 +239,19 @@ fun MetaAdsControlCard(
                 MetricMiniBox(
                     label = "Gasto Hoje",
                     value = "R$ ${String.format(Locale.GERMANY, "%.2f", spendToday)}",
-                    valueColor = Color(0xFF38BDF8),
+                    valueColor = RadarInfo,
                     modifier = Modifier.weight(1f)
                 )
                 MetricMiniBox(
                     label = "Cliques",
                     value = "$clicksToday",
-                    valueColor = Color(0xFF00FF88),
+                    valueColor = RadarGreenPrimary,
                     modifier = Modifier.weight(1f)
                 )
                 MetricMiniBox(
                     label = "CPC Médio",
                     value = "R$ ${String.format(Locale.GERMANY, "%.2f", cpcAverage)}",
-                    valueColor = Color(0xFFF59E0B),
+                    valueColor = RadarAmber,
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -263,7 +263,7 @@ fun MetaAdsControlCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(10.dp))
-                    .background(Color(0xFF1E293B))
+                    .background(RadarCardDark)
                     .padding(horizontal = 12.dp, vertical = 8.dp)
             ) {
                 Column {
@@ -273,19 +273,19 @@ fun MetaAdsControlCard(
                     ) {
                         Text(
                             text = "🎯 Público: Entregadores iFood / 99 / Uber",
-                            color = Color(0xFFE2E8F0),
+                            color = RadarTextSecondary,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
                             text = "$impressionsToday visualizações",
-                            color = Color(0xFF94A3B8),
+                            color = RadarTextMuted,
                             fontSize = 10.sp
                         )
                     }
                     Text(
                         text = "Geolocalizado: SP, RJ, BH, Curitiba • Criativo: Alerta Prejuízo",
-                        color = Color(0xFF64748B),
+                        color = RadarTextFaint,
                         fontSize = 9.5.sp
                     )
                 }
@@ -296,7 +296,7 @@ fun MetaAdsControlCard(
             // Seletor Rápido de Orçamento Diário
             Text(
                 text = "ORÇAMENTO DIÁRIO NO META:",
-                color = Color(0xFF94A3B8),
+                color = RadarTextMuted,
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Bold
             )
@@ -312,10 +312,10 @@ fun MetaAdsControlCard(
                         modifier = Modifier
                             .weight(1f)
                             .clip(RoundedCornerShape(8.dp))
-                            .background(if (isSelected) Color(0xFF00FF88).copy(alpha = 0.2f) else Color(0xFF1E293B))
+                            .background(if (isSelected) RadarGreenPrimary.copy(alpha = 0.2f) else RadarCardDark)
                             .border(
                                 1.dp,
-                                if (isSelected) Color(0xFF00FF88) else Color(0xFF334155),
+                                if (isSelected) RadarGreenPrimary else RadarBorderDark,
                                 RoundedCornerShape(8.dp)
                             )
                             .clickable { updateBudget(budget) }
@@ -324,7 +324,7 @@ fun MetaAdsControlCard(
                     ) {
                         Text(
                             text = "R$ ${budget.toInt()}/dia",
-                            color = if (isSelected) Color(0xFF00FF88) else Color(0xFF94A3B8),
+                            color = if (isSelected) RadarGreenPrimary else RadarTextMuted,
                             fontSize = 10.5.sp,
                             fontWeight = if (isSelected) FontWeight.Black else FontWeight.Medium
                         )
@@ -345,7 +345,7 @@ fun MetaAdsControlCard(
                         .weight(1.5f)
                         .testTag("btn_toggle_meta_ads"),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = if (isActive) Color(0xFFEF4444) else Color(0xFF10B981),
+                        containerColor = if (isActive) RadarDanger else RadarGreenPrimary,
                         contentColor = Color.White
                     ),
                     shape = RoundedCornerShape(10.dp)
@@ -377,8 +377,8 @@ fun MetaAdsControlCard(
                         .weight(1f)
                         .testTag("btn_refresh_meta_ads"),
                     shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF38BDF8)),
-                    border = BorderStroke(1.dp, Color(0xFF38BDF8).copy(alpha = 0.5f))
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = RadarInfo),
+                    border = BorderStroke(1.dp, RadarInfo.copy(alpha = 0.5f))
                 ) {
                     Icon(
                         imageVector = Icons.Default.Refresh,
@@ -407,14 +407,14 @@ private fun MetricMiniBox(
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(10.dp))
-            .background(Color(0xFF1E293B))
+            .background(RadarCardDark)
             .padding(vertical = 8.dp, horizontal = 10.dp),
         contentAlignment = Alignment.Center
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 text = label,
-                color = Color(0xFF94A3B8),
+                color = RadarTextMuted,
                 fontSize = 9.sp,
                 fontWeight = FontWeight.Medium
             )

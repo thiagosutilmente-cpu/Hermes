@@ -54,9 +54,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val CyberCyan = Color(0xFF00D2FF)
-private val CyberGold = Color(0xFFFFD700)
-private val AlertRed = Color(0xFFFF3366)
+private val CyberCyan = RadarInfo
+private val CyberGold = RadarAmber
+private val AlertRed = RadarDanger
 
 /**
  * RealtimeLatencyStatusBar

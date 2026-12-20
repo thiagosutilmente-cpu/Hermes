@@ -73,10 +73,10 @@ fun MotoboyCockpitHeroCard(
     // Cores táticas de alto contraste
     val neonGreen = Color(0xFF22C55E)
     val neonYellow = Color(0xFFFACC15)
-    val neonOrange = Color(0xFFF97316)
-    val alertRed = Color(0xFFEF4444)
-    val cyanBlue = Color(0xFF38BDF8)
-    val cardBackground = if (isNightMode) Color(0xFF0B1120) else Color(0xFF1E293B)
+    val neonOrange = RadarAmber
+    val alertRed = RadarDanger
+    val cyanBlue = RadarInfo
+    val cardBackground = if (isNightMode) Color(0xFF0B1120) else RadarCardDark
 
     Card(
         modifier = modifier
@@ -164,8 +164,8 @@ fun MotoboyCockpitHeroCard(
                         HapticFeedbackHelper.vibrateTap(context)
                     },
                     shape = RoundedCornerShape(12.dp),
-                    color = Color(0xFF1E293B),
-                    border = BorderStroke(1.dp, Color(0xFF334155)),
+                    color = RadarCardDark,
+                    border = BorderStroke(1.dp, RadarBorderDark),
                     modifier = Modifier.testTag("btn_hero_oled_toggle")
                 ) {
                     Row(
@@ -183,7 +183,7 @@ fun MotoboyCockpitHeroCard(
                 }
             }
 
-            HorizontalDivider(color = Color(0xFF334155).copy(alpha = 0.6f))
+            HorizontalDivider(color = RadarBorderDark.copy(alpha = 0.6f))
 
             // =================================================================
             // PILAR 1: FILTRO DE LUCRO & AUTO-ACEITE (R$/KM NO FONE)
@@ -241,7 +241,7 @@ fun MotoboyCockpitHeroCard(
                 Text(
                     text = "Só toca no fone e aceita se pagar no mínimo:",
                     fontSize = 11.sp,
-                    color = Color(0xFF94A3B8)
+                    color = RadarTextMuted
                 )
 
                 // Seletores Rápidos de Piso R$/km
@@ -259,10 +259,10 @@ fun MotoboyCockpitHeroCard(
                                 voiceManager?.speak("Piso alterado para ${String.format(Locale("pt", "BR"), "R$ %.2f", thresh)} por quilômetro.")
                             },
                             shape = RoundedCornerShape(10.dp),
-                            color = if (isSelected) neonGreen.copy(alpha = 0.2f) else Color(0xFF1E293B),
+                            color = if (isSelected) neonGreen.copy(alpha = 0.2f) else RadarCardDark,
                             border = BorderStroke(
                                 width = if (isSelected) 1.5.dp else 1.dp,
-                                color = if (isSelected) neonGreen else Color(0xFF475569)
+                                color = if (isSelected) neonGreen else RadarTextFaint
                             ),
                             modifier = Modifier.weight(1f)
                         ) {
@@ -274,7 +274,7 @@ fun MotoboyCockpitHeroCard(
                                     text = "R$ %.2f/km".format(thresh),
                                     fontSize = 12.sp,
                                     fontWeight = if (isSelected) FontWeight.Black else FontWeight.Medium,
-                                    color = if (isSelected) neonGreen else Color(0xFFCBD5E1)
+                                    color = if (isSelected) neonGreen else RadarTextSecondary
                                 )
                             }
                         }
@@ -312,7 +312,7 @@ fun MotoboyCockpitHeroCard(
                     },
                     shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = if (isOverlayActive) cyanBlue else Color(0xFF1E293B),
+                        containerColor = if (isOverlayActive) cyanBlue else RadarCardDark,
                         contentColor = if (isOverlayActive) Color.Black else Color.White
                     ),
                     border = BorderStroke(1.dp, cyanBlue),
@@ -393,13 +393,13 @@ fun MotoboyCockpitHeroCard(
 
                     Surface(
                         shape = RoundedCornerShape(6.dp),
-                        color = Color(0xFF1E293B)
+                        color = RadarCardDark
                     ) {
                         Text(
                             text = "${activeHazards.size} alertas",
                             fontSize = 10.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = Color(0xFF94A3B8),
+                            color = RadarTextMuted,
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                         )
                     }
@@ -409,8 +409,8 @@ fun MotoboyCockpitHeroCard(
                 if (closestHazard != null) {
                     Surface(
                         shape = RoundedCornerShape(10.dp),
-                        color = Color(0xFFEF4444).copy(alpha = 0.15f),
-                        border = BorderStroke(1.dp, Color(0xFFEF4444).copy(alpha = 0.5f)),
+                        color = RadarDanger.copy(alpha = 0.15f),
+                        border = BorderStroke(1.dp, RadarDanger.copy(alpha = 0.5f)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
@@ -429,7 +429,7 @@ fun MotoboyCockpitHeroCard(
                                 Text(
                                     text = "${closestHazard!!.address} (${closestHazard!!.distanceMeters}m de você)",
                                     fontSize = 11.sp,
-                                    color = Color(0xFFFCA5A5)
+                                    color = RadarDangerSoft
                                 )
                             }
                         }
@@ -438,7 +438,7 @@ fun MotoboyCockpitHeroCard(
                     Text(
                         text = "Nenhuma blitz ou alagamento detectado num raio de 1.5 km.",
                         fontSize = 11.sp,
-                        color = Color(0xFF94A3B8)
+                        color = RadarTextMuted
                     )
                 }
 
@@ -462,10 +462,10 @@ fun MotoboyCockpitHeroCard(
                             voiceManager?.speak("Blitz reportada com sucesso. Obrigado parceiro!")
                         },
                         shape = RoundedCornerShape(10.dp),
-                        border = BorderStroke(1.dp, Color(0xFF38BDF8)),
+                        border = BorderStroke(1.dp, RadarInfo),
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text(text = "🚔 Reportar Blitz", fontSize = 11.sp, color = Color(0xFF38BDF8), fontWeight = FontWeight.Bold)
+                        Text(text = "🚔 Reportar Blitz", fontSize = 11.sp, color = RadarInfo, fontWeight = FontWeight.Bold)
                     }
 
                     OutlinedButton(
@@ -483,10 +483,10 @@ fun MotoboyCockpitHeroCard(
                             voiceManager?.speak("Ponto de alagamento registrado.")
                         },
                         shape = RoundedCornerShape(10.dp),
-                        border = BorderStroke(1.dp, Color(0xFFEAB308)),
+                        border = BorderStroke(1.dp, RadarAmber),
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text(text = "🌧️ Reportar Chuva", fontSize = 11.sp, color = Color(0xFFEAB308), fontWeight = FontWeight.Bold)
+                        Text(text = "🌧️ Reportar Chuva", fontSize = 11.sp, color = RadarAmber, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -531,7 +531,7 @@ fun MotoboyCockpitHeroCard(
                         .height(8.dp)
                         .clip(RoundedCornerShape(4.dp)),
                     color = neonGreen,
-                    trackColor = Color(0xFF334155)
+                    trackColor = RadarBorderDark
                 )
 
                 Row(
@@ -541,7 +541,7 @@ fun MotoboyCockpitHeroCard(
                     Text(
                         text = "Meta: R$ %.2f (%.0f%%)".format(goalStatus.targetEarnings, goalStatus.progressPercent),
                         fontSize = 11.sp,
-                        color = Color(0xFF94A3B8)
+                        color = RadarTextMuted
                     )
                     Text(
                         text = if (goalStatus.remainingEarnings > 0) "Faltam R$ %.2f".format(goalStatus.remainingEarnings) else "Meta Batida! 🏆",

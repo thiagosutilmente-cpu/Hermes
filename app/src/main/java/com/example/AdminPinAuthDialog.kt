@@ -89,7 +89,7 @@ fun AdminPinAuthDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color(0xFF0F172A),
+        containerColor = RadarGraphiteBg,
         shape = RoundedCornerShape(20.dp),
         icon = {
             Column(
@@ -99,14 +99,14 @@ fun AdminPinAuthDialog(
                     modifier = Modifier
                         .size(54.dp)
                         .clip(CircleShape)
-                        .background(Color(0xFF00FF88).copy(alpha = 0.15f))
-                        .border(1.2.dp, Color(0xFF00FF88).copy(alpha = 0.5f), CircleShape),
+                        .background(RadarGreenPrimary.copy(alpha = 0.15f))
+                        .border(1.2.dp, RadarGreenPrimary.copy(alpha = 0.5f), CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Default.Lock,
                         contentDescription = "Trava de Segurança Admin",
-                        tint = Color(0xFF00FF88),
+                        tint = RadarGreenPrimary,
                         modifier = Modifier.size(28.dp)
                     )
                 }
@@ -124,7 +124,7 @@ fun AdminPinAuthDialog(
             Column {
                 Text(
                     text = "Área reservada para o dono do sistema. Digite o PIN mestre para inspecionar a VPS Hostinger, webhooks Asaas e telemetria interna.",
-                    color = Color(0xFF94A3B8),
+                    color = RadarTextMuted,
                     fontSize = 12.sp,
                     lineHeight = 17.sp
                 )
@@ -139,7 +139,7 @@ fun AdminPinAuthDialog(
                             errorMessage = null
                         }
                     },
-                    label = { Text("Senha / PIN de Acesso", color = Color(0xFF94A3B8), fontSize = 12.sp) },
+                    label = { Text("Senha / PIN de Acesso", color = RadarTextMuted, fontSize = 12.sp) },
                     singleLine = true,
                     visualTransformation = if (isPinVisible) VisualTransformation.None else PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
@@ -149,7 +149,7 @@ fun AdminPinAuthDialog(
                             Icon(
                                 imageVector = if (isPinVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
                                 contentDescription = "Alternar Visibilidade",
-                                tint = Color(0xFF94A3B8)
+                                tint = RadarTextMuted
                             )
                         }
                     },
@@ -157,9 +157,9 @@ fun AdminPinAuthDialog(
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedTextColor = Color.White,
                         unfocusedTextColor = Color.White,
-                        focusedBorderColor = Color(0xFF00FF88),
-                        unfocusedBorderColor = Color(0xFF334155),
-                        errorBorderColor = Color(0xFFFF4444)
+                        focusedBorderColor = RadarGreenPrimary,
+                        unfocusedBorderColor = RadarBorderDark,
+                        errorBorderColor = RadarDanger
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -170,7 +170,7 @@ fun AdminPinAuthDialog(
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         text = errorMessage ?: "",
-                        color = Color(0xFFFF4444),
+                        color = RadarDanger,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -179,7 +179,7 @@ fun AdminPinAuthDialog(
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
                     text = "Acesso restrito: Digite seu código de administrador",
-                    color = Color(0xFF64748B),
+                    color = RadarTextFaint,
                     fontSize = 11.sp
                 )
             }
@@ -189,10 +189,10 @@ fun AdminPinAuthDialog(
                 onClick = handleConfirm,
                 enabled = !isVerifying,
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = Color(0xFF00FF88),
-                    contentColor = Color(0xFF0A0A0F),
-                    disabledContainerColor = Color(0xFF00FF88).copy(alpha = 0.5f),
-                    disabledContentColor = Color(0xFF0A0A0F).copy(alpha = 0.7f)
+                    containerColor = RadarGreenPrimary,
+                    contentColor = RadarGraphiteBg,
+                    disabledContainerColor = RadarGreenPrimary.copy(alpha = 0.5f),
+                    disabledContentColor = RadarGraphiteBg.copy(alpha = 0.7f)
                 ),
                 shape = RoundedCornerShape(10.dp),
                 modifier = Modifier.testTag("btn_confirm_admin_pin")
@@ -200,7 +200,7 @@ fun AdminPinAuthDialog(
                 if (isVerifying) {
                     CircularProgressIndicator(
                         modifier = Modifier.size(14.dp),
-                        color = Color(0xFF0A0A0F),
+                        color = RadarGraphiteBg,
                         strokeWidth = 2.dp
                     )
                     Spacer(modifier = Modifier.width(6.dp))
@@ -222,7 +222,7 @@ fun AdminPinAuthDialog(
             OutlinedButton(
                 onClick = onDismiss,
                 shape = RoundedCornerShape(10.dp),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF94A3B8)),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = RadarTextMuted),
                 modifier = Modifier.testTag("btn_cancel_admin_pin")
             ) {
                 Text(

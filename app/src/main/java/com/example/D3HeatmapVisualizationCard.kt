@@ -423,11 +423,11 @@ fun D3HeatmapVisualizationCard(
 
     Card(
         shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF0F172A)),
+        colors = CardDefaults.cardColors(containerColor = RadarGraphiteBg),
         elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
         modifier = modifier
             .fillMaxWidth()
-            .border(1.dp, Color(0xFF1E293B), RoundedCornerShape(18.dp))
+            .border(1.dp, RadarCardDark, RoundedCornerShape(18.dp))
             .testTag("card_d3_heatmap_visualization")
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -468,7 +468,7 @@ fun D3HeatmapVisualizationCard(
                         }
                         Text(
                             text = "Polos gastronômicos com maior densidade de aceites",
-                            color = Color(0xFF94A3B8),
+                            color = RadarTextMuted,
                             fontSize = 11.sp
                         )
                     }
@@ -491,7 +491,7 @@ fun D3HeatmapVisualizationCard(
                     Icon(
                         imageVector = Icons.Default.Refresh,
                         contentDescription = "Atualizar Mapa",
-                        tint = Color(0xFF38BDF8),
+                        tint = RadarInfo,
                         modifier = Modifier.size(18.dp)
                     )
                 }
@@ -508,17 +508,17 @@ fun D3HeatmapVisualizationCard(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(Color(0xFFFF0055)))
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Pico Alto (> R$ 7,50/km)", color = Color(0xFF94A3B8), fontSize = 9.sp)
+                    Text("Pico Alto (> R$ 7,50/km)", color = RadarTextMuted, fontSize = 9.sp)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(Color(0xFFFF6600)))
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Médio-Alto", color = Color(0xFF94A3B8), fontSize = 9.sp)
+                    Text("Médio-Alto", color = RadarTextMuted, fontSize = 9.sp)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(Color(0xFF00FF88)))
+                    Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(RadarGreenPrimary))
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Rentável", color = Color(0xFF94A3B8), fontSize = 9.sp)
+                    Text("Rentável", color = RadarTextMuted, fontSize = 9.sp)
                 }
             }
 
@@ -531,7 +531,7 @@ fun D3HeatmapVisualizationCard(
                     .height(280.dp)
                     .clip(RoundedCornerShape(14.dp))
                     .background(Color(0xFF050508))
-                    .border(1.dp, Color(0xFF1E293B), RoundedCornerShape(14.dp))
+                    .border(1.dp, RadarCardDark, RoundedCornerShape(14.dp))
             ) {
                 AndroidView(
                     factory = { ctx ->
@@ -587,7 +587,7 @@ fun D3HeatmapVisualizationCard(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(8.dp))
                         .background(Color(0xFF064E3B).copy(alpha = 0.35f))
-                        .border(1.dp, Color(0xFF059669).copy(alpha = 0.5f), RoundedCornerShape(8.dp))
+                        .border(1.dp, RadarGreenDim.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
                         .padding(horizontal = 10.dp, vertical = 6.dp)
                 ) {
                     Row(
@@ -597,7 +597,7 @@ fun D3HeatmapVisualizationCard(
                     ) {
                         Text(
                             text = "📍 $info",
-                            color = Color(0xFF34D399),
+                            color = RadarGreenPrimary,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -612,12 +612,12 @@ fun D3HeatmapVisualizationCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(8.dp))
-                    .background(Color(0xFF1E293B).copy(alpha = 0.5f))
+                    .background(RadarCardDark.copy(alpha = 0.5f))
                     .padding(8.dp)
             ) {
                 Text(
                     text = "💡 Dica Jarvis: Toque nos polos no mapa para inspecionar rendimento ou posicionar sua moto nas áreas quentes vermelhas para receber pedidos antes de outros pilotos.",
-                    color = Color(0xFF94A3B8),
+                    color = RadarTextMuted,
                     fontSize = 9.5.sp
                 )
             }

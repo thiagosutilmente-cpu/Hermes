@@ -39,10 +39,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.util.Locale
 
-private val CyberGold = Color(0xFFFFD700)
+private val CyberGold = RadarAmber
 private val AlertOrange = Color(0xFFFF9100)
-private val CardSurface = Color(0xFF13131D)
-private val CardBorder = Color(0xFF232335)
+private val CardSurface = RadarSurfaceDark
+private val CardBorder = RadarCardDark
 
 @Composable
 fun ConflictResolutionCard(
@@ -152,7 +152,7 @@ fun ConflictResolutionCard(
                     modifier = Modifier
                         .weight(1f)
                         .clip(RoundedCornerShape(8.dp))
-                        .background(Color(0xFF181824))
+                        .background(RadarCardDark)
                         .border(1.dp, CardBorder, RoundedCornerShape(8.dp))
                         .padding(vertical = 8.dp, horizontal = 6.dp),
                     contentAlignment = Alignment.Center
@@ -168,7 +168,7 @@ fun ConflictResolutionCard(
                     modifier = Modifier
                         .weight(1f)
                         .clip(RoundedCornerShape(8.dp))
-                        .background(Color(0xFF181824))
+                        .background(RadarCardDark)
                         .border(1.dp, CardBorder, RoundedCornerShape(8.dp))
                         .padding(vertical = 8.dp, horizontal = 6.dp),
                     contentAlignment = Alignment.Center
@@ -246,13 +246,13 @@ fun ConflictResolutionCard(
                     Icon(
                         imageVector = Icons.Default.RemoveShoppingCart,
                         contentDescription = "Cancelou",
-                        tint = Color(0xFFFF5252),
+                        tint = RadarDanger,
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
                         text = "Cancelado em Rota",
-                        color = Color(0xFFFF5252),
+                        color = RadarDanger,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold
                     )

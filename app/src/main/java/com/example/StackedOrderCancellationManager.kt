@@ -85,7 +85,7 @@ object StackedOrderCancellationManager {
             listOf(
                 SubDeliveryOrder(
                     appName = originalOffer.appName.split("+").firstOrNull()?.trim() ?: "iFood",
-                    appColor = RedIFood,
+                    appColor = RadarTextMuted,
                     restaurant = originalOffer.restaurant.split("&").firstOrNull()?.trim() ?: originalOffer.restaurant,
                     value = originalOffer.value * 0.55,
                     distanceKm = originalOffer.distanceKm * 0.6,
@@ -94,7 +94,7 @@ object StackedOrderCancellationManager {
                 ),
                 SubDeliveryOrder(
                     appName = originalOffer.appName.split("+").getOrNull(1)?.trim() ?: "Rappi",
-                    appColor = OrangeRappi,
+                    appColor = RadarTextMuted,
                     restaurant = originalOffer.restaurant.split("&").getOrNull(1)?.trim() ?: "Segundo Restaurante",
                     value = originalOffer.value * 0.45,
                     distanceKm = originalOffer.distanceKm * 0.7,

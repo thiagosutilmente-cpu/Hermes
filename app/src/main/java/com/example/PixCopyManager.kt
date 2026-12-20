@@ -143,7 +143,7 @@ fun CopyPixCodeButton(
     planName: String = "Plano Pro",
     label: String = "COPIAR CÓDIGO PIX 📋",
     copiedLabel: String = "CÓDIGO COPIADO! ✅",
-    primaryColor: Color = Color(0xFF00FF88),
+    primaryColor: Color = RadarGreenPrimary,
     onCopied: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
@@ -188,7 +188,7 @@ fun CopyPixCodeButton(
             .testTag("btn_copy_pix_code"),
         colors = ButtonDefaults.buttonColors(
             containerColor = animatedBgColor,
-            contentColor = if (isCopied) primaryColor else Color(0xFF00E5FF)
+            contentColor = if (isCopied) primaryColor else RadarInfo
         ),
         shape = RoundedCornerShape(12.dp),
         border = androidx.compose.foundation.BorderStroke(1.2.dp, animatedBorderColor)
@@ -248,7 +248,7 @@ fun CopyPixCodeCard(
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = "PAGAMENTO VIA PIX",
-                        color = Color(0xFF00E5FF),
+                        color = RadarInfo,
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.Black,
                         letterSpacing = 0.5.sp
@@ -256,12 +256,12 @@ fun CopyPixCodeCard(
                 }
 
                 Surface(
-                    color = Color(0xFF00FF88).copy(alpha = 0.15f),
+                    color = RadarGreenPrimary.copy(alpha = 0.15f),
                     shape = RoundedCornerShape(6.dp)
                 ) {
                     Text(
                         text = "LIQUIDAÇÃO INSTANTÂNEA",
-                        color = Color(0xFF00FF88),
+                        color = RadarGreenPrimary,
                         fontSize = 8.5.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
@@ -288,7 +288,7 @@ fun CopyPixCodeCard(
 
             // Prévia do Código PIX em fonte monoespaçada
             Surface(
-                color = Color(0xFF07090E),
+                color = RadarGraphiteBg,
                 shape = RoundedCornerShape(8.dp),
                 border = androidx.compose.foundation.BorderStroke(0.8.dp, Color(0xFF1B2232)),
                 modifier = Modifier
@@ -314,7 +314,7 @@ fun CopyPixCodeCard(
                     Icon(
                         imageVector = Icons.Default.ContentCopy,
                         contentDescription = "Copiar Código",
-                        tint = Color(0xFF00E5FF),
+                        tint = RadarInfo,
                         modifier = Modifier.size(14.dp)
                     )
                 }

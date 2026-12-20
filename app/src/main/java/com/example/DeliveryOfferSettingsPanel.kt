@@ -81,9 +81,9 @@ import kotlin.math.roundToInt
 private val PanelDarkBg = Color(0xFF0D0D14)
 private val PanelCardBg = Color(0xFF13131F)
 private val PanelCardElevated = Color(0xFF1A1A2B)
-private val PanelNeonGreen = Color(0xFF00FF88)
-private val PanelCyberCyan = Color(0xFF00D2FF)
-private val PanelAccentGold = Color(0xFFFFD700)
+private val PanelNeonGreen = RadarGreenPrimary
+private val PanelCyberCyan = RadarInfo
+private val PanelAccentGold = RadarAmber
 private val PanelBorderColor = Color(0xFF26263D)
 private val PanelTextLight = Color(0xFFF0F0F8)
 private val PanelTextMuted = Color(0xFF8E8EA8)

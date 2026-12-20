@@ -109,7 +109,7 @@ object LiveDispatchSimulator {
             RadarOffer(
                 id = "offer_102",
                 appName = "iFood",
-                appColor = RedIFood,
+                appColor = RadarTextMuted,
                 restaurant = "Madero Container",
                 value = 22.50,
                 distanceKm = 3.1,
@@ -122,7 +122,7 @@ object LiveDispatchSimulator {
             RadarOffer(
                 id = "offer_103",
                 appName = "Rappi",
-                appColor = OrangeRappi,
+                appColor = RadarTextMuted,
                 restaurant = "Starbucks Coffee",
                 value = 18.00,
                 distanceKm = 2.4,
@@ -135,7 +135,7 @@ object LiveDispatchSimulator {
             RadarOffer(
                 id = "offer_104",
                 appName = "99 Food",
-                appColor = Yellow99,
+                appColor = RadarAmber,
                 restaurant = "Outback Steakhouse",
                 value = 29.80,
                 distanceKm = 5.0,
@@ -161,10 +161,10 @@ object LiveDispatchSimulator {
         val dest = destinations.random()
 
         val appConfig = when ((1..4).random()) {
-            1 -> Triple("iFood", RedIFood, false)
-            2 -> Triple("Rappi", OrangeRappi, false)
+            1 -> Triple("iFood", RadarTextMuted, false)
+            2 -> Triple("Rappi", RadarTextMuted, false)
             3 -> Triple("Uber Eats", TextLight, false)
-            else -> Triple("99 Food", Yellow99, false)
+            else -> Triple("99 Food", RadarAmber, false)
         }
 
         // Identifica automaticamente se a coleta está em uma Zona de Alta Demanda (Geofence Hotspot)
@@ -228,8 +228,8 @@ object LiveDispatchSimulator {
             neuralDecision = RadarDecisionEngine.evaluate(computedValue, distance, appConfig.first),
             subOrders = if (isMulti) {
                 listOf(
-                    SubDeliveryOrder("iFood", RedIFood, restName, computedValue * 0.48, distance * 0.65, pickup, dest),
-                    SubDeliveryOrder("Rappi", OrangeRappi, "Pizza Hut Paulista", computedValue * 0.52, distance * 0.55, "Al. Santos, 120", "Al. Lorena, 450")
+                    SubDeliveryOrder("iFood", RadarTextMuted, restName, computedValue * 0.48, distance * 0.65, pickup, dest),
+                    SubDeliveryOrder("Rappi", RadarTextMuted, "Pizza Hut Paulista", computedValue * 0.52, distance * 0.55, "Al. Santos, 120", "Al. Lorena, 450")
                 )
             } else emptyList(),
             synergySavingsKm = if (isMulti) Math.round((0.8 + Math.random() * 0.8) * 10.0) / 10.0 else 0.0,

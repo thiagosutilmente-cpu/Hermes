@@ -114,7 +114,7 @@ fun UltraProfitAutoAcceptCard(
         ),
         border = androidx.compose.foundation.BorderStroke(
             1.5.dp,
-            if (criteria.isEnabled) Color(0xFF00FF88).copy(alpha = 0.7f) else Color(0xFF263238)
+            if (criteria.isEnabled) RadarGreenPrimary.copy(alpha = 0.7f) else Color(0xFF263238)
         )
     ) {
         Column(
@@ -139,12 +139,12 @@ fun UltraProfitAutoAcceptCard(
                             .size(38.dp)
                             .clip(CircleShape)
                             .background(
-                                if (criteria.isEnabled) Color(0xFF00FF88).copy(alpha = 0.2f)
-                                else Color(0xFF374151).copy(alpha = 0.3f)
+                                if (criteria.isEnabled) RadarGreenPrimary.copy(alpha = 0.2f)
+                                else RadarBorderDark.copy(alpha = 0.3f)
                             )
                             .border(
                                 1.dp,
-                                if (criteria.isEnabled) Color(0xFF00FF88) else Color(0xFF4B5563),
+                                if (criteria.isEnabled) RadarGreenPrimary else Color(0xFF4B5563),
                                 CircleShape
                             ),
                         contentAlignment = Alignment.Center
@@ -152,7 +152,7 @@ fun UltraProfitAutoAcceptCard(
                         Icon(
                             imageVector = Icons.Default.FlashOn,
                             contentDescription = "Auto-Accept",
-                            tint = if (criteria.isEnabled) Color(0xFF00FF88) else Color(0xFF9CA3AF),
+                            tint = if (criteria.isEnabled) RadarGreenPrimary else RadarTextMuted,
                             modifier = Modifier
                                 .size(22.dp)
                                 .then(if (criteria.isEnabled) Modifier.scale(pulseScale) else Modifier)
@@ -175,14 +175,14 @@ fun UltraProfitAutoAcceptCard(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(4.dp))
                                     .background(
-                                        if (criteria.isEnabled) Color(0xFF00FF88).copy(alpha = 0.15f)
-                                        else Color(0xFF374151).copy(alpha = 0.4f)
+                                        if (criteria.isEnabled) RadarGreenPrimary.copy(alpha = 0.15f)
+                                        else RadarBorderDark.copy(alpha = 0.4f)
                                     )
                                     .padding(horizontal = 5.dp, vertical = 2.dp)
                             ) {
                                 Text(
                                     text = if (criteria.isEnabled) "ATIVO" else "PAUSADO",
-                                    color = if (criteria.isEnabled) Color(0xFF00FF88) else Color(0xFF9CA3AF),
+                                    color = if (criteria.isEnabled) RadarGreenPrimary else RadarTextMuted,
                                     fontSize = 9.sp,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -192,7 +192,7 @@ fun UltraProfitAutoAcceptCard(
                             text = if (criteria.isEnabled)
                                 "Gatilho: ≥ R$ ${String.format(Locale("pt", "BR"), "%.2f", criteria.minGainPerKm)}/km • Máx ${String.format(Locale.ROOT, "%.1f", criteria.maxDistanceKm)}km"
                             else "Resposta automática desligada",
-                            color = Color(0xFF94A3B8),
+                            color = RadarTextMuted,
                             fontSize = 11.sp
                         )
                     }
@@ -213,9 +213,9 @@ fun UltraProfitAutoAcceptCard(
                     },
                     colors = SwitchDefaults.colors(
                         checkedThumbColor = Color(0xFF000000),
-                        checkedTrackColor = Color(0xFF00FF88),
-                        uncheckedThumbColor = Color(0xFF9CA3AF),
-                        uncheckedTrackColor = Color(0xFF1E293B)
+                        checkedTrackColor = RadarGreenPrimary,
+                        uncheckedThumbColor = RadarTextMuted,
+                        uncheckedTrackColor = RadarCardDark
                     ),
                     modifier = Modifier.testTag("switch_master_auto_accept")
                 )
@@ -237,14 +237,14 @@ fun UltraProfitAutoAcceptCard(
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
                         text = "ACEITAS P/ IA",
-                        color = Color(0xFF94A3B8),
+                        color = RadarTextMuted,
                         fontSize = 9.sp,
                         fontWeight = FontWeight.SemiBold
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = "$totalAccepted",
-                        color = Color(0xFF00F0FF),
+                        color = RadarInfo,
                         fontSize = 17.sp,
                         fontWeight = FontWeight.ExtraBold
                     )
@@ -254,20 +254,20 @@ fun UltraProfitAutoAcceptCard(
                     modifier = Modifier
                         .width(1.dp)
                         .height(30.dp)
-                        .background(Color(0xFF374151))
+                        .background(RadarBorderDark)
                 )
 
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
                         text = "LUCRO ACUMULADO",
-                        color = Color(0xFF94A3B8),
+                        color = RadarTextMuted,
                         fontSize = 9.sp,
                         fontWeight = FontWeight.SemiBold
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = String.format(Locale("pt", "BR"), "R$ %.2f", totalProfit),
-                        color = Color(0xFF00FF88),
+                        color = RadarGreenPrimary,
                         fontSize = 17.sp,
                         fontWeight = FontWeight.ExtraBold
                     )
@@ -277,13 +277,13 @@ fun UltraProfitAutoAcceptCard(
                     modifier = Modifier
                         .width(1.dp)
                         .height(30.dp)
-                        .background(Color(0xFF374151))
+                        .background(RadarBorderDark)
                 )
 
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
                         text = "VELOCIDADE GPS",
-                        color = Color(0xFF94A3B8),
+                        color = RadarTextMuted,
                         fontSize = 9.sp,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -292,13 +292,13 @@ fun UltraProfitAutoAcceptCard(
                         Icon(
                             imageVector = Icons.Default.Speed,
                             contentDescription = null,
-                            tint = if (criteria.allowWhileMoving) Color(0xFF00FF88) else Color(0xFFFFB800),
+                            tint = if (criteria.allowWhileMoving) RadarGreenPrimary else RadarAmber,
                             modifier = Modifier.size(13.dp)
                         )
                         Spacer(modifier = Modifier.width(3.dp))
                         Text(
                             text = if (criteria.allowWhileMoving) "100% MÃOS-LIVRES" else "PARADO",
-                            color = if (criteria.allowWhileMoving) Color(0xFF00FF88) else Color(0xFFFFB800),
+                            color = if (criteria.allowWhileMoving) RadarGreenPrimary else RadarAmber,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -324,7 +324,7 @@ fun UltraProfitAutoAcceptCard(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp),
                         colors = CardDefaults.cardColors(containerColor = Color(0xFF1E1400)),
-                        border = androidx.compose.foundation.BorderStroke(1.5.dp, Color(0xFFFFB800))
+                        border = androidx.compose.foundation.BorderStroke(1.5.dp, RadarAmber)
                     ) {
                         Column(modifier = Modifier.padding(12.dp)) {
                             Row(
@@ -336,13 +336,13 @@ fun UltraProfitAutoAcceptCard(
                                     Icon(
                                         imageVector = Icons.Default.FlashOn,
                                         contentDescription = null,
-                                        tint = Color(0xFFFFB800),
+                                        tint = RadarAmber,
                                         modifier = Modifier.size(20.dp)
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(
                                         text = "ACEITANDO CORRIDA TOP EM ${secondsLeft}s",
-                                        color = Color(0xFFFFB800),
+                                        color = RadarAmber,
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold
                                     )
@@ -354,7 +354,7 @@ fun UltraProfitAutoAcceptCard(
                                         HapticFeedbackHelper.vibrateDecline(context)
                                         Toast.makeText(context, "Aceite automático cancelado", Toast.LENGTH_SHORT).show()
                                     },
-                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC2626)),
+                                    colors = ButtonDefaults.buttonColors(containerColor = RadarDanger),
                                     shape = RoundedCornerShape(6.dp),
                                     modifier = Modifier.height(28.dp)
                                 ) {
@@ -379,8 +379,8 @@ fun UltraProfitAutoAcceptCard(
                                     .fillMaxWidth()
                                     .height(5.dp)
                                     .clip(RoundedCornerShape(3.dp)),
-                                color = Color(0xFFFFB800),
-                                trackColor = Color(0xFF374151)
+                                color = RadarAmber,
+                                trackColor = RadarBorderDark
                             )
                         }
                     }
@@ -424,7 +424,7 @@ fun UltraProfitAutoAcceptCard(
                         .testTag("btn_test_ultra_profit_auto_accept"),
                     shape = RoundedCornerShape(8.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFF00FF88)
+                        containerColor = RadarGreenPrimary
                     )
                 ) {
                     Icon(
@@ -450,19 +450,19 @@ fun UltraProfitAutoAcceptCard(
                         .testTag("btn_toggle_auto_accept_config"),
                     shape = RoundedCornerShape(8.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFF1F2937)
+                        containerColor = RadarCardDark
                     )
                 ) {
                     Icon(
                         imageVector = Icons.Default.Tune,
                         contentDescription = null,
-                        tint = Color(0xFF00F0FF),
+                        tint = RadarInfo,
                         modifier = Modifier.size(15.dp)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
                         text = if (isConfigExpanded) "FECHAR" else "CRITÉRIOS",
-                        color = Color(0xFF00F0FF),
+                        color = RadarInfo,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -476,19 +476,19 @@ fun UltraProfitAutoAcceptCard(
                         .testTag("btn_toggle_auto_accept_history"),
                     shape = RoundedCornerShape(8.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFF1F2937)
+                        containerColor = RadarCardDark
                     )
                 ) {
                     Icon(
                         imageVector = Icons.Default.History,
                         contentDescription = null,
-                        tint = Color(0xFFE2E8F0),
+                        tint = RadarTextSecondary,
                         modifier = Modifier.size(15.dp)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
                         text = "LOGS (${recentRides.size})",
-                        color = Color(0xFFE2E8F0),
+                        color = RadarTextSecondary,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -509,7 +509,7 @@ fun UltraProfitAutoAcceptCard(
                         .padding(top = 14.dp)
                         .clip(RoundedCornerShape(12.dp))
                         .background(Color(0xFF05070A))
-                        .border(1.dp, Color(0xFF1E293B), RoundedCornerShape(12.dp))
+                        .border(1.dp, RadarCardDark, RoundedCornerShape(12.dp))
                         .padding(14.dp)
                 ) {
                     Row(
@@ -519,13 +519,13 @@ fun UltraProfitAutoAcceptCard(
                     ) {
                         Text(
                             text = "PARÂMETROS DE ULTRA-LUCRO",
-                            color = Color(0xFF00FF88),
+                            color = RadarGreenPrimary,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
                             text = "Calibração Jarvis",
-                            color = Color(0xFF64748B),
+                            color = RadarTextFaint,
                             fontSize = 10.sp
                         )
                     }
@@ -537,10 +537,10 @@ fun UltraProfitAutoAcceptCard(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text("Ganho Mínimo por KM:", color = Color(0xFFCBD5E1), fontSize = 11.sp)
+                        Text("Ganho Mínimo por KM:", color = RadarTextSecondary, fontSize = 11.sp)
                         Text(
                             String.format(Locale("pt", "BR"), "R$ %.2f / km", criteria.minGainPerKm),
-                            color = Color(0xFF00FF88),
+                            color = RadarGreenPrimary,
                             fontWeight = FontWeight.Bold,
                             fontSize = 11.sp
                         )
@@ -554,9 +554,9 @@ fun UltraProfitAutoAcceptCard(
                         valueRange = 3.0f..8.0f,
                         steps = 9,
                         colors = SliderDefaults.colors(
-                            thumbColor = Color(0xFF00FF88),
-                            activeTrackColor = Color(0xFF00FF88),
-                            inactiveTrackColor = Color(0xFF1E293B)
+                            thumbColor = RadarGreenPrimary,
+                            activeTrackColor = RadarGreenPrimary,
+                            inactiveTrackColor = RadarCardDark
                         ),
                         modifier = Modifier.height(28.dp)
                     )
@@ -568,10 +568,10 @@ fun UltraProfitAutoAcceptCard(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text("Valor Mínimo Bruto:", color = Color(0xFFCBD5E1), fontSize = 11.sp)
+                        Text("Valor Mínimo Bruto:", color = RadarTextSecondary, fontSize = 11.sp)
                         Text(
                             String.format(Locale("pt", "BR"), "R$ %.2f", criteria.minValueBrl),
-                            color = Color(0xFF00F0FF),
+                            color = RadarInfo,
                             fontWeight = FontWeight.Bold,
                             fontSize = 11.sp
                         )
@@ -585,9 +585,9 @@ fun UltraProfitAutoAcceptCard(
                         valueRange = 10.0f..35.0f,
                         steps = 24,
                         colors = SliderDefaults.colors(
-                            thumbColor = Color(0xFF00F0FF),
-                            activeTrackColor = Color(0xFF00F0FF),
-                            inactiveTrackColor = Color(0xFF1E293B)
+                            thumbColor = RadarInfo,
+                            activeTrackColor = RadarInfo,
+                            inactiveTrackColor = RadarCardDark
                         ),
                         modifier = Modifier.height(28.dp)
                     )
@@ -599,10 +599,10 @@ fun UltraProfitAutoAcceptCard(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text("Distância Máxima de Rota:", color = Color(0xFFCBD5E1), fontSize = 11.sp)
+                        Text("Distância Máxima de Rota:", color = RadarTextSecondary, fontSize = 11.sp)
                         Text(
                             String.format(Locale.ROOT, "%.1f km", criteria.maxDistanceKm),
-                            color = Color(0xFFFFB800),
+                            color = RadarAmber,
                             fontWeight = FontWeight.Bold,
                             fontSize = 11.sp
                         )
@@ -616,9 +616,9 @@ fun UltraProfitAutoAcceptCard(
                         valueRange = 2.0f..10.0f,
                         steps = 15,
                         colors = SliderDefaults.colors(
-                            thumbColor = Color(0xFFFFB800),
-                            activeTrackColor = Color(0xFFFFB800),
-                            inactiveTrackColor = Color(0xFF1E293B)
+                            thumbColor = RadarAmber,
+                            activeTrackColor = RadarAmber,
+                            inactiveTrackColor = RadarCardDark
                         ),
                         modifier = Modifier.height(28.dp)
                     )
@@ -644,7 +644,7 @@ fun UltraProfitAutoAcceptCard(
                             )
                             Text(
                                 text = "Permite aceitar via IA acima de 10km/h sem tocar na tela",
-                                color = Color(0xFF94A3B8),
+                                color = RadarTextMuted,
                                 fontSize = 10.sp
                             )
                         }
@@ -655,7 +655,7 @@ fun UltraProfitAutoAcceptCard(
                             },
                             colors = SwitchDefaults.colors(
                                 checkedThumbColor = Color.Black,
-                                checkedTrackColor = Color(0xFF00FF88)
+                                checkedTrackColor = RadarGreenPrimary
                             )
                         )
                     }
@@ -665,7 +665,7 @@ fun UltraProfitAutoAcceptCard(
                     // 5. Filtro de Plataformas Homologadas
                     Text(
                         text = "Plataformas Autorizadas:",
-                        color = Color(0xFF94A3B8),
+                        color = RadarTextMuted,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -681,10 +681,10 @@ fun UltraProfitAutoAcceptCard(
                                 modifier = Modifier
                                     .weight(1f)
                                     .clip(RoundedCornerShape(6.dp))
-                                    .background(if (isSelected) Color(0xFF00FF88).copy(alpha = 0.2f) else Color(0xFF1F2937))
+                                    .background(if (isSelected) RadarGreenPrimary.copy(alpha = 0.2f) else RadarCardDark)
                                     .border(
                                         1.dp,
-                                        if (isSelected) Color(0xFF00FF88) else Color(0xFF374151),
+                                        if (isSelected) RadarGreenPrimary else RadarBorderDark,
                                         RoundedCornerShape(6.dp)
                                     )
                                     .clickable {
@@ -701,7 +701,7 @@ fun UltraProfitAutoAcceptCard(
                             ) {
                                 Text(
                                     text = app,
-                                    color = if (isSelected) Color(0xFF00FF88) else Color(0xFF9CA3AF),
+                                    color = if (isSelected) RadarGreenPrimary else RadarTextMuted,
                                     fontSize = 10.sp,
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
                                 )
@@ -725,7 +725,7 @@ fun UltraProfitAutoAcceptCard(
                         .padding(top = 14.dp)
                         .clip(RoundedCornerShape(12.dp))
                         .background(Color(0xFF05070A))
-                        .border(1.dp, Color(0xFF1E293B), RoundedCornerShape(12.dp))
+                        .border(1.dp, RadarCardDark, RoundedCornerShape(12.dp))
                         .padding(14.dp)
                 ) {
                     Row(
@@ -735,7 +735,7 @@ fun UltraProfitAutoAcceptCard(
                     ) {
                         Text(
                             text = "ÚLTIMAS CORRIDAS AUTO-ACEITAS",
-                            color = Color(0xFF00F0FF),
+                            color = RadarInfo,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -746,7 +746,7 @@ fun UltraProfitAutoAcceptCard(
                                     Toast.makeText(context, "Histórico de auto-aceite limpo", Toast.LENGTH_SHORT).show()
                                 }
                             ) {
-                                Text("LIMPAR", color = Color(0xFFEF4444), fontSize = 10.sp)
+                                Text("LIMPAR", color = RadarDanger, fontSize = 10.sp)
                             }
                         }
                     }
@@ -754,13 +754,13 @@ fun UltraProfitAutoAcceptCard(
                     if (recentRides.isEmpty()) {
                         Text(
                             text = "Nenhuma corrida aceita pelo robô ainda hoje. Toque em 'TESTAR DISPARO' para validar.",
-                            color = Color(0xFF64748B),
+                            color = RadarTextFaint,
                             fontSize = 11.sp,
                             modifier = Modifier.padding(vertical = 12.dp)
                         )
                     } else {
                         recentRides.take(5).forEachIndexed { index, record ->
-                            if (index > 0) Divider(color = Color(0xFF1E293B), thickness = 0.8.dp, modifier = Modifier.padding(vertical = 8.dp))
+                            if (index > 0) Divider(color = RadarCardDark, thickness = 0.8.dp, modifier = Modifier.padding(vertical = 8.dp))
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -770,14 +770,14 @@ fun UltraProfitAutoAcceptCard(
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Text(
                                             text = record.appName,
-                                            color = Color(0xFF00FF88),
+                                            color = RadarGreenPrimary,
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.Bold
                                         )
                                         Spacer(modifier = Modifier.width(6.dp))
                                         Text(
                                             text = record.timestampFormatted,
-                                            color = Color(0xFF64748B),
+                                            color = RadarTextFaint,
                                             fontSize = 10.sp
                                         )
                                     }
@@ -789,20 +789,20 @@ fun UltraProfitAutoAcceptCard(
                                     )
                                     Text(
                                         text = "${String.format(Locale.ROOT, "%.1f", record.distanceKm)}km • ${record.reason}",
-                                        color = Color(0xFF94A3B8),
+                                        color = RadarTextMuted,
                                         fontSize = 10.sp
                                     )
                                 }
                                 Column(horizontalAlignment = Alignment.End) {
                                     Text(
                                         text = String.format(Locale("pt", "BR"), "R$ %.2f", record.value),
-                                        color = Color(0xFF00FF88),
+                                        color = RadarGreenPrimary,
                                         fontSize = 13.sp,
                                         fontWeight = FontWeight.ExtraBold
                                     )
                                     Text(
                                         text = String.format(Locale("pt", "BR"), "R$ %.2f/km", record.gainPerKm),
-                                        color = Color(0xFF00F0FF),
+                                        color = RadarInfo,
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.Bold
                                     )

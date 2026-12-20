@@ -105,7 +105,7 @@ fun StackedCancellationAlertCard(
             exit = fadeOut() + shrinkVertically()
         ) {
             activeAlert?.let { alert ->
-                val borderColor = if (alert.isViable) Color(0xFFFFB800) else Color(0xFFEF4444)
+                val borderColor = if (alert.isViable) RadarAmber else RadarDanger
                 val headerBg = if (alert.isViable) Color(0xFF1E1400) else Color(0xFF260A0A)
 
                 Card(
@@ -153,7 +153,7 @@ fun StackedCancellationAlertCard(
                                     )
                                     Text(
                                         text = "Cancelamento em Corrida Mesclada • ${alert.timestampFormatted}",
-                                        color = Color(0xFF94A3B8),
+                                        color = RadarTextMuted,
                                         fontSize = 10.5.sp
                                     )
                                 }
@@ -163,7 +163,7 @@ fun StackedCancellationAlertCard(
                                 onClick = { StackedOrderCancellationManager.dismissAlert() },
                                 modifier = Modifier.size(28.dp)
                             ) {
-                                Icon(Icons.Default.Close, contentDescription = "Fechar", tint = Color(0xFF94A3B8), modifier = Modifier.size(18.dp))
+                                Icon(Icons.Default.Close, contentDescription = "Fechar", tint = RadarTextMuted, modifier = Modifier.size(18.dp))
                             }
                         }
 
@@ -191,13 +191,13 @@ fun StackedCancellationAlertCard(
                                     .weight(1f)
                                     .clip(RoundedCornerShape(10.dp))
                                     .background(Color(0xFF1E1010))
-                                    .border(1.dp, Color(0xFFEF4444).copy(alpha = 0.4f), RoundedCornerShape(10.dp))
+                                    .border(1.dp, RadarDanger.copy(alpha = 0.4f), RoundedCornerShape(10.dp))
                                     .padding(10.dp)
                             ) {
                                 Column {
                                     Text(
                                         text = "❌ CANCELADO",
-                                        color = Color(0xFFEF4444),
+                                        color = RadarDanger,
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.Bold
                                     )
@@ -211,7 +211,7 @@ fun StackedCancellationAlertCard(
                                     )
                                     Text(
                                         text = String.format(Locale("pt", "BR"), "- R$ %.2f (%s)", alert.cancelledValue, alert.cancelledApp),
-                                        color = Color(0xFFEF4444),
+                                        color = RadarDanger,
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold
                                     )
@@ -226,7 +226,7 @@ fun StackedCancellationAlertCard(
                                     .background(if (alert.isViable) Color(0xFF0A1A12) else Color(0xFF1E1010))
                                     .border(
                                         1.dp,
-                                        if (alert.isViable) Color(0xFF00FF88).copy(alpha = 0.4f) else Color(0xFFEF4444).copy(alpha = 0.4f),
+                                        if (alert.isViable) RadarGreenPrimary.copy(alpha = 0.4f) else RadarDanger.copy(alpha = 0.4f),
                                         RoundedCornerShape(10.dp)
                                     )
                                     .padding(10.dp)
@@ -234,7 +234,7 @@ fun StackedCancellationAlertCard(
                                 Column {
                                     Text(
                                         text = if (alert.isViable) "🔄 ROTA RESTANTE" else "⚠️ RESTANTE (DEFICITÁRIO)",
-                                        color = if (alert.isViable) Color(0xFF00FF88) else Color(0xFFEF4444),
+                                        color = if (alert.isViable) RadarGreenPrimary else RadarDanger,
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.Bold
                                     )
@@ -248,7 +248,7 @@ fun StackedCancellationAlertCard(
                                     )
                                     Text(
                                         text = String.format(Locale("pt", "BR"), "R$ %.2f (R$ %.2f/km)", alert.remainingValue, alert.remainingGainPerKm),
-                                        color = if (alert.isViable) Color(0xFF00FF88) else Color(0xFFEF4444),
+                                        color = if (alert.isViable) RadarGreenPrimary else RadarDanger,
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.ExtraBold
                                     )
@@ -285,7 +285,7 @@ fun StackedCancellationAlertCard(
                                         .height(40.dp)
                                         .testTag("btn_accept_remaining_stack_route"),
                                     shape = RoundedCornerShape(8.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00FF88))
+                                    colors = ButtonDefaults.buttonColors(containerColor = RadarGreenPrimary)
                                 ) {
                                     Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Color.Black, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
@@ -314,7 +314,7 @@ fun StackedCancellationAlertCard(
                                     .height(40.dp)
                                     .testTag("btn_abort_remaining_stack_route"),
                                 shape = RoundedCornerShape(8.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC2626))
+                                colors = ButtonDefaults.buttonColors(containerColor = RadarDanger)
                             ) {
                                 Icon(Icons.Default.Cancel, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
@@ -346,14 +346,14 @@ fun StackedCancellationAlertCard(
                     .height(36.dp)
                     .testTag("btn_simulate_stack_cancellation"),
                 shape = RoundedCornerShape(8.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E293B)),
-                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFFFB800).copy(alpha = 0.5f))
+                colors = ButtonDefaults.buttonColors(containerColor = RadarCardDark),
+                border = androidx.compose.foundation.BorderStroke(1.dp, RadarAmber.copy(alpha = 0.5f))
             ) {
-                Icon(Icons.Default.Sync, contentDescription = null, tint = Color(0xFFFFB800), modifier = Modifier.size(15.dp))
+                Icon(Icons.Default.Sync, contentDescription = null, tint = RadarAmber, modifier = Modifier.size(15.dp))
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
                     text = "SIMULAR CANCELAMENTO EM MESCLADA",
-                    color = Color(0xFFFFB800),
+                    color = RadarAmber,
                     fontSize = 10.5.sp,
                     fontWeight = FontWeight.Bold
                 )

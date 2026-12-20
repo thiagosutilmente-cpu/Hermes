@@ -27,13 +27,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.radar.data.DeliveryOffer
-import com.example.radar.ui.theme.DarkBackground
-import com.example.radar.ui.theme.DarkSurfaceElevated
-import com.example.radar.ui.theme.NeonEmerald
-import com.example.radar.ui.theme.StatusOffline
-import com.example.radar.ui.theme.TextMuted
-import com.example.radar.ui.theme.TextPrimary
-import com.example.radar.ui.theme.TextSecondary
+import com.example.RadarGraphiteBg
+import com.example.RadarCardDark
+import com.example.RadarGreenPrimary
+import com.example.RadarDanger
+import com.example.RadarTextFaint
+import com.example.RadarTextPrimary
+import com.example.RadarTextSecondary
 import java.util.Locale
 
 @Composable
@@ -50,8 +50,8 @@ fun LiveOfferCard(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
-            .background(DarkSurfaceElevated)
-            .border(1.dp, NeonEmerald.copy(alpha = 0.5f), RoundedCornerShape(20.dp))
+            .background(RadarCardDark)
+            .border(1.dp, RadarGreenPrimary.copy(alpha = 0.5f), RoundedCornerShape(20.dp))
             .padding(16.dp)
     ) {
         Column {
@@ -66,12 +66,12 @@ fun LiveOfferCard(
                         modifier = Modifier
                             .size(10.dp)
                             .clip(CircleShape)
-                            .background(NeonEmerald)
+                            .background(RadarGreenPrimary)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = offer.appName,
-                        color = NeonEmerald,
+                        color = RadarGreenPrimary,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -79,7 +79,7 @@ fun LiveOfferCard(
 
                 Text(
                     text = formattedValue,
-                    color = NeonEmerald,
+                    color = RadarGreenPrimary,
                     fontSize = 20.sp,
                     fontWeight = FontWeight.ExtraBold
                 )
@@ -90,7 +90,7 @@ fun LiveOfferCard(
             // Detalhes da Rota e Restaurante
             Text(
                 text = "🍔 ${offer.restaurant}",
-                color = TextPrimary,
+                color = RadarTextPrimary,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.SemiBold
             )
@@ -103,18 +103,18 @@ fun LiveOfferCard(
             ) {
                 Text(
                     text = "📍 ${offer.distanceKm} km",
-                    color = TextSecondary,
+                    color = RadarTextSecondary,
                     fontSize = 13.sp
                 )
                 Text(
                     text = "⚡ $formattedGainPerKm",
-                    color = TextPrimary,
+                    color = RadarTextPrimary,
                     fontWeight = FontWeight.Bold,
                     fontSize = 13.sp
                 )
                 Text(
                     text = "⏱️ ${offer.timeMinutes} min",
-                    color = TextSecondary,
+                    color = RadarTextSecondary,
                     fontSize = 13.sp
                 )
             }
@@ -128,7 +128,7 @@ fun LiveOfferCard(
             ) {
                 OutlinedButton(
                     onClick = onDecline,
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = StatusOffline),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = RadarDanger),
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier
                         .weight(1f)
@@ -141,8 +141,8 @@ fun LiveOfferCard(
                 Button(
                     onClick = onAccept,
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = NeonEmerald,
-                        contentColor = DarkBackground
+                        containerColor = RadarGreenPrimary,
+                        contentColor = RadarGraphiteBg
                     ),
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier

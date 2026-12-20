@@ -43,10 +43,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val NeonEmerald = Color(0xFF00FF88)
-private val AlertRed = Color(0xFFFF3366)
-private val WarningAmber = Color(0xFFFFB300)
-private val CyberCyan = Color(0xFF00E5FF)
+private val NeonEmerald = RadarGreenPrimary
+private val AlertRed = RadarDanger
+private val WarningAmber = RadarAmber
+private val CyberCyan = RadarInfo
 private val DarkCardSurface = Color(0xFF10141D)
 private val CardBorderColor = Color(0xFF1F2636)
 
@@ -194,7 +194,7 @@ fun CrowdsourcedBlitzRadarCard(
                 QuickReportButton(
                     icon = "⚠️",
                     label = "Perigo",
-                    color = Color(0xFFFF5252),
+                    color = RadarDanger,
                     modifier = Modifier.weight(1f)
                 ) {
                     blitzManager.reportHazard(

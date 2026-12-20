@@ -53,10 +53,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.util.Locale
 
-private val CyberCyan = Color(0xFF00D2FF)
-private val CyberGold = Color(0xFFFFD700)
-private val CardSurface = Color(0xFF13131D)
-private val CardBorder = Color(0xFF232335)
+private val CyberCyan = RadarInfo
+private val CyberGold = RadarAmber
+private val CardSurface = RadarSurfaceDark
+private val CardBorder = RadarCardDark
 
 @Composable
 fun DynamicGeofencingControlCard(
@@ -289,7 +289,7 @@ fun DynamicGeofencingControlCard(
                         modifier = Modifier
                             .weight(1f)
                             .clip(RoundedCornerShape(6.dp))
-                            .background(if (isSelected) CyberCyan.copy(alpha = 0.2f) else Color(0xFF181824))
+                            .background(if (isSelected) CyberCyan.copy(alpha = 0.2f) else RadarCardDark)
                             .border(
                                 1.dp,
                                 if (isSelected) CyberCyan else CardBorder,

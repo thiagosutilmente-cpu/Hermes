@@ -40,14 +40,14 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.radar.ui.theme.DarkBackground
-import com.example.radar.ui.theme.DarkSurface
-import com.example.radar.ui.theme.DarkSurfaceBorder
-import com.example.radar.ui.theme.NeonEmerald
-import com.example.radar.ui.theme.StatusOffline
-import com.example.radar.ui.theme.TextMuted
-import com.example.radar.ui.theme.TextPrimary
-import com.example.radar.ui.theme.TextSecondary
+import com.example.RadarGraphiteBg
+import com.example.RadarSurfaceDark
+import com.example.RadarBorderDark
+import com.example.RadarGreenPrimary
+import com.example.RadarDanger
+import com.example.RadarTextFaint
+import com.example.RadarTextPrimary
+import com.example.RadarTextSecondary
 
 @Composable
 fun MonitoringControlCard(
@@ -58,7 +58,7 @@ fun MonitoringControlCard(
     modifier: Modifier = Modifier
 ) {
     val activeColor by animateColorAsState(
-        targetValue = if (isMonitoringActive) NeonEmerald else StatusOffline,
+        targetValue = if (isMonitoringActive) RadarGreenPrimary else RadarDanger,
         label = "activeColor"
     )
 
@@ -80,8 +80,8 @@ fun MonitoringControlCard(
             .background(
                 brush = Brush.verticalGradient(
                     colors = listOf(
-                        DarkSurface,
-                        DarkBackground
+                        RadarSurfaceDark,
+                        RadarGraphiteBg
                     )
                 )
             )
@@ -109,7 +109,7 @@ fun MonitoringControlCard(
                                     .size(16.dp)
                                     .scale(radarRing1)
                                     .clip(CircleShape)
-                                    .background(NeonEmerald.copy(alpha = 0.2f))
+                                    .background(RadarGreenPrimary.copy(alpha = 0.2f))
                             )
                         }
                         Box(
@@ -139,7 +139,7 @@ fun MonitoringControlCard(
                         )
                         Text(
                             text = if (isMonitoringActive) "Escaneando iFood, Rappi, Uber e 99" else "Ofertas automáticas em espera",
-                            color = TextSecondary,
+                            color = RadarTextSecondary,
                             fontSize = 12.sp
                         )
                     }
@@ -150,10 +150,10 @@ fun MonitoringControlCard(
                     checked = isMonitoringActive,
                     onCheckedChange = { onToggleMonitoring() },
                     colors = SwitchDefaults.colors(
-                        checkedThumbColor = DarkBackground,
-                        checkedTrackColor = NeonEmerald,
-                        uncheckedThumbColor = TextMuted,
-                        uncheckedTrackColor = DarkSurfaceBorder
+                        checkedThumbColor = RadarGraphiteBg,
+                        checkedTrackColor = RadarGreenPrimary,
+                        uncheckedThumbColor = RadarTextFaint,
+                        uncheckedTrackColor = RadarBorderDark
                     ),
                     modifier = Modifier.testTag("monitoring_switch")
                 )
@@ -169,8 +169,8 @@ fun MonitoringControlCard(
                 Button(
                     onClick = onActivate,
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = if (isMonitoringActive) NeonEmerald else DarkSurfaceBorder,
-                        contentColor = if (isMonitoringActive) DarkBackground else TextSecondary
+                        containerColor = if (isMonitoringActive) RadarGreenPrimary else RadarBorderDark,
+                        contentColor = if (isMonitoringActive) RadarGraphiteBg else RadarTextSecondary
                     ),
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier
@@ -190,13 +190,13 @@ fun MonitoringControlCard(
                     border = ButtonDefaults.outlinedButtonBorder.copy(
                         brush = Brush.horizontalGradient(
                             listOf(
-                                if (!isMonitoringActive) StatusOffline else DarkSurfaceBorder,
-                                if (!isMonitoringActive) StatusOffline.copy(alpha = 0.6f) else DarkSurfaceBorder
+                                if (!isMonitoringActive) RadarDanger else RadarBorderDark,
+                                if (!isMonitoringActive) RadarDanger.copy(alpha = 0.6f) else RadarBorderDark
                             )
                         )
                     ),
                     colors = ButtonDefaults.outlinedButtonColors(
-                        contentColor = if (!isMonitoringActive) StatusOffline else TextMuted
+                        contentColor = if (!isMonitoringActive) RadarDanger else RadarTextFaint
                     ),
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier

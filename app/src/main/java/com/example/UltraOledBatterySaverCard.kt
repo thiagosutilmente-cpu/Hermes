@@ -40,7 +40,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val NeonEmerald = Color(0xFF00FF88)
+private val NeonEmerald = RadarGreenPrimary
 private val DarkCardSurface = Color(0xFF10141D)
 private val CardBorderColor = Color(0xFF1F2636)
 
@@ -119,7 +119,7 @@ fun UltraOledBatterySaverCard(
                                 "⚠️ Alerta Térmico: ${String.format(java.util.Locale("pt", "BR"), "%.1f°C", oledState.batteryTemperatureCelsius)} • Proteção Ativa"
                             else
                                 "Bateria: ${oledState.currentBatteryPercent}% • Temp: ${String.format(java.util.Locale("pt", "BR"), "%.1f°C", oledState.batteryTemperatureCelsius)} (Preto absoluto #000000)",
-                            color = if (oledState.isThermalThrottlingWarning) Color(0xFFFFB800) else TextMuted,
+                            color = if (oledState.isThermalThrottlingWarning) RadarAmber else TextMuted,
                             fontSize = 10.5.sp,
                             fontWeight = if (oledState.isThermalThrottlingWarning) FontWeight.Bold else FontWeight.Normal
                         )

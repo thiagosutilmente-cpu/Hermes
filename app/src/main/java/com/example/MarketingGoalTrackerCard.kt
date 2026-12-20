@@ -55,12 +55,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.util.Locale
 
-private val DarkSurface = Color(0xFF11141C)
-private val DarkSurfaceBorder = Color(0xFF1E2433)
-private val NeonEmerald = Color(0xFF00FF88)
-private val TikTokCyan = Color(0xFF00F2FE)
-private val AmberGold = Color(0xFFFFB800)
-private val CoralRed = Color(0xFFFF5252)
+private val DarkSurface = RadarSurfaceDark
+private val DarkSurfaceBorder = RadarCardDark
+private val NeonEmerald = RadarGreenPrimary
+private val TikTokCyan = RadarInfo
+private val AmberGold = RadarAmber
+private val CoralRed = RadarDanger
 
 private const val PREFS_GOALS = "jarvis_marketing_goals_prefs"
 private const val KEY_DAILY_GOAL = "key_custom_daily_goal"
@@ -279,7 +279,7 @@ fun MarketingGoalTrackerCard(
                     .clip(RoundedCornerShape(4.dp))
                     .testTag("goal_progress_indicator"),
                 color = statusColor,
-                trackColor = Color(0xFF1E2433),
+                trackColor = RadarCardDark,
             )
 
             Spacer(modifier = Modifier.height(10.dp))

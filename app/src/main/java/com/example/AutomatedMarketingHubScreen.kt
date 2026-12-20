@@ -81,12 +81,12 @@ import androidx.compose.material.icons.filled.TrendingUp
 import androidx.compose.runtime.collectAsState
 
 // Cores táticas Uber / 99 Dark
-private val DarkSurface = Color(0xFF11141C)
-private val DarkSurfaceBorder = Color(0xFF1E2433)
+private val DarkSurface = RadarSurfaceDark
+private val DarkSurfaceBorder = RadarCardDark
 private val WhatsAppGreen = Color(0xFF25D366)
-private val TikTokCyan = Color(0xFF00F2FE)
-private val AmberGold = Color(0xFFFFB800)
-private val NeonEmerald = Color(0xFF00FF88)
+private val TikTokCyan = RadarInfo
+private val AmberGold = RadarAmber
+private val NeonEmerald = RadarGreenPrimary
 
 /**
  * TELA CENTRAL DE MARKETING AUTOMATIZADO & ROTEIROS VIRAIS
@@ -883,7 +883,7 @@ private fun SmartMilestoneFunnelTabContent(
                                     Icon(
                                         imageVector = Icons.Default.Shield,
                                         contentDescription = null,
-                                        tint = Color(0xFFFF3366),
+                                        tint = RadarDanger,
                                         modifier = Modifier.size(14.dp)
                                     )
                                     Spacer(modifier = Modifier.width(4.dp))
@@ -892,7 +892,7 @@ private fun SmartMilestoneFunnelTabContent(
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
                                     text = "${metrics.badRidesRejected} viagens",
-                                    color = Color(0xFFFF3366),
+                                    color = RadarDanger,
                                     fontSize = 16.sp,
                                     fontWeight = FontWeight.Black
                                 )
@@ -1163,7 +1163,7 @@ private fun SmartMilestoneFunnelTabContent(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(8.dp))
-                            .background(Color(0xFF07090E))
+                            .background(RadarGraphiteBg)
                             .padding(10.dp)
                     ) {
                         Text(
@@ -1473,7 +1473,7 @@ private fun WhatsAppGroupsStrategyTabContent() {
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(10.dp))
-                            .background(Color(0xFF07090E))
+                            .background(RadarGraphiteBg)
                             .padding(12.dp)
                     ) {
                         Text(text = groupMsg, color = Color.White, fontSize = 11.sp, lineHeight = 16.sp)
@@ -1626,8 +1626,8 @@ private fun WhatsAppBotAutomationTabContent() {
                             unfocusedBorderColor = DarkSurfaceBorder,
                             focusedTextColor = Color.White,
                             unfocusedTextColor = Color.White,
-                            focusedContainerColor = Color(0xFF07090E),
-                            unfocusedContainerColor = Color(0xFF07090E)
+                            focusedContainerColor = RadarGraphiteBg,
+                            unfocusedContainerColor = RadarGraphiteBg
                         ),
                         shape = RoundedCornerShape(10.dp)
                     )
@@ -1790,7 +1790,7 @@ private fun WhatsAppBotAutomationTabContent() {
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(8.dp))
-                                .background(Color(0xFF07090E))
+                                .background(RadarGraphiteBg)
                                 .padding(10.dp)
                         ) {
                             Text(

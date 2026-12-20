@@ -376,10 +376,10 @@ fun UserProfileHeaderCard() {
                 )
 
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    PartnerAppPill("iFood", RedIFood)
-                    PartnerAppPill("Rappi", OrangeRappi)
+                    PartnerAppPill("iFood", RadarTextMuted)
+                    PartnerAppPill("Rappi", RadarTextMuted)
                     PartnerAppPill("Uber", Color(0xFFFFFFFF))
-                    PartnerAppPill("99", Yellow99)
+                    PartnerAppPill("99", RadarAmber)
                 }
             }
         }
@@ -619,7 +619,7 @@ fun DecisionLogItemCard(log: OfferDecisionLog) {
         DecisionAction.ACCEPTED -> NeonGreen
         DecisionAction.DECLINED -> RedDecline
         DecisionAction.FAILED -> Color(0xFFFF9F43)
-        DecisionAction.CANCELLED_PARTIAL -> Color(0xFFFFB800)
+        DecisionAction.CANCELLED_PARTIAL -> RadarAmber
     }
     val formattedValue = String.format(Locale.GERMANY, "R$ %.2f", log.value)
     val formattedGain = String.format(Locale.GERMANY, "R$ %.2f/km", log.gainPerKm)
