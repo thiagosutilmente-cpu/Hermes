@@ -16,7 +16,7 @@ class StackedOrderCancellationTest {
     fun testSubOrderCancellationRecalculatesProfitably() {
         val sub1 = SubDeliveryOrder(
             appName = "iFood",
-            appColor = RedIFood,
+            appColor = RadarGreenPrimary,
             restaurant = "Outback Steakhouse",
             value = 24.00,
             distanceKm = 3.0,
@@ -25,7 +25,7 @@ class StackedOrderCancellationTest {
         )
         val sub2 = SubDeliveryOrder(
             appName = "Rappi",
-            appColor = OrangeRappi,
+            appColor = RadarGreenDim,
             restaurant = "Madero Burger",
             value = 16.00,
             distanceKm = 2.5,
@@ -70,7 +70,7 @@ class StackedOrderCancellationTest {
         // Oferta combinada onde o pedido principal de alto valor é cancelado
         val subLucrativo = SubDeliveryOrder(
             appName = "iFood",
-            appColor = RedIFood,
+            appColor = RadarGreenPrimary,
             restaurant = "Pobre Juan",
             value = 35.00,
             distanceKm = 2.0,
@@ -79,7 +79,7 @@ class StackedOrderCancellationTest {
         )
         val subDeficitario = SubDeliveryOrder(
             appName = "Rappi",
-            appColor = OrangeRappi,
+            appColor = RadarGreenDim,
             restaurant = "Pastelaria Express",
             value = 7.50,
             distanceKm = 4.0,

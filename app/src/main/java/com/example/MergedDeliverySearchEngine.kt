@@ -106,7 +106,7 @@ object MergedDeliverySearchEngine {
                 subOrders = listOf(
                     SubDeliveryOrder(
                         appName = "iFood",
-                        appColor = RedIFood,
+                        appColor = RadarGreenPrimary,
                         restaurant = "Burger King Jardins",
                         value = 16.50,
                         distanceKm = 2.8,
@@ -118,7 +118,7 @@ object MergedDeliverySearchEngine {
                     ),
                     SubDeliveryOrder(
                         appName = "Rappi",
-                        appColor = OrangeRappi,
+                        appColor = RadarGreenDim,
                         restaurant = "Pizza Hut Al. Santos",
                         value = 19.50,
                         distanceKm = 2.4,
@@ -182,7 +182,7 @@ object MergedDeliverySearchEngine {
                 subOrders = listOf(
                     SubDeliveryOrder(
                         appName = "Rappi",
-                        appColor = OrangeRappi,
+                        appColor = RadarGreenDim,
                         restaurant = "Madero Container Funchal",
                         value = 20.00,
                         distanceKm = 2.8,
@@ -194,7 +194,7 @@ object MergedDeliverySearchEngine {
                     ),
                     SubDeliveryOrder(
                         appName = "iFood",
-                        appColor = RedIFood,
+                        appColor = RadarGreenPrimary,
                         restaurant = "Bacio di Latte Funchal",
                         value = 18.00,
                         distanceKm = 2.2,
@@ -243,7 +243,7 @@ object MergedDeliverySearchEngine {
                 subOrders = listOf(
                     SubDeliveryOrder(
                         appName = "iFood",
-                        appColor = RedIFood,
+                        appColor = RadarGreenPrimary,
                         restaurant = "Burger King Jardins",
                         value = 15.00,
                         distanceKm = 2.8,
@@ -255,7 +255,7 @@ object MergedDeliverySearchEngine {
                     ),
                     SubDeliveryOrder(
                         appName = "Rappi",
-                        appColor = OrangeRappi,
+                        appColor = RadarGreenDim,
                         restaurant = "Pizza Hut Al. Santos",
                         value = 18.00,
                         distanceKm = 2.4,
@@ -304,7 +304,7 @@ object MergedDeliverySearchEngine {
                 subOrders = listOf(
                     SubDeliveryOrder(
                         appName = "99 Food",
-                        appColor = Yellow99,
+                        appColor = RadarTextMuted,
                         restaurant = "Habib's Rebouças",
                         value = 14.50,
                         distanceKm = 2.5,
@@ -366,7 +366,7 @@ object MergedDeliverySearchEngine {
                 subOrders = listOf(
                     SubDeliveryOrder(
                         appName = "99 Entrega",
-                        appColor = Yellow99,
+                        appColor = RadarTextMuted,
                         restaurant = "Pacote Express (Documento Lacrado)",
                         value = 21.50,
                         distanceKm = 2.9,
@@ -428,17 +428,17 @@ object MergedDeliverySearchEngine {
             val triCombinations = listOf(
                 Triple(
                     listOf("Outback Steakhouse", "Bullguer Jardins", "Starbucks Paulista"),
-                    listOf(Pair("iFood", RedIFood), Pair("Rappi", OrangeRappi), Pair("Uber Direct", TextLight)),
+                    listOf(Pair("iFood", RadarGreenPrimary), Pair("Rappi", RadarGreenDim), Pair("Uber Direct", TextLight)),
                     "Jardins / Cerqueira César"
                 ),
                 Triple(
                     listOf("Fogo de Chão Itaim", "Bacio di Latte Pinheiros", "Wendy's Faria Lima"),
-                    listOf(Pair("iFood", RedIFood), Pair("99 Food", Yellow99), Pair("Rappi", OrangeRappi)),
+                    listOf(Pair("iFood", RadarGreenPrimary), Pair("99 Food", RadarTextMuted), Pair("Rappi", RadarGreenDim)),
                     "Itaim Bibi / Pinheiros"
                 ),
                 Triple(
                     listOf("Coco Bambu Anália", "Madero Shopping", "Habib's Radial"),
-                    listOf(Pair("Rappi", OrangeRappi), Pair("iFood", RedIFood), Pair("Uber Direct", TextLight)),
+                    listOf(Pair("Rappi", RadarGreenDim), Pair("iFood", RadarGreenPrimary), Pair("Uber Direct", TextLight)),
                     "Tatuapé / Anália Franco"
                 )
             )
@@ -544,9 +544,9 @@ object MergedDeliverySearchEngine {
         val selected = pairs.random()
 
         val appPair = listOf(
-            Pair("iFood", RedIFood) to Pair("Rappi", OrangeRappi),
-            Pair("iFood", RedIFood) to Pair("99 Food", Yellow99),
-            Pair("Rappi", OrangeRappi) to Pair("Uber Eats", TextLight)
+            Pair("iFood", RadarGreenPrimary) to Pair("Rappi", RadarGreenDim),
+            Pair("iFood", RadarGreenPrimary) to Pair("99 Food", RadarTextMuted),
+            Pair("Rappi", RadarGreenDim) to Pair("Uber Eats", TextLight)
         ).random()
 
         val val1 = (15..23).random().toDouble()
@@ -917,9 +917,9 @@ object MergedDeliverySearchEngine {
         val isTri = apps.count { it == '+' } >= 2
 
         val appColor = when {
-            apps.contains("iFood", ignoreCase = true) -> RedIFood
-            apps.contains("Rappi", ignoreCase = true) -> OrangeRappi
-            apps.contains("99", ignoreCase = true) -> Yellow99
+            apps.contains("iFood", ignoreCase = true) -> RadarGreenPrimary
+            apps.contains("Rappi", ignoreCase = true) -> RadarGreenDim
+            apps.contains("99", ignoreCase = true) -> RadarTextMuted
             else -> TextLight
         }
 
@@ -935,9 +935,9 @@ object MergedDeliverySearchEngine {
             appParts.mapIndexed { index, appNamePart ->
                 val restName = restParts.getOrNull(index) ?: "$restaurant ($appNamePart)"
                 val orderColor = when {
-                    appNamePart.contains("iFood", true) -> RedIFood
-                    appNamePart.contains("Rappi", true) -> OrangeRappi
-                    appNamePart.contains("99", true) -> Yellow99
+                    appNamePart.contains("iFood", true) -> RadarGreenPrimary
+                    appNamePart.contains("Rappi", true) -> RadarGreenDim
+                    appNamePart.contains("99", true) -> RadarTextMuted
                     else -> TextLight
                 }
                 SubDeliveryOrder(
