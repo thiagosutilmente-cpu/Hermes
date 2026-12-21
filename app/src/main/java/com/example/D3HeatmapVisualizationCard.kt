@@ -241,14 +241,14 @@ object D3HeatmapDataEngine {
         .sub-label-text {
             font-size: 8px;
             font-weight: 800;
-            fill: #00FF88;
+            fill: #00D97E;
             text-anchor: middle;
             pointer-events: none;
         }
         #tooltip {
             position: absolute;
             background: rgba(15, 23, 42, 0.95);
-            border: 1px solid #00FF88;
+            border: 1px solid #00D97E;
             border-radius: 8px;
             padding: 8px 12px;
             font-size: 11px;
@@ -302,7 +302,7 @@ object D3HeatmapDataEngine {
 
                 radialGrad.append("stop")
                     .attr("offset", "65%")
-                    .attr("stop-color", "#00FF88")
+                    .attr("stop-color", "#00D97E")
                     .attr("stop-opacity", d.intensity * 0.4);
 
                 radialGrad.append("stop")
@@ -347,7 +347,7 @@ object D3HeatmapDataEngine {
                     .attr("cy", cy)
                     .attr("r", 14)
                     .attr("fill", "#0F172A")
-                    .attr("stroke", "#00FF88")
+                    .attr("stroke", "#00D97E")
                     .attr("stroke-width", 2)
                     .attr("class", "heat-core")
                     .on("click", function() {

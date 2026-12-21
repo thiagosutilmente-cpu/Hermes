@@ -1192,8 +1192,8 @@ private fun buildRechartsHtml(dataPoints: List<CampaignDataPoint>): String {
     .grid-line { stroke: #1E2433; stroke-dasharray: 3 3; }
     .bar-km { fill: #00F2FE; opacity: 0.75; cursor: pointer; transition: opacity 0.2s; }
     .bar-km:hover { opacity: 1; }
-    .line-profit { fill: none; stroke: #00FF88; stroke-width: 3; }
-    .dot-profit { fill: #00FF88; stroke: #06070B; stroke-width: 2; cursor: pointer; }
+    .line-profit { fill: none; stroke: #00D97E; stroke-width: 3; }
+    .dot-profit { fill: #00D97E; stroke: #06070B; stroke-width: 2; cursor: pointer; }
     .axis-label { fill: #94A3B8; font-size: 10px; font-weight: 600; text-anchor: middle; }
     .val-label { fill: #FFFFFF; font-size: 9px; font-weight: 700; text-anchor: middle; }
   </style>
@@ -1230,14 +1230,14 @@ private fun buildRechartsHtml(dataPoints: List<CampaignDataPoint>): String {
             },
               e(CartesianGrid, { stroke: '#1E2433', strokeDasharray: '3 3' }),
               e(XAxis, { dataKey: 'name', stroke: '#64748B', tick: { fill: '#94A3B8', fontSize: 11, fontWeight: 'bold' } }),
-              e(YAxis, { yAxisId: 'left', stroke: '#00FF88', tick: { fill: '#00FF88', fontSize: 10 }, tickFormatter: (v) => 'R$' + v }),
+              e(YAxis, { yAxisId: 'left', stroke: '#00D97E', tick: { fill: '#00D97E', fontSize: 10 }, tickFormatter: (v) => 'R$' + v }),
               e(YAxis, { yAxisId: 'right', orientation: 'right', stroke: '#00F2FE', tick: { fill: '#00F2FE', fontSize: 10 }, tickFormatter: (v) => v + 'k' }),
               e(Tooltip, {
                 contentStyle: { background: '#11141C', borderColor: '#1E2433', borderRadius: '8px', color: '#fff', fontSize: '11px' },
                 formatter: (val, name) => [name === 'profit' ? 'R$ ' + val.toFixed(2) : val + ' km', name === 'profit' ? 'Lucro' : 'Distância']
               }),
               e(Bar, { yAxisId: 'right', dataKey: 'km', fill: '#00F2FE', radius: [4, 4, 0, 0], opacity: 0.7 }),
-              e(Area, { yAxisId: 'left', type: 'monotone', dataKey: 'profit', fill: 'rgba(0, 255, 136, 0.15)', stroke: '#00FF88', strokeWidth: 2 })
+              e(Area, { yAxisId: 'left', type: 'monotone', dataKey: 'profit', fill: 'rgba(0, 255, 136, 0.15)', stroke: '#00D97E', strokeWidth: 2 })
             )
           );
         }

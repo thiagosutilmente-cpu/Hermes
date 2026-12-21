@@ -26,7 +26,7 @@ data class AsaasWebhookEvent(
     val timestampFormatted: String,
     val activationKey: String,
     val whatsappStatus: String = "Pendente",
-    val statusColor: String = "#00FF88"
+    val statusColor: String = "#00D97E"
 )
 
 /**
@@ -119,7 +119,7 @@ object AsaasWebhookSimulatorManager {
         val key = if (eventType == "PAYMENT_RECEIVED") "JARVIS-PRO-$randomSuffix" else "PENDING-$randomSuffix"
 
         val color = when (eventType) {
-            "PAYMENT_RECEIVED" -> "#00FF88"
+            "PAYMENT_RECEIVED" -> "#00D97E"
             "PAYMENT_OVERDUE" -> "#FF5252"
             else -> "#00F2FE"
         }
@@ -209,7 +209,7 @@ object AsaasWebhookSimulatorManager {
             timestampFormatted = obj.optString("timestampFormatted", ""),
             activationKey = obj.optString("activationKey", "JARVIS-PRO"),
             whatsappStatus = obj.optString("whatsappStatus", "Enviado"),
-            statusColor = obj.optString("statusColor", "#00FF88")
+            statusColor = obj.optString("statusColor", "#00D97E")
         )
     }
 

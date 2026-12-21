@@ -476,7 +476,7 @@ private fun getEmbeddedFallbackHtml(isNight: Boolean): String {
                 }
                 .hud-card {
                     background: $card;
-                    border: 1px solid #00FF8844;
+                    border: 1px solid #00D97E44;
                     border-radius: 14px;
                     padding: 16px;
                     margin-bottom: 12px;
@@ -485,7 +485,7 @@ private fun getEmbeddedFallbackHtml(isNight: Boolean): String {
                 .title {
                     font-size: 14px;
                     font-weight: 900;
-                    color: #00FF88;
+                    color: #00D97E;
                     letter-spacing: 1px;
                 }
                 .speed-val {
@@ -498,7 +498,7 @@ private fun getEmbeddedFallbackHtml(isNight: Boolean): String {
                     width: 100%;
                     padding: 14px;
                     margin-top: 8px;
-                    background: #00FF88;
+                    background: #00D97E;
                     color: #0B0E14;
                     text-align: center;
                     font-weight: 900;
@@ -518,7 +518,7 @@ private fun getEmbeddedFallbackHtml(isNight: Boolean): String {
                 <div class="title">⚡ JARVIS NEURAL COCKPIT (MODO SPA EMBUTIDO)</div>
                 <p style="font-size: 11px; opacity: 0.8;">Ponte nativa Android conectada ao WebKit com telemetria contínua.</p>
                 <div class="speed-val" id="speedDisplay">0.0 <span style="font-size: 14px;">km/h</span></div>
-                <div style="font-size: 12px; color: #00FF88;" id="statusText">GPS Fused Haversine Operacional</div>
+                <div style="font-size: 12px; color: #00D97E;" id="statusText">GPS Fused Haversine Operacional</div>
             </div>
 
             <div class="hud-card">

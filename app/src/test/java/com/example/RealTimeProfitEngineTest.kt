@@ -29,7 +29,7 @@ class RealTimeProfitEngineTest {
         assertEquals(0.20, metrics.fuelCostPerKm, 0.01)
         assertTrue("Lucro líquido deve ser superior a R$ 6,00/km", metrics.netProfitPerKm > 6.00)
         assertEquals(ProfitThresholdLevel.HIGH_PROFIT, metrics.thresholdLevel)
-        assertEquals("#00FF88", metrics.thresholdLevel.colorHex)
+        assertEquals("#00D97E", metrics.thresholdLevel.colorHex)
         assertTrue(metrics.thresholdLabel.contains("🟢"))
     }
 

@@ -326,7 +326,7 @@ fun SpeedSafetyLockOverlay(
                         colors = CardDefaults.cardColors(containerColor = Color(0xFF141422)),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .border(1.2.dp, Color(0xFF00FF88).copy(alpha = 0.4f), RoundedCornerShape(18.dp))
+                            .border(1.2.dp, RadarGreenPrimary.copy(alpha = 0.4f), RoundedCornerShape(18.dp))
                     ) {
                         Column(
                             modifier = Modifier
@@ -344,8 +344,8 @@ fun SpeedSafetyLockOverlay(
                                             .clip(RoundedCornerShape(6.dp))
                                             .background(
                                                 when (pendingOffer.appOrigem.lowercase()) {
-                                                    "ifood" -> Color(0xFFEA1D2C)
-                                                    "rappi" -> Color(0xFFFF441F)
+                                                    "ifood" -> RadarDanger
+                                                    "rappi" -> RadarAmber
                                                     "uber", "uber eats" -> Color.Black
                                                     else -> Color(0xFFFFB800)
                                                 }
@@ -370,7 +370,7 @@ fun SpeedSafetyLockOverlay(
 
                                 Text(
                                     text = String.format(Locale("pt", "BR"), "R$ %.2f", pendingOffer.valor),
-                                    color = Color(0xFF00FF88),
+                                    color = RadarGreenPrimary,
                                     fontSize = 18.sp,
                                     fontWeight = FontWeight.Black
                                 )
@@ -405,7 +405,7 @@ fun SpeedSafetyLockOverlay(
                     colors = CardDefaults.cardColors(containerColor = Color(0xFF0C1914)),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .border(1.2.dp, Color(0xFF00FF88).copy(alpha = 0.6f), RoundedCornerShape(18.dp))
+                        .border(1.2.dp, RadarGreenPrimary.copy(alpha = 0.6f), RoundedCornerShape(18.dp))
                 ) {
                     Column(
                         modifier = Modifier
@@ -420,7 +420,7 @@ fun SpeedSafetyLockOverlay(
                                 modifier = Modifier
                                     .size(36.dp)
                                     .clip(CircleShape)
-                                    .background(Color(0xFF00FF88).copy(alpha = 0.18f)),
+                                    .background(RadarGreenPrimary.copy(alpha = 0.18f)),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(text = if (isListeningVoice) "🎙️" else "🔇", fontSize = 18.sp)
@@ -431,7 +431,7 @@ fun SpeedSafetyLockOverlay(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = "COMANDOS DE VOZ ATIVOS (GOOGLE STT)",
-                                    color = Color(0xFF00FF88),
+                                    color = RadarGreenPrimary,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Black
                                 )
@@ -457,7 +457,7 @@ fun SpeedSafetyLockOverlay(
                             VoiceHintChip(
                                 label = "🗣️ \"Aceitar\"",
                                 hint = "Pega a corrida",
-                                color = Color(0xFF00FF88),
+                                color = RadarGreenPrimary,
                                 onClick = { onSimulateVoiceCommand?.invoke("aceitar") }
                             )
                             VoiceHintChip(
@@ -504,7 +504,7 @@ fun SpeedSafetyLockOverlay(
                         // Botão de parada: Desbloqueia instantaneamente a tela
                         SpeedSimulatorTestButton(
                             label = "🛑 0 km/h (Desbloquear)",
-                            color = Color(0xFF00FF88),
+                            color = RadarGreenPrimary,
                             isSelected = currentSpeedKmh <= 2.0,
                             modifier = Modifier.weight(1.3f)
                         ) {

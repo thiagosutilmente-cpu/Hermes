@@ -631,14 +631,14 @@ def get_earnings_data():
 
     # Distribuição por Aplicativo Parceiro
     app_colors = {
-        "iFood": "#ea1d2c",
-        "Rappi": "#ff441f",
+        "iFood": "#f25c5c",
+        "Rappi": "#f59e0b",
         "Uber": "#ffffff",
         "Uber Direct": "#ffffff",
         "99": "#f7c200",
         "99Food": "#f7c200",
-        "iFood + Rappi": "#00ff88",
-        "Multi-Stack": "#00ff88"
+        "iFood + Rappi": "#00d97e",
+        "Multi-Stack": "#00d97e"
     }
 
     total_app_sum = sum(float(r["total_amount"]) for r in app_rows) if app_rows else 0.0
@@ -658,9 +658,9 @@ def get_earnings_data():
             })
     else:
         app_distribution = [
-            {"name": "iFood", "value": 980.50, "count": 42, "km": 182.0, "pct": 48.7, "color": "#ea1d2c"},
-            {"name": "Rappi", "value": 465.00, "count": 19, "km": 88.5, "pct": 23.1, "color": "#ff441f"},
-            {"name": "Multi-Stack", "value": 310.00, "count": 9, "km": 42.0, "pct": 15.4, "color": "#00ff88"},
+            {"name": "iFood", "value": 980.50, "count": 42, "km": 182.0, "pct": 48.7, "color": "#f25c5c"},
+            {"name": "Rappi", "value": 465.00, "count": 19, "km": 88.5, "pct": 23.1, "color": "#f59e0b"},
+            {"name": "Multi-Stack", "value": 310.00, "count": 9, "km": 42.0, "pct": 15.4, "color": "#00d97e"},
             {"name": "99Food", "value": 257.00, "count": 11, "km": 51.5, "pct": 12.8, "color": "#f7c200"}
         ]
 
@@ -920,7 +920,7 @@ def ai_analyze_stack_data(data):
     
     if score >= 75:
         verdict = "ACEITAR IMEDIATAMENTE (Prioridade Máxima)"
-        verdict_color = "#00ff88"
+        verdict_color = "#00d97e"
         tactical_summary = f"Rentabilidade excelente de R$ {gain_per_km:.2f}/km. Rota compacta com consumo de apenas {int(dist*28)}ml de gasolina e lucro líquido real de R$ {net_profit:.2f}."
     elif score >= 50:
         verdict = "ACEITAR COM MODERAÇÃO"
@@ -928,7 +928,7 @@ def ai_analyze_stack_data(data):
         tactical_summary = f"Margem aceitável de R$ {gain_per_km:.2f}/km. Monitore o tempo de balcão para garantir o SLA de entrega."
     else:
         verdict = "RECUSAR (Inviável / Prejuízo)"
-        verdict_color = "#ea1d2c"
+        verdict_color = "#f25c5c"
         tactical_summary = f"Distância desproporcional ao valor. Risco de queimar combustível com margem líquida de apenas R$ {net_gain_per_km:.2f}/km."
         
     return {
@@ -1062,7 +1062,7 @@ def get_manifest_json():
         "theme_color": "#0a0a0f",
         "icons": [
             {
-                "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='45' fill='%23111118' stroke='%2300ff88' stroke-width='6'/><circle cx='50' cy='50' r='14' fill='%2300ff88'/></svg>",
+                "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='45' fill='%23111118' stroke='%2300d97e' stroke-width='6'/><circle cx='50' cy='50' r='14' fill='%2300d97e'/></svg>",
                 "sizes": "192x192 512x512",
                 "type": "image/svg+xml"
             }
@@ -1797,13 +1797,13 @@ HTML_CONTENT = """<!DOCTYPE html>
       --surface: #0e0e16;
       --surface-card: rgba(18, 18, 28, 0.95);
       --surface-border: rgba(255, 255, 255, 0.08);
-      --primary: #00ff88;
+      --primary: #00d97e;
       --primary-glow: rgba(0, 255, 136, 0.4);
       --text: #f0f3f8;
       --text-muted: #8e95a5;
       --text-heading: #ffffff;
-      --ifood: #ea1d2c;
-      --rappi: #ff441f;
+      --ifood: #f25c5c;
+      --rappi: #f59e0b;
       --uber: #ffffff;
       --99: #f7c200;
       --danger: #ff4757;
@@ -1818,7 +1818,7 @@ HTML_CONTENT = """<!DOCTYPE html>
       --surface: #0e0e16;
       --surface-card: rgba(18, 18, 28, 0.95);
       --surface-border: rgba(255, 255, 255, 0.08);
-      --primary: #00ff88;
+      --primary: #00d97e;
       --primary-glow: rgba(0, 255, 136, 0.4);
       --text: #f0f3f8;
       --text-muted: #8e95a5;
@@ -1980,8 +1980,8 @@ HTML_CONTENT = """<!DOCTYPE html>
     }
     .theme-toggle-pill.mode-dark {
       background: rgba(18, 18, 28, 0.95);
-      border-color: #00ff88;
-      color: #00ff88;
+      border-color: #00d97e;
+      color: #00d97e;
       box-shadow: 0 0 10px rgba(0, 255, 136, 0.25);
     }
     .theme-toggle-pill.mode-light {
@@ -2217,7 +2217,7 @@ HTML_CONTENT = """<!DOCTYPE html>
       animation: hotspotPulse 2.8s infinite;
     }
     .const-node.hotspot.active .const-node-icon {
-      border-color: #00ff88;
+      border-color: #00d97e;
       box-shadow: 0 0 16px rgba(0, 255, 136, 0.85);
       animation: nodePulse 1.8s infinite;
     }
@@ -2281,7 +2281,7 @@ HTML_CONTENT = """<!DOCTYPE html>
     .ghost-bar-fill {
       height: 100%;
       width: 83%;
-      background: linear-gradient(90deg, #00ff88, #00d2ff);
+      background: linear-gradient(90deg, #00d97e, #00d2ff);
       border-radius: 100px;
       animation: ghostBarGrow 2.5s ease-out;
       box-shadow: 0 0 10px rgba(0, 255, 136, 0.6);
@@ -2324,7 +2324,7 @@ HTML_CONTENT = """<!DOCTYPE html>
     .stack-gain-tag {
       font-size: 12px;
       font-weight: 700;
-      color: #00ff88;
+      color: #00d97e;
       background: rgba(0, 255, 136, 0.12);
       padding: 3px 8px;
       border-radius: 6px;
@@ -2477,7 +2477,7 @@ HTML_CONTENT = """<!DOCTYPE html>
     .btn-route-start {
       padding: 8px 14px;
       border-radius: 10px;
-      background: linear-gradient(135deg, #00ff88, #00c6ff);
+      background: linear-gradient(135deg, #00d97e, #00c6ff);
       color: #0a0a0f;
       font-size: 12px;
       font-weight: 800;
@@ -2507,7 +2507,7 @@ HTML_CONTENT = """<!DOCTYPE html>
     .css-bar-fill {
       width: 100%;
       max-width: 28px;
-      background: linear-gradient(180deg, #00ff88 0%, rgba(0, 255, 136, 0.25) 100%);
+      background: linear-gradient(180deg, #00d97e 0%, rgba(0, 255, 136, 0.25) 100%);
       border-radius: 6px 6px 0 0;
       min-height: 8px;
       transition: height 0.6s ease;
@@ -2722,8 +2722,8 @@ HTML_CONTENT = """<!DOCTYPE html>
       <!-- Veredito & Score Principal -->
       <div style="background: rgba(255,255,255,0.03); border: 1px solid var(--surface-border); border-radius: 14px; padding: 14px; margin-bottom: 14px; text-align: center;">
         <div style="font-size: 10px; color: var(--text-muted); font-weight: 800; text-transform: uppercase; margin-bottom: 4px;">Score de Viabilidade Quântica</div>
-        <div id="ai-modal-score" class="tabular" style="font-size: 38px; font-weight: 900; color: #00ff88; line-height: 1;">--</div>
-        <div id="ai-modal-verdict-badge" style="font-size: 13px; font-weight: 800; color: #00ff88; margin-top: 6px;">Analisando proposta...</div>
+        <div id="ai-modal-score" class="tabular" style="font-size: 38px; font-weight: 900; color: #00d97e; line-height: 1;">--</div>
+        <div id="ai-modal-verdict-badge" style="font-size: 13px; font-weight: 800; color: #00d97e; margin-top: 6px;">Analisando proposta...</div>
       </div>
 
       <!-- Grid de Métricas Financeiras & Táticas -->
@@ -2855,7 +2855,7 @@ HTML_CONTENT = """<!DOCTYPE html>
       <a href="#analytics" class="nav-pill">📊 Analytics</a>
       <a href="#subscription" class="nav-pill">⭐ Plano Pro</a>
       <a href="#settings" class="nav-pill">⚙️ Ajustes</a>
-      <a href="/download/apk" class="nav-pill" style="background: rgba(0, 255, 136, 0.15); color: #00ff88; border-color: #00ff88;" download>📲 Baixar APK (.apk)</a>
+      <a href="/download/apk" class="nav-pill" style="background: rgba(0, 255, 136, 0.15); color: #00d97e; border-color: #00d97e;" download>📲 Baixar APK (.apk)</a>
       <a href="/dossie.pdf" class="nav-pill" style="background: rgba(56, 189, 248, 0.2); color: #38bdf8; border: 1.5px solid #38bdf8; font-weight: bold;" target="_blank" download>📄 Dossiê PDF (Claude)</a>
     </div>
 
@@ -2888,7 +2888,7 @@ HTML_CONTENT = """<!DOCTYPE html>
       <div class="status-badge">
         <span>🔥 Firebase Sync: <strong style="color:var(--primary);">Ativo</strong></span>
       </div>
-      <div id="hud-night-mode-indicator" style="display: inline-flex; align-items: center; gap: 5px; font-size: 10px; font-weight: 800; color: #00ff88; background: rgba(0, 255, 136, 0.12); border: 1px solid rgba(0, 255, 136, 0.35); padding: 3px 8px; border-radius: 8px;">
+      <div id="hud-night-mode-indicator" style="display: inline-flex; align-items: center; gap: 5px; font-size: 10px; font-weight: 800; color: #00d97e; background: rgba(0, 255, 136, 0.12); border: 1px solid rgba(0, 255, 136, 0.35); padding: 3px 8px; border-radius: 8px;">
         <span>🌙</span>
         <span>COCKPIT NOTURNO (ANTI-REFLEXO)</span>
       </div>
@@ -2911,7 +2911,7 @@ HTML_CONTENT = """<!DOCTYPE html>
           </div>
         </div>
         <div id="speed-lock-badge">
-          <span style="color:#00ff88; font-weight:800; font-size:11px;">🛡️ TOQUE LIVRE (<= 10 km/h)</span>
+          <span style="color:#00d97e; font-weight:800; font-size:11px;">🛡️ TOQUE LIVRE (<= 10 km/h)</span>
         </div>
       </div>
 
@@ -2934,7 +2934,7 @@ HTML_CONTENT = """<!DOCTYPE html>
           🎙️ "Aceitar" | "Recusar" | "Filtro Chuva" | "Tiro Curto" | "Máximo Lucro" | "Resetar Filtros"
         </div>
         <div style="margin-top: 8px; display: flex; justify-content: center; gap: 6px; flex-wrap: wrap;">
-          <button class="btn" style="flex: initial; padding: 4px 10px; font-size: 10px; background: rgba(0, 255, 136, 0.2); color: #00ff88; border: 1px solid #00ff88;" onclick="triggerVoiceCommand('aceitar')">🗣️ "Aceitar"</button>
+          <button class="btn" style="flex: initial; padding: 4px 10px; font-size: 10px; background: rgba(0, 255, 136, 0.2); color: #00d97e; border: 1px solid #00d97e;" onclick="triggerVoiceCommand('aceitar')">🗣️ "Aceitar"</button>
           <button class="btn" style="flex: initial; padding: 4px 10px; font-size: 10px; background: rgba(255, 71, 87, 0.25); color: #ff4757; border: 1px solid #ff4757;" onclick="triggerVoiceCommand('recusar')">🗣️ "Recusar"</button>
           <button class="btn" style="flex: initial; padding: 4px 8px; font-size: 10px; background: rgba(0, 210, 255, 0.2); color: #00d2ff; border: 1px solid #00d2ff;" onclick="handleVoiceCommand('filtro chuva')">🌧️ "Chuva"</button>
           <button class="btn" style="flex: initial; padding: 4px 8px; font-size: 10px; background: rgba(255, 184, 0, 0.2); color: #ffb800; border: 1px solid #ffb800;" onclick="handleVoiceCommand('tiro curto')">⚡ "Curto"</button>
@@ -2948,10 +2948,10 @@ HTML_CONTENT = """<!DOCTYPE html>
         <span style="font-size: 10px; font-weight: 700; color: var(--text-muted);">Testar Velocidade:</span>
         <div style="display: flex; gap: 6px; flex-wrap: wrap;">
           <button class="btn" style="padding: 4px 8px; font-size: 10px; background: rgba(255,255,255,0.08);" onclick="updateSpeed(0, 'Simulado')">0 km/h</button>
-          <button class="btn" style="padding: 4px 8px; font-size: 10px; background: rgba(0, 255, 136, 0.15); color: #00ff88; border: 1px solid #00ff88;" onclick="updateSpeed(6, 'Simulado')">6 km/h (Livre)</button>
+          <button class="btn" style="padding: 4px 8px; font-size: 10px; background: rgba(0, 255, 136, 0.15); color: #00d97e; border: 1px solid #00d97e;" onclick="updateSpeed(6, 'Simulado')">6 km/h (Livre)</button>
           <button class="btn" style="padding: 4px 8px; font-size: 10px; background: rgba(255, 71, 87, 0.2); color: #ff4757; border: 1px solid #ff4757;" onclick="updateSpeed(12, 'Simulado')">12 km/h (Trava)</button>
           <button class="btn" style="padding: 4px 8px; font-size: 10px; background: rgba(255, 71, 87, 0.25); color: #ff4757; border: 1px solid #ff4757;" onclick="updateSpeed(25, 'Simulado')">25 km/h (Trânsito)</button>
-          <button class="btn" style="padding: 4px 8px; font-size: 10px; background: rgba(0, 255, 136, 0.15); color: #00ff88; border: 1px solid #00ff88;" onclick="initGeoLocationTracking()">🛰️ GPS Real</button>
+          <button class="btn" style="padding: 4px 8px; font-size: 10px; background: rgba(0, 255, 136, 0.15); color: #00d97e; border: 1px solid #00d97e;" onclick="initGeoLocationTracking()">🛰️ GPS Real</button>
         </div>
       </div>
     </div>
@@ -2967,7 +2967,7 @@ HTML_CONTENT = """<!DOCTYPE html>
           </div>
         </div>
         <div id="geofence-status-pill">
-          <span style="background: rgba(0, 255, 136, 0.15); color: #00ff88; font-weight: 800; font-size: 10px; padding: 4px 8px; border-radius: 6px; border: 1px solid rgba(0, 255, 136, 0.4);">📡 GEOFENCE ATIVO</span>
+          <span style="background: rgba(0, 255, 136, 0.15); color: #00d97e; font-weight: 800; font-size: 10px; padding: 4px 8px; border-radius: 6px; border: 1px solid rgba(0, 255, 136, 0.4);">📡 GEOFENCE ATIVO</span>
         </div>
       </div>
 
@@ -2990,7 +2990,7 @@ HTML_CONTENT = """<!DOCTYPE html>
       <!-- Ações de Simulação e Teste de Geofencing -->
       <div style="display: flex; gap: 6px; flex-wrap: wrap;">
         <button class="btn" style="flex: 1; padding: 6px 10px; font-size: 10px; background: rgba(255, 159, 28, 0.2); color: #ff9f1c; border: 1px solid #ff9f1c;" onclick="simulateGeofence('enter', 'zone_paulista_bk')">⚡ Entrar Polo Paulista (+45%)</button>
-        <button class="btn" style="flex: 1; padding: 6px 10px; font-size: 10px; background: rgba(0, 255, 136, 0.15); color: #00ff88; border: 1px solid #00ff88;" onclick="simulateGeofence('enter', 'zone_pinheiros_teodoro')">⚡ Entrar Hub Pinheiros (+40%)</button>
+        <button class="btn" style="flex: 1; padding: 6px 10px; font-size: 10px; background: rgba(0, 255, 136, 0.15); color: #00d97e; border: 1px solid #00d97e;" onclick="simulateGeofence('enter', 'zone_pinheiros_teodoro')">⚡ Entrar Hub Pinheiros (+40%)</button>
         <button class="btn" style="flex: 1; padding: 6px 10px; font-size: 10px; background: rgba(0, 210, 255, 0.15); color: #00d2ff; border: 1px solid #00d2ff;" onclick="simulateGeofence('enter', 'zone_faria_lima_prime')">⚡ Faria Lima (+50%)</button>
         <button class="btn" style="padding: 6px 10px; font-size: 10px; background: rgba(255, 255, 255, 0.08); color: var(--text-muted);" onclick="simulateGeofence('exit')">Sair do Polo</button>
       </div>
@@ -3213,7 +3213,7 @@ HTML_CONTENT = """<!DOCTYPE html>
             <span id="fin-weekly-goal-pct" style="color: #ffd700;">91.5%</span>
           </div>
           <div style="height: 8px; background: rgba(255,255,255,0.08); border-radius: 4px; overflow: hidden; margin-bottom: 6px;">
-            <div id="fin-weekly-goal-bar" style="height: 100%; width: 91.5%; background: linear-gradient(90deg, #ffd700, #00ff88); border-radius: 4px; transition: width 0.6s;"></div>
+            <div id="fin-weekly-goal-bar" style="height: 100%; width: 91.5%; background: linear-gradient(90deg, #ffd700, #00d97e); border-radius: 4px; transition: width 0.6s;"></div>
           </div>
           <div style="display: flex; justify-content: space-between; font-size: 10px; color: var(--text-muted);">
             <span id="fin-weekly-goal-remain">Faltam R$ 187,50 para bater a semana</span>
@@ -3471,7 +3471,7 @@ HTML_CONTENT = """<!DOCTYPE html>
         </div>
         <div style="display: flex; align-items: center; gap: 8px;">
           <button class="btn btn-sm" style="font-size: 10px; padding: 4px 8px; background: rgba(0,210,255,0.15); color: #00d2ff; border: 1px solid #00d2ff;" onclick="loadAiCoachSummary()">🔄 Atualizar IA</button>
-          <div style="background: rgba(0, 255, 136, 0.15); border: 1px solid #00ff88; border-radius: 8px; padding: 4px 10px; font-size: 13px; font-weight: 900; color: #00ff88;">
+          <div style="background: rgba(0, 255, 136, 0.15); border: 1px solid #00d97e; border-radius: 8px; padding: 4px 10px; font-size: 13px; font-weight: 900; color: #00d97e;">
             NOTA: <span id="coach-grade">A+</span>
           </div>
         </div>
@@ -3490,7 +3490,7 @@ HTML_CONTENT = """<!DOCTYPE html>
         </div>
         <div class="glass" style="padding: 10px;">
           <div style="font-size: 10px; color: var(--text-muted);">Gasolina Economizada</div>
-          <div id="coach-fuel" class="tabular" style="font-size: 15px; font-weight: 900; color: #00ff88;">R$ 6,53</div>
+          <div id="coach-fuel" class="tabular" style="font-size: 15px; font-weight: 900; color: #00d97e;">R$ 6,53</div>
           <div style="font-size: 9px; color: var(--text-muted);">1.100 ml poupados</div>
         </div>
         <div class="glass" style="padding: 10px;">
@@ -3715,9 +3715,9 @@ HTML_CONTENT = """<!DOCTYPE html>
       <div>
         <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
           <span style="font-size: 13px; font-weight: 700; color: #ffffff;">🎁 Bônus / Gorjeta Mínima</span>
-          <span style="font-size: 13px; font-weight: 800; color: #00ff88;" id="cfg-bonus-text">Sem Mínimo</span>
+          <span style="font-size: 13px; font-weight: 800; color: #00d97e;" id="cfg-bonus-text">Sem Mínimo</span>
         </div>
-        <input type="range" id="cfg-bonus" min="0" max="20" step="1" value="0" style="width: 100%; accent-color: #00ff88;" oninput="updateMinBonus(this.value)">
+        <input type="range" id="cfg-bonus" min="0" max="20" step="1" value="0" style="width: 100%; accent-color: #00d97e;" oninput="updateMinBonus(this.value)">
         <div style="display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap;">
           <button class="btn btn-sm" style="font-size: 10px; padding: 4px 8px;" onclick="updateMinBonus(0)">Sem Mínimo</button>
           <button class="btn btn-sm" style="font-size: 10px; padding: 4px 8px;" onclick="updateMinBonus(3)">+R$ 3</button>
@@ -3754,7 +3754,7 @@ HTML_CONTENT = """<!DOCTYPE html>
         </div>
 
         <div style="display: flex; gap: 8px;">
-          <button class="btn btn-sm" style="flex: 1; font-size: 11px; padding: 7px; background: rgba(0, 255, 136, 0.15); border: 1px solid #00ff88; color: #00ff88;" onclick="setThemeFromSettings('dark')">
+          <button class="btn btn-sm" style="flex: 1; font-size: 11px; padding: 7px; background: rgba(0, 255, 136, 0.15); border: 1px solid #00d97e; color: #00d97e;" onclick="setThemeFromSettings('dark')">
             🌙 Ativar Modo Noturno
           </button>
           <button class="btn btn-sm" style="flex: 1; font-size: 11px; padding: 7px; background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.2); color: #ffffff;" onclick="setThemeFromSettings('light')">
@@ -3781,7 +3781,7 @@ HTML_CONTENT = """<!DOCTYPE html>
 
       <!-- INSTALAÇÃO NO CELULAR: DOWNLOAD DO APK & TRANSFERÊNCIA USB -->
       <div style="border-top: 1px solid rgba(0,255,136,0.3); margin-top: 16px; padding-top: 16px;">
-        <div style="font-size: 14px; font-weight: 800; color: #00ff88; margin-bottom: 6px; display: flex; align-items: center; gap: 8px;">
+        <div style="font-size: 14px; font-weight: 800; color: #00d97e; margin-bottom: 6px; display: flex; align-items: center; gap: 8px;">
           <span>📲</span> Instalação no Celular (APK Direto ou via USB)
         </div>
         <p style="font-size: 11px; color: var(--text-muted); line-height: 1.4; margin-bottom: 12px;">
@@ -3924,7 +3924,7 @@ HTML_CONTENT = """<!DOCTYPE html>
     <div class="health-badge" onclick="speak('Índice de saúde do sistema 94 de 100.')">
       <svg class="health-ring-svg" viewBox="0 0 36 36">
         <path d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="rgba(255,255,255,0.1)" stroke-width="3" />
-        <path d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831" fill="none" stroke="#00ff88" stroke-dasharray="94, 100" stroke-width="3.5" stroke-linecap="round" />
+        <path d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831" fill="none" stroke="#00d97e" stroke-dasharray="94, 100" stroke-width="3.5" stroke-linecap="round" />
       </svg>
       <div class="health-text tabular">94/100</div>
     </div>
@@ -4229,18 +4229,18 @@ HTML_CONTENT = """<!DOCTYPE html>
       const hudSpeed = document.getElementById('hud-speed-val');
       if (hudSpeed) {
         hudSpeed.innerText = `${speedKmh.toFixed(0)} km/h`;
-        hudSpeed.style.color = isLock ? '#ff4757' : (isMove ? '#00ff88' : '#8e92a8');
+        hudSpeed.style.color = isLock ? '#ff4757' : (isMove ? '#00d97e' : '#8e92a8');
       }
 
       const dashSpeed = document.getElementById('dash-speed-display');
       if (dashSpeed) {
         dashSpeed.innerText = speedKmh.toFixed(0);
-        dashSpeed.style.color = isLock ? '#ff4757' : '#00ff88';
+        dashSpeed.style.color = isLock ? '#ff4757' : '#00d97e';
       }
 
       const moveStatus = document.getElementById('speed-movement-status');
       if (moveStatus) {
-        moveStatus.innerHTML = isMove ? (isLock ? '<span style="color:#ff4757; font-weight:bold;">🚨 Em Movimento (> 10 km/h)</span>' : '<span style="color:#00ff88; font-weight:bold;">🏍️ Em Movimento (Lento)</span>') : '<span style="color:#8e92a8;">🟢 Moto Parada</span>';
+        moveStatus.innerHTML = isMove ? (isLock ? '<span style="color:#ff4757; font-weight:bold;">🚨 Em Movimento (> 10 km/h)</span>' : '<span style="color:#00d97e; font-weight:bold;">🏍️ Em Movimento (Lento)</span>') : '<span style="color:#8e92a8;">🟢 Moto Parada</span>';
       }
 
       const lockBanner = document.getElementById('speed-safety-lock-banner');
@@ -4257,7 +4257,7 @@ HTML_CONTENT = """<!DOCTYPE html>
       if (lockBadge) {
         lockBadge.innerHTML = isLock 
           ? '<span style="color:#ff4757; font-weight:900; font-size:11px;">🚨 BLOQUEIO ATIVO (> 10 km/h)</span>' 
-          : '<span style="color:#00ff88; font-weight:800; font-size:11px;">🛡️ TOQUE LIVRE (<= 10 km/h)</span>';
+          : '<span style="color:#00d97e; font-weight:800; font-size:11px;">🛡️ TOQUE LIVRE (<= 10 km/h)</span>';
       }
 
       // Desativa a interface manual quando a velocidade exceder 10 km/h para segurança do piloto
@@ -4676,17 +4676,17 @@ HTML_CONTENT = """<!DOCTYPE html>
       const list = document.getElementById('geofence-zones-list');
 
       if (gf.isInside && gf.activeZone) {
-        if (statusPill) statusPill.innerHTML = '<span style="background: rgba(0, 255, 136, 0.2); color: #00ff88; font-weight: 800; font-size: 10px; padding: 4px 8px; border-radius: 6px; border: 1px solid #00ff88;">🔥 DENTRO DO HOTSPOT</span>';
+        if (statusPill) statusPill.innerHTML = '<span style="background: rgba(0, 255, 136, 0.2); color: #00d97e; font-weight: 800; font-size: 10px; padding: 4px 8px; border-radius: 6px; border: 1px solid #00d97e;">🔥 DENTRO DO HOTSPOT</span>';
         if (banner) {
           banner.style.display = 'block';
-          banner.style.borderColor = '#00ff88';
+          banner.style.borderColor = '#00d97e';
           banner.style.background = 'rgba(0, 255, 136, 0.12)';
         }
-        if (title) title.innerHTML = `🔥 DENTRO DO HOTSPOT: <span style="color:#00ff88;">${gf.activeZone.name}</span>`;
+        if (title) title.innerHTML = `🔥 DENTRO DO HOTSPOT: <span style="color:#00d97e;">${gf.activeZone.name}</span>`;
         if (desc) desc.innerText = `${gf.activeZone.category} • ~${gf.activeZone.orders_per_hour} pedidos/hora • ${gf.activeZone.description}`;
         if (bonus) {
           bonus.innerText = `+${gf.activeZone.surge_bonus_percent}% TARIFA`;
-          bonus.style.background = '#00ff88';
+          bonus.style.background = '#00d97e';
           bonus.style.color = '#0a0a0f';
         }
       } else if (gf.closestZone) {
@@ -4708,12 +4708,12 @@ HTML_CONTENT = """<!DOCTYPE html>
       if (list && gf.zones) {
         list.innerHTML = gf.zones.map(z => {
           const isActive = (gf.activeZoneId === z.id) || z.is_inside;
-          const borderCol = isActive ? '#00ff88' : 'var(--surface-border)';
+          const borderCol = isActive ? '#00d97e' : 'var(--surface-border)';
           const bgCol = isActive ? 'rgba(0, 255, 136, 0.12)' : 'rgba(0,0,0,0.3)';
           return `
             <div style="display: flex; justify-content: space-between; align-items: center; background: ${bgCol}; border: 1px solid ${borderCol}; padding: 8px 12px; border-radius: 10px; cursor: pointer;" onclick="simulateGeofence('enter', '${z.id}')">
               <div>
-                <div style="font-size: 11px; font-weight: 800; color: ${isActive ? '#00ff88' : '#ffffff'};">
+                <div style="font-size: 11px; font-weight: 800; color: ${isActive ? '#00d97e' : '#ffffff'};">
                   ${isActive ? '🔥 ' : '📍 '}${z.name}
                 </div>
                 <div style="font-size: 9px; color: var(--text-muted); margin-top: 2px;">
@@ -4721,7 +4721,7 @@ HTML_CONTENT = """<!DOCTYPE html>
                 </div>
               </div>
               <div style="text-align: right;">
-                <div style="font-size: 11px; font-weight: 900; color: ${isActive ? '#00ff88' : '#ff9f1c'};">+${z.surge_bonus_percent}% Tarifa</div>
+                <div style="font-size: 11px; font-weight: 900; color: ${isActive ? '#00d97e' : '#ff9f1c'};">+${z.surge_bonus_percent}% Tarifa</div>
                 <div style="font-size: 9px; color: var(--text-muted);">${z.distance_meters}m • ~${z.orders_per_hour} ped/h</div>
               </div>
             </div>
@@ -4989,9 +4989,9 @@ HTML_CONTENT = """<!DOCTYPE html>
       const isAcc = res.decision === 'accept';
       resBox.style.display = 'block';
       resBox.style.background = isAcc ? 'rgba(0,255,136,0.12)' : 'rgba(255,71,87,0.12)';
-      resBox.style.border = `1px solid ${isAcc ? '#00ff88' : '#ff4757'}`;
+      resBox.style.border = `1px solid ${isAcc ? '#00d97e' : '#ff4757'}`;
       resBox.innerHTML = `
-        <strong style="color:${isAcc ? '#00ff88' : '#ff4757'}">${isAcc ? '✔ ACEITAR' : '✖ RECUSAR'}</strong>
+        <strong style="color:${isAcc ? '#00d97e' : '#ff4757'}">${isAcc ? '✔ ACEITAR' : '✖ RECUSAR'}</strong>
         (Confiança: ${(res.confidence*100).toFixed(0)}%) • Ganho: R$ ${res.gain_per_km.toFixed(2)}/km • Motivo: ${res.reason}
       `;
       speak(`Jarvis recomenda ${isAcc ? 'aceitar' : 'recusar'}.`);
@@ -5033,7 +5033,7 @@ HTML_CONTENT = """<!DOCTYPE html>
           </p>
           <div style="text-align: left; background: rgba(255,255,255,0.03); border: 1px solid var(--border); border-radius: 10px; padding: 12px; margin-bottom: 20px; font-size: 12px; line-height: 1.6;">
             <div><strong style="color: #00d2ff;">1. Raio Máximo (km):</strong> Evite viagens distantes que gastam combustível (ex: até 5 km).</div>
-            <div><strong style="color: #00ff88;">2. Valor Mínimo (R$):</strong> Descarta corridas baratas abaixo do seu piso (ex: R$ 15,00).</div>
+            <div><strong style="color: #00d97e;">2. Valor Mínimo (R$):</strong> Descarta corridas baratas abaixo do seu piso (ex: R$ 15,00).</div>
             <div><strong style="color: #ffd700;">3. Multiplicador R$/h:</strong> Garanta mais de R$ 5,00 por km rodado e mire em R$ 45/hora.</div>
           </div>
         `;
@@ -5045,7 +5045,7 @@ HTML_CONTENT = """<!DOCTYPE html>
             Pilotagem 100% segura com fone Bluetooth ou comunicador sem tirar as mãos do guidão:
           </p>
           <div style="text-align: left; background: rgba(255,255,255,0.03); border: 1px solid var(--border); border-radius: 10px; padding: 12px; margin-bottom: 20px; font-size: 12px; line-height: 1.6;">
-            <div><strong style="color: #00ff88;">"Aceitar" / "Sim":</strong> Confirma a corrida recomendada imediatamente.</div>
+            <div><strong style="color: #00d97e;">"Aceitar" / "Sim":</strong> Confirma a corrida recomendada imediatamente.</div>
             <div><strong style="color: #ff4757;">"Recusar" / "Não":</strong> Descarta o pedido e silencia o alerta.</div>
             <div><strong style="color: #00d2ff;">"Ouvir Oferta":</strong> A IA sintetiza restaurante, valor e km no fone.</div>
             <div><strong style="color: #ffd700;">"Modo Foco":</strong> Ativa o display de caracteres gigantes para o sol.</div>
@@ -5295,11 +5295,11 @@ HTML_CONTENT = """<!DOCTYPE html>
             ),
             pData.amount !== undefined && h('div', { key: 'amt', style: { display: 'flex', justifyContent: 'space-between', margin: '3px 0' } }, [
               h('span', { style: { color: 'var(--text-muted)' } }, 'Faturamento Bruto:'),
-              h('strong', { style: { color: '#00ff88' } }, `R$ ${Number(pData.amount).toFixed(2).replace('.', ',')}`)
+              h('strong', { style: { color: '#00d97e' } }, `R$ ${Number(pData.amount).toFixed(2).replace('.', ',')}`)
             ]),
             pData.gross !== undefined && h('div', { key: 'gross', style: { display: 'flex', justifyContent: 'space-between', margin: '3px 0' } }, [
               h('span', { style: { color: 'var(--text-muted)' } }, 'Bruto Acumulado:'),
-              h('strong', { style: { color: '#00ff88' } }, `R$ ${Number(pData.gross).toFixed(2).replace('.', ',')}`)
+              h('strong', { style: { color: '#00d97e' } }, `R$ ${Number(pData.gross).toFixed(2).replace('.', ',')}`)
             ]),
             pData.net_profit !== undefined && h('div', { key: 'net', style: { display: 'flex', justifyContent: 'space-between', margin: '3px 0' } }, [
               h('span', { style: { color: 'var(--text-muted)' } }, 'Lucro Líquido:'),
@@ -5354,7 +5354,7 @@ HTML_CONTENT = """<!DOCTYPE html>
                 h(Tooltip, { key: 'tt', content: h(CustomRechartsTooltip) }),
                 h(Legend, { key: 'leg', wrapperStyle: { paddingTop: '8px', fontSize: '11px' } }),
                 h(ReferenceLine, { key: 'ref', y: 350, stroke: '#ffd700', strokeDasharray: '4 4', label: { value: 'Meta R$ 350', fill: '#ffd700', fontSize: 10, position: 'top' } }),
-                h(Bar, { key: 'b_amt', dataKey: 'amount', name: 'Bruto (R$)', fill: '#00ff88', radius: [4, 4, 0, 0] }),
+                h(Bar, { key: 'b_amt', dataKey: 'amount', name: 'Bruto (R$)', fill: '#00d97e', radius: [4, 4, 0, 0] }),
                 h(Bar, { key: 'b_net', dataKey: 'net_profit', name: 'Líquido (R$)', fill: '#00d2ff', radius: [4, 4, 0, 0] }),
                 h(Bar, { key: 'b_fuel', dataKey: 'fuel_cost', name: 'Combustível (R$)', fill: '#ff4757', radius: [4, 4, 0, 0] })
               ])
@@ -5369,8 +5369,8 @@ HTML_CONTENT = """<!DOCTYPE html>
               h(AreaChart, { data: chartData, margin: { top: 15, right: 10, left: -20, bottom: 5 } }, [
                 h('defs', { key: 'defs' }, [
                   h('linearGradient', { id: 'rechartsGradGross', x1: '0', y1: '0', x2: '0', y2: '1' }, [
-                    h('stop', { offset: '5%', stopColor: '#00ff88', stopOpacity: 0.4 }),
-                    h('stop', { offset: '95%', stopColor: '#00ff88', stopOpacity: 0.0 })
+                    h('stop', { offset: '5%', stopColor: '#00d97e', stopOpacity: 0.4 }),
+                    h('stop', { offset: '95%', stopColor: '#00d97e', stopOpacity: 0.0 })
                   ]),
                   h('linearGradient', { id: 'rechartsGradNet', x1: '0', y1: '0', x2: '0', y2: '1' }, [
                     h('stop', { offset: '5%', stopColor: '#00d2ff', stopOpacity: 0.35 }),
@@ -5382,7 +5382,7 @@ HTML_CONTENT = """<!DOCTYPE html>
                 h(YAxis, { key: 'y', stroke: '#8e95a5', fontSize: 10, tickLine: false, tickFormatter: v => `R$${v}` }),
                 h(Tooltip, { key: 'tt', content: h(CustomRechartsTooltip) }),
                 h(Legend, { key: 'leg', wrapperStyle: { paddingTop: '8px', fontSize: '11px' } }),
-                h(Area, { key: 'a_amt', type: 'monotone', dataKey: 'amount', name: 'Bruto (R$)', stroke: '#00ff88', strokeWidth: 2, fill: 'url(#rechartsGradGross)' }),
+                h(Area, { key: 'a_amt', type: 'monotone', dataKey: 'amount', name: 'Bruto (R$)', stroke: '#00d97e', strokeWidth: 2, fill: 'url(#rechartsGradGross)' }),
                 h(Area, { key: 'a_net', type: 'monotone', dataKey: 'net_profit', name: 'Líquido (R$)', stroke: '#00d2ff', strokeWidth: 2, fill: 'url(#rechartsGradNet)' }),
                 h(ReferenceLine, { key: 'ref', y: 350, stroke: '#ffd700', strokeDasharray: '4 4' })
               ])
@@ -5400,7 +5400,7 @@ HTML_CONTENT = """<!DOCTYPE html>
                 h(Tooltip, { key: 'tt', content: h(CustomRechartsTooltip) }),
                 h(Legend, { key: 'leg', wrapperStyle: { paddingTop: '8px', fontSize: '11px' } }),
                 h(ReferenceLine, { key: 'ref_w', y: 2200, stroke: '#ffd700', strokeDasharray: '4 4', label: { value: 'Meta R$ 2.200', fill: '#ffd700', fontSize: 10, position: 'top' } }),
-                h(Bar, { key: 'b_gross', dataKey: 'gross', name: 'Bruto Semanal', fill: '#00ff88', radius: [4, 4, 0, 0] }),
+                h(Bar, { key: 'b_gross', dataKey: 'gross', name: 'Bruto Semanal', fill: '#00d97e', radius: [4, 4, 0, 0] }),
                 h(Bar, { key: 'b_net_w', dataKey: 'net', name: 'Líquido Semanal', fill: '#00d2ff', radius: [4, 4, 0, 0] }),
                 h(Bar, { key: 'b_fuel_w', dataKey: 'fuel', name: 'Combustível', fill: '#ff4757', radius: [4, 4, 0, 0] })
               ])
@@ -5542,7 +5542,7 @@ HTML_CONTENT = """<!DOCTYPE html>
                 <div style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%;">
                   <div style="font-size: 9px; color: var(--primary); font-weight: 800; margin-bottom: 4px;">R$ ${Math.round(val)}</div>
                   <div style="display: flex; gap: 2px; align-items: flex-end; width: 100%; justify-content: center;">
-                    <div style="width: 45%; height: ${hGross}px; background: #00ff88; border-radius: 4px 4px 0 0;" title="Bruto: R$ ${val}"></div>
+                    <div style="width: 45%; height: ${hGross}px; background: #00d97e; border-radius: 4px 4px 0 0;" title="Bruto: R$ ${val}"></div>
                     <div style="width: 45%; height: ${hNet}px; background: #00d2ff; border-radius: 4px 4px 0 0;" title="Líquido: R$ ${netVal}"></div>
                   </div>
                   <div style="font-size: 10px; color: var(--text-muted); margin-top: 6px;">${lbl}</div>
@@ -5551,7 +5551,7 @@ HTML_CONTENT = """<!DOCTYPE html>
             }).join('')}
           </div>
           <div style="display: flex; justify-content: center; gap: 16px; margin-top: 10px; font-size: 11px;">
-            <div style="display: flex; align-items: center; gap: 6px;"><span style="width: 10px; height: 10px; background: #00ff88; border-radius: 2px;"></span> Faturamento Bruto</div>
+            <div style="display: flex; align-items: center; gap: 6px;"><span style="width: 10px; height: 10px; background: #00d97e; border-radius: 2px;"></span> Faturamento Bruto</div>
             <div style="display: flex; align-items: center; gap: 6px;"><span style="width: 10px; height: 10px; background: #00d2ff; border-radius: 2px;"></span> Lucro Líquido</div>
           </div>
         `;
@@ -5634,14 +5634,14 @@ HTML_CONTENT = """<!DOCTYPE html>
       }
 
       const appBadgeColors = {
-        'iFood': 'background: rgba(234, 29, 44, 0.15); color: #ea1d2c; border: 1px solid #ea1d2c;',
-        'Rappi': 'background: rgba(255, 68, 31, 0.15); color: #ff441f; border: 1px solid #ff441f;',
+        'iFood': 'background: rgba(234, 29, 44, 0.15); color: #f25c5c; border: 1px solid #f25c5c;',
+        'Rappi': 'background: rgba(255, 68, 31, 0.15); color: #f59e0b; border: 1px solid #f59e0b;',
         'Uber': 'background: rgba(255, 255, 255, 0.15); color: #ffffff; border: 1px solid #ffffff;',
         'Uber Direct': 'background: rgba(255, 255, 255, 0.15); color: #ffffff; border: 1px solid #ffffff;',
         '99': 'background: rgba(247, 194, 0, 0.15); color: #f7c200; border: 1px solid #f7c200;',
         '99Food': 'background: rgba(247, 194, 0, 0.15); color: #f7c200; border: 1px solid #f7c200;',
-        'iFood + Rappi': 'background: rgba(0, 255, 136, 0.15); color: #00ff88; border: 1px solid #00ff88;',
-        'Multi-Stack': 'background: rgba(0, 255, 136, 0.15); color: #00ff88; border: 1px solid #00ff88;'
+        'iFood + Rappi': 'background: rgba(0, 255, 136, 0.15); color: #00d97e; border: 1px solid #00d97e;',
+        'Multi-Stack': 'background: rgba(0, 255, 136, 0.15); color: #00d97e; border: 1px solid #00d97e;'
       };
 
       tbody.innerHTML = runs.map(r => {
@@ -5655,7 +5655,7 @@ HTML_CONTENT = """<!DOCTYPE html>
               </span>
             </td>
             <td style="padding: 8px 6px; color: #ffffff; font-weight: 600;">${r.km_driven.toFixed(1)} km</td>
-            <td style="padding: 8px 6px; color: #00ff88; font-weight: 800;" class="tabular">R$ ${r.amount.toFixed(2).replace('.', ',')}</td>
+            <td style="padding: 8px 6px; color: #00d97e; font-weight: 800;" class="tabular">R$ ${r.amount.toFixed(2).replace('.', ',')}</td>
             <td style="padding: 8px 6px; color: #ff4757;" class="tabular">- R$ ${r.fuel_cost.toFixed(2).replace('.', ',')}</td>
             <td style="padding: 8px 6px; color: #00d2ff; font-weight: 800;" class="tabular">R$ ${r.net_profit.toFixed(2).replace('.', ',')}</td>
             <td style="padding: 8px 6px; text-align: right; color: #ffd700; font-weight: 800;" class="tabular">R$ ${r.gain_per_km.toFixed(2).replace('.', ',')}</td>
@@ -5915,8 +5915,8 @@ HTML_CONTENT = """<!DOCTYPE html>
       const baseGross = isDaily ? (cachedEarningsData?.today || 284.50) : (cachedEarningsData?.week || 2012.50);
 
       const appShares = [
-        { name: 'iFood', share: 0.52, color: '#ea1d2c' },
-        { name: 'Rappi', share: 0.24, color: '#ff441f' },
+        { name: 'iFood', share: 0.52, color: '#f25c5c' },
+        { name: 'Rappi', share: 0.24, color: '#f59e0b' },
         { name: 'Uber Direct', share: 0.16, color: '#e0e0e0' },
         { name: '99 Food', share: 0.08, color: '#f7c200' }
       ];

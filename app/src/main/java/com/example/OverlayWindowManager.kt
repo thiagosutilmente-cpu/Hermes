@@ -863,7 +863,7 @@ class OverlayWindowManager private constructor(private val context: Context) {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = dpToPx(6).toFloat()
-                setColor(Color.parseColor("#EA1D2C"))
+                setColor(Color.parseColor("#F25C5C"))
             }
             setPadding(dpToPx(8), dpToPx(3), dpToPx(8), dpToPx(3))
             text = "iFood"
@@ -909,7 +909,7 @@ class OverlayWindowManager private constructor(private val context: Context) {
 
         val tvProfitMain = TextView(context).apply {
             text = "R$ 7,20/km 🟢 BOA"
-            setTextColor(Color.parseColor("#00FF88"))
+            setTextColor(Color.parseColor("#00D97E"))
             textSize = 17f
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
@@ -1750,7 +1750,7 @@ class OverlayWindowManager private constructor(private val context: Context) {
         val (appColor, appName) = when (offer.appName.lowercase()) {
             "uber" -> Pair(Color.parseColor("#000000"), "Uber")
             "99", "99 moto", "99moto" -> Pair(Color.parseColor("#FFB300"), "99 Moto")
-            else -> Pair(Color.parseColor("#EA1D2C"), "iFood")
+            else -> Pair(Color.parseColor("#F25C5C"), "iFood")
         }
         tvOfferAppTag?.apply {
             text = appName

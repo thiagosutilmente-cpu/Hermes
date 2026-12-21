@@ -647,7 +647,7 @@ app.use((req, res) => {
           <meta charset="UTF-8">
           <title>Radar Delivery AI — Express Server</title>
           <style>
-            body { background: #0a0a0f; color: #00ff88; font-family: system-ui; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; margin: 0; }
+            body { background: #0a0a0f; color: #00d97e; font-family: system-ui; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; margin: 0; }
             .card { background: #111118; border: 1px solid rgba(0,255,136,0.3); border-radius: 12px; padding: 24px; max-width: 500px; text-align: center; }
             a { color: #00d2ff; text-decoration: none; font-weight: bold; }
           </style>

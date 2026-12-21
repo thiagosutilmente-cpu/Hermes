@@ -3974,7 +3974,7 @@ T*
 T*
 (                cornerRadius = dpToPx\(6\).toFloat\(\)) Tj
 T*
-(                setColor\(Color.parseColor\("#EA1D2C"\)\)) Tj
+(                setColor\(Color.parseColor\("#F25C5C"\)\)) Tj
 T*
 (            }) Tj
 T*
@@ -4066,7 +4066,7 @@ T*
 T*
 (            text = "R$ 7,20/km ? BOA") Tj
 T*
-(            setTextColor\(Color.parseColor\("#00FF88"\)\)) Tj
+(            setTextColor\(Color.parseColor\("#00D97E"\)\)) Tj
 T*
 (            textSize = 17f) Tj
 T*
@@ -4394,7 +4394,7 @@ T*
 T*
 (                setColor\(Color.parseColor\("#0F1E19"\)\)) Tj
 T*
-(                setStroke\(dpToPx\(1f\), Color.parseColor\("#00FF88"\)\)) Tj
+(                setStroke\(dpToPx\(1f\), Color.parseColor\("#00D97E"\)\)) Tj
 T*
 (            }) Tj
 T*
@@ -4408,7 +4408,7 @@ T*
 T*
 (            text = "? VIVA-VOZ: Diga 'ACEITAR' ou 'RECUSAR'") Tj
 T*
-(            setTextColor\(Color.parseColor\("#00FF88"\)\)) Tj
+(            setTextColor\(Color.parseColor\("#00D97E"\)\)) Tj
 T*
 (            textSize = 10f) Tj
 T*
@@ -5558,7 +5558,7 @@ T*
 T*
 (            "99", "99 moto", "99moto" -> Pair\(Color.parseColor\("#FFB300"\), "99 Moto"\)) Tj
 T*
-(            else -> Pair\(Color.parseColor\("#EA1D2C"\), "iFood"\)) Tj
+(            else -> Pair\(Color.parseColor\("#F25C5C"\), "iFood"\)) Tj
 T*
 (        }) Tj
 T*
@@ -9114,7 +9114,7 @@ T*
 T*
 (                    Icon\(Icons.Default.Terminal, contentDescription = null, tint = Color\(0) Tj
 T*
-(xFF00FF88\), modifier = Modifier.size\(16.dp\)\)) Tj
+(xFF00D97E\), modifier = Modifier.size\(16.dp\)\)) Tj
 T*
 (                    Spacer\(modifier = Modifier.width\(6.dp\)\)) Tj
 T*
@@ -9776,7 +9776,7 @@ T*
 T*
 (                badgeLabel = "? DESVIO M?NIMO \(+280m\)",) Tj
 T*
-(                badgeColor = Color\(0xFF00FF88\),) Tj
+(                badgeColor = Color\(0xFF00D97E\),) Tj
 T*
 (                reason = "As duas coletas distam 450m e entregas distam 280m no mesmo sent) Tj
 T*
@@ -10292,7 +10292,7 @@ T*
 T*
 (                        border = androidx.compose.foundation.BorderStroke\(1.2.dp, Color\(0x) Tj
 T*
-(FFEA1D2C\).copy\(alpha = 0.7f\)\),) Tj
+(FFF25C5C\).copy\(alpha = 0.7f\)\),) Tj
 T*
 (                        modifier = Modifier.fillMaxWidth\(\)) Tj
 T*
@@ -10320,7 +10320,7 @@ T*
 T*
 (                                            .clip\(CircleShape\)) Tj
 T*
-(                                            .background\(Color\(0xFFEA1D2C\)\)) Tj
+(                                            .background\(Color\(0xFFF25C5C\)\)) Tj
 T*
 (                                    \)) Tj
 T*
@@ -10332,7 +10332,7 @@ T*
 T*
 (\(SUPERIOR - 50%\)",) Tj
 T*
-(                                        color = Color\(0xFFEA1D2C\),) Tj
+(                                        color = Color\(0xFFF25C5C\),) Tj
 T*
 (                                        fontSize = 11.sp,) Tj
 T*
@@ -10348,7 +10348,7 @@ T*
 T*
 (cenario.topValue\)}",) Tj
 T*
-(                                    color = Color\(0xFF00FF88\),) Tj
+(                                    color = Color\(0xFF00D97E\),) Tj
 T*
 (                                    fontSize = 14.sp,) Tj
 T*
@@ -10498,7 +10498,7 @@ T*
 T*
 (", currentScenario.netProfit\)}",) Tj
 T*
-(                                    color = Color\(0xFF00FF88\),) Tj
+(                                    color = Color\(0xFF00D97E\),) Tj
 T*
 (                                    fontSize = 11.sp,) Tj
 T*
@@ -10658,7 +10658,7 @@ BT
 T*
 (cenario.bottomValue\)}",) Tj
 T*
-(                                    color = Color\(0xFF00FF88\),) Tj
+(                                    color = Color\(0xFF00D97E\),) Tj
 T*
 (                                    fontSize = 14.sp,) Tj
 T*

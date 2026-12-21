@@ -20,7 +20,7 @@ enum class ProfitThresholdLevel(
     HIGH_PROFIT(
         title = "ALTA RENTABILIDADE 🟢",
         badgeLabel = "LUCRO ALTO",
-        colorHex = "#00FF88",
+        colorHex = "#00D97E",
         bgHex = "#122A1E",
         recommendation = "Excelente corrida! Aceite imediatamente."
     ),

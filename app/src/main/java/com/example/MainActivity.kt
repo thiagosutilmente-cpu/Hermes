@@ -2006,7 +2006,7 @@ fun RadarDeliveryDashboard(
                 onClick = {
                     showEmergencySosDialog = true
                 },
-                containerColor = if (isSosTriggered) RadarDanger else Color(0xFFD50000),
+                containerColor = if (isSosTriggered) RadarDanger else RadarDanger,
                 contentColor = Color.White,
                 modifier = Modifier
                     .testTag("sos_emergency_fab")

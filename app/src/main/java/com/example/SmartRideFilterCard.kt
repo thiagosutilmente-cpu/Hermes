@@ -68,7 +68,7 @@ import kotlin.math.roundToInt
 // Cores táticas com alto contraste (Padrão Big Tech / OLED Night Mode)
 private val DarkCardSurface = Color(0xFF11141C)
 private val DarkCardBorder = Color(0xFF1E2433)
-private val NeonGreenAccent = Color(0xFF00FF88)
+private val NeonGreenAccent = RadarGreenPrimary
 private val CyberCyanAccent = Color(0xFF00E5FF)
 private val MutedLabel = Color(0xFF8C9BAE)
 private val DangerRedAccent = Color(0xFFFF4757)

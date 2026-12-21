@@ -318,7 +318,7 @@ fun RealTimeSpeedSafetyDashboardCard(
                                 .size(54.dp)
                                 .clip(CircleShape)
                                 .background(
-                                    if (isSpeedExceeded) Color(0x33000000) else Color(0x1A00FF88)
+                                    if (isSpeedExceeded) Color(0x33000000) else Color(0x1A00D97E)
                                 )
                                 .border(
                                     width = 1.5.dp,

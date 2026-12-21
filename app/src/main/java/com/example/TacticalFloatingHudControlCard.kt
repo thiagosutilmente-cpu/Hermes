@@ -57,7 +57,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 // Cores táticas
-private val NeonEmerald = Color(0xFF00FF88)
+private val NeonEmerald = RadarGreenPrimary
 private val AlertRed = Color(0xFFFF3366)
 private val CyberCyan = Color(0xFF00E5FF)
 private val DarkCardSurface = Color(0xFF10141D)

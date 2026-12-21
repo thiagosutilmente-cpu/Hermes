@@ -17,7 +17,7 @@ import java.util.UUID
  * Ação tomada pelo entregador (Aceite ou Rejeição).
  */
 enum class DecisionAction(val label: String, val icon: String, val colorHex: Long) {
-    ACCEPTED("Aceita", "✅", 0xFF00FF88),
+    ACCEPTED("Aceita", "✅", 0xFF00D97E),
     DECLINED("Rejeitada", "❌", 0xFFFF4757),
     FAILED("Falha / Erro", "⚠️", 0xFFFF9F43),
     CANCELLED_PARTIAL("Mesclada Cancelada", "⚡", 0xFFFFB800)

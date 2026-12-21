@@ -67,7 +67,7 @@ enum class VpsHealthTier(
     EXCELLENT(
         label = "CONEXÃO EXCELENTE",
         subtitle = "Baixa latência (< 200ms)",
-        primaryColor = Color(0xFF00FF88),
+        primaryColor = RadarGreenPrimary,
         containerBg = Color(0xFF052414)
     ),
     MODERATE(
@@ -344,7 +344,7 @@ fun VpsHealthHudComponent(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text(text = "0ms (Ótimo)", color = Color(0xFF00FF88), fontSize = 8.5.sp)
+                    Text(text = "0ms (Ótimo)", color = RadarGreenPrimary, fontSize = 8.5.sp)
                     Text(text = "200ms", color = Color(0xFFFFB800), fontSize = 8.5.sp)
                     Text(text = "500ms (Gargalo)", color = Color(0xFFFF334B), fontSize = 8.5.sp, fontWeight = FontWeight.Bold)
                 }
@@ -388,7 +388,7 @@ fun VpsHealthHudComponent(
 
                         Text(
                             text = "Liberar",
-                            color = Color(0xFF00FF88),
+                            color = RadarGreenPrimary,
                             fontSize = 9.5.sp,
                             fontWeight = FontWeight.Black,
                             modifier = Modifier

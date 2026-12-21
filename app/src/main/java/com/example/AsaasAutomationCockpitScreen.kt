@@ -75,7 +75,7 @@ import java.util.Locale
 
 private val DarkSurface = Color(0xFF10141E)
 private val DarkSurfaceBorder = Color(0xFF1C2436)
-private val NeonEmerald = Color(0xFF00FF88)
+private val NeonEmerald = RadarGreenPrimary
 private val TikTokCyan = Color(0xFF00F2FE)
 private val AmberGold = Color(0xFFFFB800)
 private val CoralRed = Color(0xFFFF5252)

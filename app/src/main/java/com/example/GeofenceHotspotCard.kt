@@ -115,7 +115,7 @@ fun GeofenceHotspotCard(
                             .scale(if (activeZone != null) pulseScale else 1f)
                             .clip(CircleShape)
                             .background(
-                                if (activeZone != null) Color(0x33FF9F1C) else Color(0x2200FF88)
+                                if (activeZone != null) Color(0x33FF9F1C) else Color(0x2200D97E)
                             )
                             .border(
                                 1.5.dp,
@@ -155,7 +155,7 @@ fun GeofenceHotspotCard(
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(6.dp))
-                        .background(if (activeZone != null) Color(0x33FF9F1C) else Color(0x2200FF88))
+                        .background(if (activeZone != null) Color(0x33FF9F1C) else Color(0x2200D97E))
                         .border(1.dp, if (activeZone != null) RadarAmber else NeonGreen.copy(alpha = 0.5f), RoundedCornerShape(6.dp))
                         .padding(horizontal = 7.dp, vertical = 3.dp)
                 ) {
@@ -351,7 +351,7 @@ fun GeofenceHotspotCard(
                                     Box(
                                         modifier = Modifier
                                             .clip(RoundedCornerShape(4.dp))
-                                            .background(Color(0x3300FF88))
+                                            .background(Color(0x3300D97E))
                                             .clickable { onNavigateToZone(zone) }
                                             .padding(horizontal = 5.dp, vertical = 2.dp)
                                     ) {

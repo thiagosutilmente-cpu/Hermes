@@ -627,7 +627,7 @@ fun HostingerAsaasDiagnosticPanel(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Terminal, contentDescription = null, tint = Color(0xFF00FF88), modifier = Modifier.size(16.dp))
+                    Icon(Icons.Default.Terminal, contentDescription = null, tint = RadarGreenPrimary, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = "CONSOLE DE EVENTOS EM TEMPO REAL (${logs.size})",

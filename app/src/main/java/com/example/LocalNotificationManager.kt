@@ -118,7 +118,7 @@ class LocalNotificationManager(private val context: Context) {
             ).apply {
                 description = "Alertas sonoros imediatos para pedidos com rentabilidade validada"
                 enableLights(true)
-                lightColor = Color.parseColor("#00FF88") // Verde Neon Jarvis
+                lightColor = Color.parseColor("#00D97E") // Verde Neon Jarvis
                 enableVibration(true)
                 vibrationPattern = longArrayOf(0, 150, 100, 150, 100, 250)
                 setSound(soundOfferUri, audioAttributes)
@@ -345,7 +345,7 @@ class LocalNotificationManager(private val context: Context) {
             NotificationSoundType.URGENT_SONAR -> Color.parseColor("#FF9900")
             NotificationSoundType.TURBO_SPRINT -> Color.parseColor("#00E5FF")
             NotificationSoundType.TACTICAL_HORN -> Color.parseColor("#FF0055")
-            else -> Color.parseColor("#00FF88")
+            else -> Color.parseColor("#00D97E")
         }
 
         val builder = NotificationCompat.Builder(context, targetChannelId)
