@@ -72,9 +72,12 @@ class E35ShadowTest {
         val forbidden = listOf("-23.", "-46.", "lat", "lng", "GeoPoint", "orderId", "endere", "rua ", "avenida", "R$")
         for (f in forbidden) assertFalse("registro contém '$f'", dump.contains(f, ignoreCase = true))
         assertFalse(Regex("-?\\d+\\.\\d{3,}").containsMatchIn(dump)) // nenhum número com 3+ casas decimais
-        // Só campos permitidos existem no tipo.
+        // Só campos permitidos existem no tipo. Ignora campos estáticos: o compilador do Compose injeta
+        // `static final int $stable` (metadado de estabilidade) que não é dado do registro.
         assertEquals(setOf("oldVerdict", "newZone", "status", "reason", "agrees"),
-            ShadowRecord::class.java.declaredFields.map { it.name }.toSet())
+            ShadowRecord::class.java.declaredFields
+                .filter { !java.lang.reflect.Modifier.isStatic(it.modifiers) }
+                .map { it.name }.toSet())
     }
 
     // c) chave desligada: zero registro, comportamento idêntico, nenhum efeito
