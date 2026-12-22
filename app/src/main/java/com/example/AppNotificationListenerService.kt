@@ -19,6 +19,10 @@ import kotlinx.coroutines.launch
 import com.example.merge.ActiveRouteHolder
 import com.example.merge.AdvisorOffer
 import com.example.merge.AdvisorResult
+import com.example.merge.AdvisorVerdict
+import com.example.merge.GeoQuality
+import com.example.merge.IntervalOffer
+import com.example.merge.Zone
 import com.example.merge.FlagStore
 import com.example.merge.IntervalEngine
 import com.example.merge.MergeAdvisor
@@ -487,7 +491,23 @@ class AppNotificationListenerService : NotificationListenerService() {
             // Erro ao ler a chave = sombra desligada (kill).
             override fun get(key: String): Boolean? = try { getSharedPreferences("shadow_prefs", MODE_PRIVATE).getBoolean(key, false) } catch (_: Throwable) { true }
         }
-        val result = shadowedAdvisor.advise(AdvisorOffer(orderId, payoutBrl, distanceKm), ActiveRouteHolder.current)
+        val offer = AdvisorOffer(orderId, payoutBrl, distanceKm)
+        val route = ActiveRouteHolder.current
+        val old = shadowedAdvisor.advise(offer, route) // mantém o registro da sombra como log
+        // E4: o veredito do motor novo vale quando há rota + geometria real e a chave não está em kill.
+        // Qualquer erro, kill ou falta de geometria/silêncio => veredito antigo (falha fechada).
+        val result = try {
+            val p = offer.pickup; val d = offer.dropoff
+            if (route != null && route.stops.isNotEmpty() && p != null && d != null && ShadowSwitch.isEnabled(shadowStore)) {
+                val r = IntervalEngine().evaluate(route, IntervalOffer(orderId, p, d, payoutBrl, GeoQuality.ADDRESS, GeoQuality.ADDRESS, offer.readyInMinutes, offer.promisedByMinute))
+                val text = r.reasons.firstOrNull() ?: old.reason
+                when (r.zone) {
+                    Zone.GREEN -> old.copy(verdict = AdvisorVerdict.MESCLAR, reason = text, usedRoute = true)
+                    Zone.YELLOW, Zone.RED -> old.copy(verdict = AdvisorVerdict.RECUSAR, reason = text, usedRoute = true)
+                    Zone.SILENT -> old
+                }
+            } else old
+        } catch (_: Throwable) { old }
         _lastVerdict.value = result
         Log.i(TAG, "Veredito (estimativa): ${result.verdict} | ${result.reason}")
         return result
