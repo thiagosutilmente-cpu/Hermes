@@ -80,6 +80,45 @@ class E35ShadowTest {
                 .map { it.name }.toSet())
     }
 
+    // b2) VALORES gravados em cada decisão (não só o conjunto de campos): fecha o buraco achado na mutação A
+    @Test fun recordedValuesMatchExpectedPerScenario() {
+        val log = ShadowLog(capacity = 1000)
+        val s = shadow(true, log = log)
+        val all = scenarios()
+        for ((o, r) in all) s.advise(o, r)
+        val recs = log.snapshot()
+        assertEquals(all.size, recs.size)
+        var compared = 0
+        val zonesSeen = mutableSetOf<Zone?>()
+        all.forEachIndexed { i, (o, r) ->
+            val rec = recs[i]
+            val real = plain.advise(o, r)
+            assertEquals("oldVerdict #$i", real.verdict, rec.oldVerdict)
+            if (r == null || r.stops.isEmpty() || o.pickup == null || o.dropoff == null) {
+                assertEquals("newZone #$i", Zone.SILENT, rec.newZone)
+                assertEquals("status #$i", ShadowStatus.NO_ROUTE_OR_GEOMETRY, rec.status)
+                assertEquals("reason #$i", "sem_rota_ou_geometria", rec.reason)
+                assertNull("agrees #$i", rec.agrees)
+            } else {
+                compared++
+                val io = IntervalOffer(o.orderId, o.pickup, o.dropoff, o.payoutBrl,
+                    GeoQuality.ADDRESS, GeoQuality.ADDRESS, o.readyInMinutes, o.promisedByMinute)
+                val exp = engine.evaluate(r, io)
+                assertEquals("newZone #$i", exp.zone, rec.newZone)
+                assertEquals("status #$i", ShadowStatus.COMPARED, rec.status)
+                assertEquals("reason #$i", exp.reasons.firstOrNull() ?: "sem_motivo", rec.reason)
+                assertEquals("agrees #$i", (real.verdict == AdvisorVerdict.MESCLAR) == (exp.zone == Zone.GREEN), rec.agrees)
+                zonesSeen += rec.newZone
+            }
+        }
+        assertTrue("cenário deve ter comparações reais", compared > 0)
+        assertTrue("cenário deve cobrir mais de uma zona (senão valor fixo passaria)", zonesSeen.size > 1)
+        // contadores por zona batem com os registros
+        val c = log.counters()
+        assertEquals(recs.count { it.newZone == Zone.RED }, c.red)
+        assertEquals(recs.count { it.newZone == Zone.GREEN }, c.green)
+    }
+
     // c) chave desligada: zero registro, comportamento idêntico, nenhum efeito
     @Test fun switchOffNoRecordAndIdentical() {
         val log = ShadowLog()
