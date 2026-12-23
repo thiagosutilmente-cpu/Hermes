@@ -1,15 +1,21 @@
 {
   "version": 1,
   "plans": {
-    "PRO_WEEKLY": {"price": 25.00},
-    "PRO_MONTHLY": {"price": 99.90},
-    "PRO_ANNUAL": {"price": 497.00}
+    "PRO_WEEKLY": {
+      "price": 9.9
+    },
+    "PRO_MONTHLY": {
+      "price": 29.9
+    },
+    "PRO_ANNUAL": {
+      "price": 59.9
+    }
   },
   "promo": {
     "active": false,
     "plan": "PRO_WEEKLY",
-    "price": 19.90,
-    "label": "Oferta relâmpago",
+    "price": 19.9,
+    "label": "Oferta rel\u00e2mpago",
     "expires_at": "2000-01-01T00:00:00Z"
   },
   "recovery": {

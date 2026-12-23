@@ -19,11 +19,11 @@ logger = logging.getLogger("pricing")
 
 # PISO/TETO RÍGIDOS (nunca abaixo/acima disso, mesmo que o arquivo diga o contrário)
 BOUNDS: Dict[str, tuple] = {
-    "PRO_WEEKLY": (14.90, 35.00),
-    "PRO_MONTHLY": (49.90, 129.90),
-    "PRO_ANNUAL": (349.00, 790.00),
+    "PRO_WEEKLY": (9.90, 35.00),
+    "PRO_MONTHLY": (29.90, 129.90),
+    "PRO_ANNUAL": (59.90, 790.00),
 }
-DEFAULTS: Dict[str, float] = {"PRO_WEEKLY": 25.00, "PRO_MONTHLY": 99.90, "PRO_ANNUAL": 497.00}
+DEFAULTS: Dict[str, float] = {"PRO_WEEKLY": 9.90, "PRO_MONTHLY": 29.90, "PRO_ANNUAL": 59.90}
 DAYS: Dict[str, int] = {"PRO_WEEKLY": 7, "PRO_MONTHLY": 30, "PRO_ANNUAL": 365}
 LABELS: Dict[str, str] = {"PRO_WEEKLY": "Semanal", "PRO_MONTHLY": "Mensal PRO", "PRO_ANNUAL": "Anual VIP"}
 MAX_PROMO_HOURS = 72

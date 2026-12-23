@@ -161,15 +161,15 @@ def _is_configured_secret(val: str) -> bool:
 
 # Catálogo autoritativo de planos no servidor (Zero-Trust: nunca confia no preço enviado pelo cliente)
 SAAS_PLAN_CATALOG = {
-    "PRO_WEEKLY": {"plan_key": "PRO_WEEKLY", "label": "Plano Piloto Semanal", "value": 25.00, "cycle": "WEEKLY", "days": 7},
-    "WEEKLY": {"plan_key": "PRO_WEEKLY", "label": "Plano Piloto Semanal", "value": 25.00, "cycle": "WEEKLY", "days": 7},
-    "SEMANAL": {"plan_key": "PRO_WEEKLY", "label": "Plano Piloto Semanal", "value": 25.00, "cycle": "WEEKLY", "days": 7},
-    "PRO_MONTHLY": {"plan_key": "PRO_MONTHLY", "label": "Plano Pro Mensal", "value": 99.90, "cycle": "MONTHLY", "days": 30},
-    "MONTHLY": {"plan_key": "PRO_MONTHLY", "label": "Plano Pro Mensal", "value": 99.90, "cycle": "MONTHLY", "days": 30},
-    "MENSAL": {"plan_key": "PRO_MONTHLY", "label": "Plano Pro Mensal", "value": 99.90, "cycle": "MONTHLY", "days": 30},
-    "PRO_ANNUAL": {"plan_key": "PRO_ANNUAL", "label": "Plano Pro Anual VIP", "value": 497.00, "cycle": "YEARLY", "days": 365},
-    "ANNUAL": {"plan_key": "PRO_ANNUAL", "label": "Plano Pro Anual VIP", "value": 497.00, "cycle": "YEARLY", "days": 365},
-    "ANUAL": {"plan_key": "PRO_ANNUAL", "label": "Plano Pro Anual VIP", "value": 497.00, "cycle": "YEARLY", "days": 365},
+    "PRO_WEEKLY": {"plan_key": "PRO_WEEKLY", "label": "Plano Piloto Semanal", "value": 9.90, "cycle": "WEEKLY", "days": 7},
+    "WEEKLY": {"plan_key": "PRO_WEEKLY", "label": "Plano Piloto Semanal", "value": 9.90, "cycle": "WEEKLY", "days": 7},
+    "SEMANAL": {"plan_key": "PRO_WEEKLY", "label": "Plano Piloto Semanal", "value": 9.90, "cycle": "WEEKLY", "days": 7},
+    "PRO_MONTHLY": {"plan_key": "PRO_MONTHLY", "label": "Plano Pro Mensal", "value": 29.90, "cycle": "MONTHLY", "days": 30},
+    "MONTHLY": {"plan_key": "PRO_MONTHLY", "label": "Plano Pro Mensal", "value": 29.90, "cycle": "MONTHLY", "days": 30},
+    "MENSAL": {"plan_key": "PRO_MONTHLY", "label": "Plano Pro Mensal", "value": 29.90, "cycle": "MONTHLY", "days": 30},
+    "PRO_ANNUAL": {"plan_key": "PRO_ANNUAL", "label": "Plano Pro Anual VIP", "value": 59.90, "cycle": "YEARLY", "days": 365},
+    "ANNUAL": {"plan_key": "PRO_ANNUAL", "label": "Plano Pro Anual VIP", "value": 59.90, "cycle": "YEARLY", "days": 365},
+    "ANUAL": {"plan_key": "PRO_ANNUAL", "label": "Plano Pro Anual VIP", "value": 59.90, "cycle": "YEARLY", "days": 365},
 }
 
 _CACHED_SIGNING_KEY = ""
@@ -1942,7 +1942,14 @@ def _activate_paid_order(
         if not customer_phone and order_row[2]:
             customer_phone = order_row[2]
     else:
-        if value >= 300.0:
+        _v = round(float(value or 0), 2)
+        if _v in (59.90, 497.00):  # valores exatos (novo lançamento + legado) antes do limiar genérico
+            plan_type, days_granted = "PRO_ANNUAL", 365
+        elif _v in (29.90, 99.90):
+            plan_type, days_granted = "PRO_MONTHLY", 30
+        elif _v in (9.90, 25.00):
+            plan_type, days_granted = "PRO_WEEKLY", 7
+        elif value >= 300.0:
             plan_type, days_granted = "PRO_ANNUAL", 365
         elif value >= 85.0:
             plan_type, days_granted = "PRO_MONTHLY", 30
