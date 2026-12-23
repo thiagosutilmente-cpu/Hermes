@@ -397,6 +397,18 @@ def init_db():
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_trial_device ON trial_grants (device_hash)")
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_trial_uid ON trial_grants (user_uid)")
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_trial_email ON trial_grants (email_hash)")
+    # E5b: estado da primeira mesclagem aceita (tabela nova, migracao idempotente)
+    cursor.execute('''
+        CREATE TABLE IF NOT EXISTS first_merge_accepts (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            device_hash TEXT NOT NULL,
+            user_uid TEXT DEFAULT '',
+            combo_id TEXT DEFAULT '',
+            accepted_at TEXT NOT NULL
+        )
+    ''')
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_fm_device ON first_merge_accepts (device_hash)")
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_fm_uid ON first_merge_accepts (user_uid)")
     conn.commit()
     conn.close()
 
@@ -2654,6 +2666,101 @@ def start_free_trial(data: TrialStartRequest, request: Request):
         "expiresAt": exp_row[0] if exp_row else "",
         "message": "Teste grátis de 7 dias ativado com sucesso!",
     }
+
+# ---------------------------------------------------------
+# E5b: GATILHO DE COBRANCA - PRIMEIRA MESCLAGEM ACEITA (estado no servidor)
+# Contrato: docs/E5_CONTRATO_PRIMEIRA_MESCLAGEM.md. Sem paywall/checkout/valores aqui.
+# ---------------------------------------------------------
+class FirstMergeAcceptRequest(BaseModel):
+    deviceId: str
+    userUid: Optional[str] = ""
+    comboId: Optional[str] = ""
+
+def _sqlite_utc_to_iso(value: Optional[str]) -> Optional[str]:
+    if not value:
+        return None
+    v = str(value).strip().replace(" ", "T")
+    if v.endswith("Z") or "+" in v[10:]:
+        return v
+    return v + "Z"
+
+def _first_merge_state(cursor, dev_hash: str, uid_clean: str) -> Dict[str, Any]:
+    cursor.execute(
+        """
+        SELECT accepted_at FROM first_merge_accepts
+        WHERE (device_hash != '' AND device_hash = ?)
+           OR (user_uid != '' AND user_uid = ?)
+        ORDER BY id ASC LIMIT 1
+        """,
+        (dev_hash, uid_clean)
+    )
+    fm = cursor.fetchone()
+    cursor.execute(
+        """
+        SELECT expires_at, (datetime(expires_at) <= datetime('now')) as is_expired
+        FROM trial_grants
+        WHERE (device_hash != '' AND device_hash = ?)
+           OR (user_uid != '' AND user_uid = ?)
+        ORDER BY id ASC LIMIT 1
+        """,
+        (dev_hash, uid_clean)
+    )
+    tr = cursor.fetchone()
+    accepted = fm is not None
+    expired = bool(tr[1]) if tr else False
+    return {
+        "firstMergeAccepted": accepted,
+        "acceptedAt": _sqlite_utc_to_iso(fm[0]) if fm else None,
+        "trialExpiresAt": _sqlite_utc_to_iso(tr[0]) if tr else None,
+        "chargeDue": bool(accepted or expired),
+    }
+
+@app.get("/api/v1/billing/first-merge/status")
+def get_first_merge_status(request: Request, deviceId: str = "", userUid: str = ""):
+    client_ip = get_client_ip(request)
+    check_rate_limit(f"first_merge_status:{client_ip}", max_requests=30, window_seconds=60)
+    dev_hash = _hash_trial_identifier("dev", deviceId)
+    uid_clean = (userUid or "").strip()[:128]
+    if not dev_hash and not uid_clean:
+        return {"firstMergeAccepted": False, "acceptedAt": None, "trialExpiresAt": None, "chargeDue": False}
+    conn = get_db()
+    try:
+        return _first_merge_state(conn.cursor(), dev_hash, uid_clean)
+    finally:
+        conn.close()
+
+@app.post("/api/v1/billing/first-merge/accept")
+def accept_first_merge(data: FirstMergeAcceptRequest, request: Request):
+    """Idempotente: a 1a aceitacao grava accepted_at; repeticoes devolvem o mesmo estado."""
+    client_ip = get_client_ip(request)
+    check_rate_limit(f"first_merge_accept:{client_ip}", max_requests=20, window_seconds=60)
+    clean_device = (data.deviceId or "").strip()
+    if len(clean_device) < 8:
+        raise HTTPException(status_code=400, detail="Identificador do aparelho invalido.")
+    dev_hash = _hash_trial_identifier("dev", clean_device)
+    uid_clean = (data.userUid or "").strip()[:128]
+    combo = (data.comboId or "").strip()[:128]
+    conn = get_db()
+    try:
+        cursor = conn.cursor()
+        cursor.execute("BEGIN IMMEDIATE")
+        cursor.execute(
+            """
+            SELECT 1 FROM first_merge_accepts
+            WHERE device_hash = ? OR (user_uid != '' AND user_uid = ?) LIMIT 1
+            """,
+            (dev_hash, uid_clean)
+        )
+        if cursor.fetchone() is None:
+            cursor.execute(
+                "INSERT INTO first_merge_accepts (device_hash, user_uid, combo_id, accepted_at) "
+                "VALUES (?, ?, ?, datetime('now'))",
+                (dev_hash, uid_clean, combo)
+            )
+        conn.commit()
+        return _first_merge_state(cursor, dev_hash, uid_clean)
+    finally:
+        conn.close()
 
 @app.get("/api/v1/financial/split/audit")
 def audit_financial_split(request: Request):
