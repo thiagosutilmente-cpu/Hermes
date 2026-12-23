@@ -31,6 +31,7 @@ object GlobalCrashReporter {
     private const val TAG = "GlobalCrashReporter"
     private const val VPS_CRASH_URL = "https://radar.coreclube333.com/api/telemetry/crash"
     private const val LOG_FILENAME = "radar_crash_history.log"
+    private const val PENDING_DIR = "crash_pending"
 
     private val httpClient = OkHttpClient.Builder()
         .connectTimeout(5, TimeUnit.SECONDS)
@@ -58,6 +59,7 @@ object GlobalCrashReporter {
             }
         }
 
+        flushPending(appContext)
         Log.i(TAG, "🛡️ GlobalCrashReporter ativado com telemetria para VPS.")
     }
 
@@ -92,31 +94,59 @@ object GlobalCrashReporter {
             Log.w(TAG, "Falha ao gravar crash local: ${e.message}")
         }
 
-        // 2. Tenta enviar imediatamente para a VPS Hostinger
-        try {
-            val payload = JSONObject().apply {
-                put("timestamp", timestamp)
-                put("device", deviceModel)
-                put("thread", thread.name)
-                put("error_type", throwable.javaClass.name)
-                put("message", errorMessage)
-                put("stack_trace", stackTraceString)
-                put("app_version", "3.1.0 (v30)")
-            }
-
-            val requestBody = payload.toString().toRequestBody("application/json; charset=utf-8".toMediaType())
-            val request = Request.Builder()
-                .url(VPS_CRASH_URL)
-                .post(requestBody)
-                .build()
-
-            // Execução síncrona curta antes do processo morrer
-            val response = httpClient.newCall(request).execute()
-            response.close()
-            Log.i(TAG, "📡 Crash enviado com sucesso para a VPS Hostinger!")
-        } catch (e: Exception) {
-            Log.w(TAG, "VPS indisponível para envio imediato de crash: ${e.message}")
+        // 2. Envia para a VPS. Em thread própria: no thread principal o Android proíbe rede
+        //    (NetworkOnMainThreadException), que era o motivo dos relatórios não chegarem.
+        val payload = JSONObject().apply {
+            put("timestamp", timestamp)
+            put("device", deviceModel)
+            put("thread", thread.name)
+            put("error_type", throwable.javaClass.name)
+            put("message", errorMessage)
+            put("stack_trace", stackTraceString.take(3900))
+            put("app_version", appVersion(context))
         }
+        // Grava pendente ANTES de enviar: se o processo morrer antes do POST, reenvia na próxima abertura.
+        val pending = savePending(context, payload)
+        val sender = Thread {
+            if (postCrash(payload) && pending != null) pending.delete()
+        }
+        sender.isDaemon = true
+        sender.start()
+        try { sender.join(4000) } catch (_: InterruptedException) {}
+    }
+
+    private fun postCrash(payload: JSONObject): Boolean = try {
+        val body = payload.toString().toRequestBody("application/json; charset=utf-8".toMediaType())
+        val request = Request.Builder().url(VPS_CRASH_URL).post(body).build()
+        httpClient.newCall(request).execute().use { it.isSuccessful }
+    } catch (e: Exception) {
+        Log.w(TAG, "VPS indisponível para envio de crash: ${e.message}")
+        false
+    }
+
+    private fun appVersion(context: Context): String = try {
+        val pi = context.packageManager.getPackageInfo(context.packageName, 0)
+        val code = if (Build.VERSION.SDK_INT >= 28) pi.longVersionCode else @Suppress("DEPRECATION") pi.versionCode.toLong()
+        "${pi.versionName} (v$code)"
+    } catch (_: Exception) { "desconhecida" }
+
+    private fun savePending(context: Context, payload: JSONObject): File? = try {
+        val dir = File(context.filesDir, PENDING_DIR).apply { mkdirs() }
+        // mantém no máximo 5 pendentes
+        dir.listFiles()?.sortedBy { it.lastModified() }?.dropLast(4)?.forEach { it.delete() }
+        File(dir, "crash_${System.currentTimeMillis()}.json").also { it.writeText(payload.toString()) }
+    } catch (_: Exception) { null }
+
+    /** Reenvia, fora do thread principal, relatórios que não chegaram (processo morreu ou sem rede). */
+    private fun flushPending(context: Context) {
+        Thread {
+            try {
+                File(context.filesDir, PENDING_DIR).listFiles()?.take(5)?.forEach { f ->
+                    val ok = try { postCrash(JSONObject(f.readText())) } catch (_: Exception) { f.delete(); false }
+                    if (ok) f.delete()
+                }
+            } catch (_: Exception) {}
+        }.apply { isDaemon = true; name = "crash-flush" }.start()
     }
 
     /**

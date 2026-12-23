@@ -85,7 +85,9 @@ data class MergedDeliveryCombo(
     val isCrossCategoryMerge: Boolean = false,
     val primaryCategory: RideDeliveryCategory = primaryOffer.category,
     val secondaryCategory: RideDeliveryCategory = secondaryOffer.category,
-    val hybridChain: HybridChainEvaluation? = null
+    val hybridChain: HybridChainEvaluation? = null,
+    /** E5: true = sequência Coleta1, Coleta2, Entrega2, Entrega1 (LIFO); false = FIFO. */
+    val dropoffSecondFirst: Boolean = false
 )
 
 /**
@@ -640,6 +642,7 @@ class DeepOrderPoolMergingEngine private constructor(private val context: Contex
             netProfitPerHour = Math.round(netProfitPerHour * 100.0) / 100.0,
             slaSafetyScore = slaScore,
             executionSteps = steps,
+            dropoffSecondFirst = isSequenceBFaster,
             recommendationReason = reason,
             isDiamondDeal = isDiamond,
             corridorAlignmentDeg = angularDiff,

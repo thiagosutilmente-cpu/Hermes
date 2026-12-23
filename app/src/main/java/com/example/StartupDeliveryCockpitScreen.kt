@@ -528,7 +528,7 @@ fun StartupDeliveryCockpitScreen(
                             topHeroCombo = topHeroCombo,
                             onAcceptHeroCombo = { combo ->
                                 handleAcceptCombo(combo)
-                                executeComboQuickSwitch(context, combo)
+                                MergedRouteLauncher.onComboAccepted(context, combo)
                             },
                             onDismissHeroCombo = { combo ->
                                 poolEngine.dismissCombo(combo.id)

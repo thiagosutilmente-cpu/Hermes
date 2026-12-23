@@ -401,7 +401,7 @@ fun DeepOrderPoolCockpitCard(
                             onAcceptCombo = {
                                 SmartMergeIntelligenceManager.recordCorridorObservation(context, combo.corridorLabel)
                                 onComboAccepted?.invoke(combo)
-                                executeComboQuickSwitch(context, combo)
+                                MergedRouteLauncher.onComboAccepted(context, combo)
                             },
                             onDismissCombo = {
                                 poolEngine.dismissCombo(combo.id)
