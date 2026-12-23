@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "plans": {
+    "PRO_WEEKLY": {"price": 25.00},
+    "PRO_MONTHLY": {"price": 99.90},
+    "PRO_ANNUAL": {"price": 497.00}
+  },
+  "promo": {
+    "active": false,
+    "plan": "PRO_WEEKLY",
+    "price": 19.90,
+    "label": "Oferta relâmpago",
+    "expires_at": "2000-01-01T00:00:00Z"
+  },
+  "recovery": {
+    "enabled": true,
+    "discount_pct": 10,
+    "valid_hours": 12
+  }
+}

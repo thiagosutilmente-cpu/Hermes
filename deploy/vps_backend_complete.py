@@ -21,6 +21,7 @@
 # ==============================================================================
 
 import os
+import re
 import sys
 
 # Garante acesso aos módulos auxiliares independentemente do diretório de execução
@@ -166,9 +167,9 @@ SAAS_PLAN_CATALOG = {
     "PRO_MONTHLY": {"plan_key": "PRO_MONTHLY", "label": "Plano Pro Mensal", "value": 99.90, "cycle": "MONTHLY", "days": 30},
     "MONTHLY": {"plan_key": "PRO_MONTHLY", "label": "Plano Pro Mensal", "value": 99.90, "cycle": "MONTHLY", "days": 30},
     "MENSAL": {"plan_key": "PRO_MONTHLY", "label": "Plano Pro Mensal", "value": 99.90, "cycle": "MONTHLY", "days": 30},
-    "PRO_ANNUAL": {"plan_key": "PRO_ANNUAL", "label": "Plano Pro Anual VIP", "value": 650.00, "cycle": "YEARLY", "days": 365},
-    "ANNUAL": {"plan_key": "PRO_ANNUAL", "label": "Plano Pro Anual VIP", "value": 650.00, "cycle": "YEARLY", "days": 365},
-    "ANUAL": {"plan_key": "PRO_ANNUAL", "label": "Plano Pro Anual VIP", "value": 650.00, "cycle": "YEARLY", "days": 365},
+    "PRO_ANNUAL": {"plan_key": "PRO_ANNUAL", "label": "Plano Pro Anual VIP", "value": 497.00, "cycle": "YEARLY", "days": 365},
+    "ANNUAL": {"plan_key": "PRO_ANNUAL", "label": "Plano Pro Anual VIP", "value": 497.00, "cycle": "YEARLY", "days": 365},
+    "ANUAL": {"plan_key": "PRO_ANNUAL", "label": "Plano Pro Anual VIP", "value": 497.00, "cycle": "YEARLY", "days": 365},
 }
 
 _CACHED_SIGNING_KEY = ""
@@ -394,6 +395,10 @@ def init_db():
             expires_at TEXT NOT NULL
         )
     ''')
+    try:
+        cursor.execute("ALTER TABLE trial_grants ADD COLUMN phone TEXT DEFAULT ''")
+    except Exception:
+        pass
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_trial_device ON trial_grants (device_hash)")
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_trial_uid ON trial_grants (user_uid)")
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_trial_email ON trial_grants (email_hash)")
@@ -711,6 +716,14 @@ def send_evolution_whatsapp(phone: str, message: str) -> bool:
         print(f"[ERRO WHATSAPP] Falha ao enviar para {clean_phone}: {e}")
         return False
 
+# Telemetria anônima de falhas do app Android (módulo isolado, LGPD-safe)
+import app_telemetry
+app.include_router(app_telemetry.router)
+
+# Muse Studio mobile (/studio-muse): prompt -> vídeo do Meta Muse -> fila -> Reels + Shorts (módulo isolado, token privado)
+import muse_inbox
+app.include_router(muse_inbox.router)
+
 @app.get("/health")
 @app.get("/api/ping")
 def health_check():
@@ -772,6 +785,15 @@ def get_app_version():
         "forceUpdate": False
     }
 
+@app.get("/api/pricing")
+def get_public_pricing():
+    """Preços vigentes (base + oferta relâmpago ativa) lidos de pricing_config.json com piso/teto rígidos."""
+    try:
+        import pricing as _pricing
+        return _pricing.public()
+    except Exception:
+        return {"plans": {}, "promo": {"active": False}}
+
 @app.get("/api/public-config")
 def get_public_config():
     """Retorna configuração pública não-sensível para a landing page."""
@@ -780,13 +802,39 @@ def get_public_config():
         if len(OWNER_PERSONAL_PHONE) >= 10 and OWNER_PERSONAL_PHONE != "5511999999999"
         else ""
     )
+    _px = re.sub(r"\D", "", os.getenv("META_PIXEL_ID", ""))
+    try:
+        _hv = int(os.path.getmtime("/var/www/html/assets/video/reel_antianuncio.mp4"))
+    except OSError:
+        _hv = 0
     return {
         "versionCode": 31,
         "versionName": "3.2.0",
         "apkUrl": APK_DOWNLOAD_URL,
         "supportWhatsapp": valid_support,
-        "asaasReady": _is_asaas_configured()
+        "asaasReady": _is_asaas_configured(),
+        "metaPixelId": _px if 5 <= len(_px) <= 20 else "",  # vazio = landing NÃO injeta fbq
+        "heroVideoVersion": _hv,
     }
+
+class FunnelEventRequest(BaseModel):
+    event: str
+    sessionId: str
+    plan: Optional[str] = ""
+    source: Optional[str] = ""
+
+@app.post("/api/funnel/event")
+def funnel_event(data: FunnelEventRequest, request: Request):
+    """Medição própria de funil da landing (sem PII, sem IP). Eventos fora da lista são ignorados."""
+    check_rate_limit(f"funnel:{get_client_ip(request)}", max_requests=120, window_seconds=60)
+    import funnel_engine
+    conn = sqlite3.connect("jarvis_core.db", timeout=10.0)
+    try:
+        funnel_engine.init_tables(conn)
+        stored = funnel_engine.record(conn, data.event, data.sessionId, data.plan or "", data.source or "")
+    finally:
+        conn.close()
+    return {"ok": True, "stored": stored}
 
 @app.get("/download")
 @app.get("/download/apk")
@@ -1894,7 +1942,7 @@ def _activate_paid_order(
         if not customer_phone and order_row[2]:
             customer_phone = order_row[2]
     else:
-        if value >= 600.0:
+        if value >= 300.0:
             plan_type, days_granted = "PRO_ANNUAL", 365
         elif value >= 85.0:
             plan_type, days_granted = "PRO_MONTHLY", 30
@@ -2051,11 +2099,21 @@ class CreatePixCheckoutRequest(BaseModel):
     plan: Optional[str] = "PRO_WEEKLY"
     recurrent: Optional[bool] = False
     billingType: Optional[str] = "PIX"
+    ref: Optional[str] = ""  # código de indicação (?ref=CODIGO da landing)
 
 def _execute_real_asaas_pix_checkout(data: CreatePixCheckoutRequest) -> Dict[str, Any]:
     plan_spec = _resolve_plan_spec(data.plan)
-    amount = float(plan_spec["value"])
     plan_key = plan_spec["plan_key"]
+    amount = float(plan_spec["value"])  # preço oficial (fallback)
+    try:  # Preço Dinâmico Seguro: pricing_config.json com piso/teto rígidos (pricing.py)
+        import pricing as _pricing
+        _pc = get_db()
+        try:
+            amount = _pricing.effective_price(plan_key, data.phone or "", _pc)
+        finally:
+            _pc.close()
+    except Exception as _exc:
+        print(f"[pricing] indisponível, usando preço oficial: {type(_exc).__name__}", flush=True)
     days_granted = int(plan_spec["days"])
     due_date = (datetime.date.today() + datetime.timedelta(days=1)).isoformat()
     requested_billing = (data.billingType or "PIX").strip().upper()
@@ -2170,6 +2228,18 @@ def _execute_real_asaas_pix_checkout(data: CreatePixCheckoutRequest) -> Dict[str
     conn.commit()
     conn.close()
 
+    if (data.ref or "").strip():
+        try:  # indicação: falha aqui jamais pode derrubar o PIX
+            import referral_engine
+            _rc = sqlite3.connect("jarvis_core.db", timeout=30.0, isolation_level=None)
+            try:
+                referral_engine.init_tables(_rc)
+                referral_engine.attach(_rc, data.ref, customer_id, data.phone or "")
+            finally:
+                _rc.close()
+        except Exception as exc:
+            print(f"[REFERRAL] attach falhou (checkout segue normal): {exc}", flush=True)
+
     valor_br = f"R$ {amount:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
     return {
         "success": True,
@@ -2189,6 +2259,30 @@ def _execute_real_asaas_pix_checkout(data: CreatePixCheckoutRequest) -> Dict[str
         "statusToken": status_token,
         "status": "PENDING"
     }
+
+@app.get("/api/referral/me")
+def get_my_referral(request: Request):
+    """Código, link e QR de indicação do PRÓPRIO assinante. Sem parâmetro de id: a identidade vem do token (sem IDOR)."""
+    check_rate_limit(f"referral_me:{get_client_ip(request)}", max_requests=30, window_seconds=60)
+    caller = resolve_bearer_user_or_admin(request, required=True)
+    if caller["is_admin"] or not caller.get("customer_id"):
+        raise HTTPException(status_code=403, detail="Somente assinantes possuem código de indicação.")
+    import referral_engine
+    conn = sqlite3.connect("jarvis_core.db", timeout=30.0, isolation_level=None)
+    try:
+        referral_engine.init_tables(conn)
+        try:
+            code = referral_engine.get_or_create_code(conn, caller["customer_id"])
+        except PermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc))
+        link = referral_engine.referral_link(code)
+        return {
+            "success": True, "code": code, "link": link, "qrSvg": referral_engine.qr_svg(link),
+            "stats": referral_engine.stats(conn, caller["customer_id"]),
+            "rules": "Bônus liberado quando o indicado paga o PIX e completa 7 dias sem cancelar. Semanal +3 dias, Mensal +7, Anual +30.",
+        }
+    finally:
+        conn.close()
 
 @app.post("/api/create-pix")
 async def create_real_pix(data: CreatePixCheckoutRequest, request: Request):
@@ -2553,6 +2647,13 @@ class TrialStartRequest(BaseModel):
     deviceId: str
     userUid: Optional[str] = ""
     email: Optional[str] = ""
+    phone: Optional[str] = ""  # WhatsApp opcional (opt-in) para lembretes do teste; sem ele não há follow-up
+
+def _clean_optional_phone(raw: Optional[str]) -> str:
+    digits = "".join(ch for ch in str(raw or "") if ch.isdigit())
+    if len(digits) in (10, 11):
+        digits = "55" + digits
+    return digits if 12 <= len(digits) <= 13 else ""
 
 def _hash_trial_identifier(prefix: str, raw_value: str) -> str:
     clean = (raw_value or "").strip().lower()
@@ -2647,10 +2748,10 @@ def start_free_trial(data: TrialStartRequest, request: Request):
 
     cursor.execute(
         """
-        INSERT INTO trial_grants (device_hash, user_uid, email_hash, expires_at)
-        VALUES (?, ?, ?, datetime('now', '+7 days'))
+        INSERT INTO trial_grants (device_hash, user_uid, email_hash, expires_at, phone)
+        VALUES (?, ?, ?, datetime('now', '+7 days'), ?)
         """,
-        (dev_hash, uid_clean, email_hash)
+        (dev_hash, uid_clean, email_hash, _clean_optional_phone(data.phone))
     )
     row_id = cursor.lastrowid
     cursor.execute("SELECT expires_at FROM trial_grants WHERE id = ?", (row_id,))
@@ -2714,6 +2815,34 @@ def _first_merge_state(cursor, dev_hash: str, uid_clean: str) -> Dict[str, Any]:
         "trialExpiresAt": _sqlite_utc_to_iso(tr[0]) if tr else None,
         "chargeDue": bool(accepted or expired),
     }
+
+# E6b: PAYWALL. Gratis ate a 1a mesclagem aceita OU 7 dias do primeiro uso (o que vier primeiro).
+# Estado 100% no servidor (first_merge_accepts + trial_grants). PRO/admin nunca bloqueiam.
+# Sem deviceId/userUid na requisicao (APK antigo) = comportamento legado, sem bloqueio.
+def enforce_paywall(request: Request, device_id: Optional[str], user_uid: Optional[str], is_pro: bool) -> None:
+    if is_pro:
+        return
+    dev = (device_id or request.headers.get("X-Device-Id", "") or "").strip()
+    uid = (user_uid or request.headers.get("X-User-Uid", "") or "").strip()[:128]
+    dev_hash = _hash_trial_identifier("dev", dev)
+    if not dev_hash and not uid:
+        return
+    conn = get_db()
+    try:
+        st = _first_merge_state(conn.cursor(), dev_hash, uid)
+    finally:
+        conn.close()
+    if st["chargeDue"]:
+        raise HTTPException(status_code=402, detail={
+            "error": "PAYWALL",
+            "code": "paywall_required",
+            "paywall": True,
+            "reason": "first_merge_accepted" if st["firstMergeAccepted"] else "trial_7d_expired",
+            "firstMergeAccepted": st["firstMergeAccepted"],
+            "acceptedAt": st["acceptedAt"],
+            "trialExpiresAt": st["trialExpiresAt"],
+            "message": "Seu periodo gratis terminou. Assine o Radar Coordinator para continuar usando.",
+        })
 
 @app.get("/api/v1/billing/first-merge/status")
 def get_first_merge_status(request: Request, deviceId: str = "", userUid: str = ""):
@@ -2790,6 +2919,8 @@ def audit_financial_split(request: Request):
 # ---------------------------------------------------------
 class RideAnalysisRequest(BaseModel):
     user_id: Optional[str] = ""
+    deviceId: Optional[str] = ""   # E6b: identifica o aparelho para o paywall (estado no servidor)
+    userUid: Optional[str] = ""
     notification_text: str  # Ex: "iFood: Nova entrega R$ 6,00 - Distância: 9.5 km"
 
 class EnxameRequest(BaseModel):
@@ -2885,6 +3016,7 @@ async def analyze_ride(data: RideAnalysisRequest, request: Request):
     client_ip = get_client_ip(request)
     check_rate_limit(f"analyze_ride:{client_ip}", max_requests=30, window_seconds=60)
     caller = resolve_bearer_user_or_admin(request, required=True)
+    enforce_paywall(request, data.deviceId, data.userUid, caller["is_pro"])
     quota_uid = caller["customer_id"] or f"user:{client_ip}"
     plan_tier = enforce_ai_quota_and_log(
         quota_uid,
@@ -3159,6 +3291,29 @@ async def get_whatsapp_leads(request: Request):
     return {"success": True, "total_leads": len(leads), "leads": leads}
 
 @app.post("/webhook/whatsapp/lead")
+def _run_owner_command(phone: str, text: str) -> Dict[str, Any]:
+    """Executa !status/!auditoria/!gerar-video/!boletim. Chamado só com remetente=OWNER e webhook autenticado."""
+    import owner_commands
+    reply_fn = lambda t: send_evolution_whatsapp(phone, t)
+    conn = sqlite3.connect("jarvis_core.db", timeout=30.0, isolation_level=None)
+    try:
+        flags = {
+            "whatsapp_open": _evolution_is_open(),
+            "webhook_secret": _is_configured_secret(EVOLUTION_WEBHOOK_SECRET),
+            "asaas_secret": _is_configured_secret(ASAAS_WEBHOOK_SECRET),
+            "fal_off": os.getenv("FAL_MAX_DAILY_VIDEOS", "").strip() == "0",
+        }
+
+        def _render():
+            import auto_reels_factory
+            return auto_reels_factory.render_antianuncio_reel()
+
+        answer = owner_commands.handle(text, conn, flags=flags, reply=reply_fn, render_fn=_render)
+    finally:
+        conn.close()
+    sent = reply_fn(answer)
+    return {"success": True, "owner_command": True, "evolution_dispatched": sent}
+
 @app.post("/webhook/evolution")
 async def handle_whatsapp_lead_webhook(request: Request):
     """
@@ -3185,8 +3340,13 @@ async def handle_whatsapp_lead_webhook(request: Request):
         if not hmac.compare_digest(str(payload.get("apikey")).strip(), EVOLUTION_API_KEY):
             raise HTTPException(status_code=401, detail="API Key do webhook Evolution inválida.")
 
+    # Autenticado = segredo do webhook configurado e conferido, ou apikey do payload conferida acima.
+    wa_authenticated = _is_configured_secret(EVOLUTION_WEBHOOK_SECRET) or (
+        bool(payload.get("apikey")) and _is_configured_secret(EVOLUTION_API_KEY))
+    from_me = False
     phone = ""
     message_text = ""
+    scene_node = None  # nó da mensagem com vídeo (para o truque #cena do dono)
 
     # Formato 2: Evento oficial Evolution API v2 (messages.upsert)
     event_name = str(payload.get("event", "")).lower()
@@ -3197,9 +3357,8 @@ async def handle_whatsapp_lead_webhook(request: Request):
         data_node = payload.get("data") or {}
         key_node = data_node.get("key") or {}
 
-        # Proteção contra loop: nunca responder mensagens enviadas pelo próprio dono
-        if key_node.get("fromMe", False):
-            return {"success": True, "ignored": True, "reason": "fromMe_ignored"}
+        # Proteção contra loop: mensagens do próprio número são ignoradas (exceto comando "!" do dono no self-chat, tratado abaixo)
+        from_me = bool(key_node.get("fromMe", False))
 
         remote_jid = str(key_node.get("remoteJid", ""))
         if not remote_jid or "@g.us" in remote_jid or "status@broadcast" in remote_jid:
@@ -3207,6 +3366,7 @@ async def handle_whatsapp_lead_webhook(request: Request):
 
         phone = "".join(filter(str.isdigit, remote_jid.split("@")[0]))
         msg_obj = data_node.get("message") or {}
+        scene_node = data_node
         message_text = (
             msg_obj.get("conversation")
             or (msg_obj.get("extendedTextMessage") or {}).get("text")
@@ -3222,6 +3382,63 @@ async def handle_whatsapp_lead_webhook(request: Request):
 
     if not phone or not message_text:
         return {"success": True, "ignored": True, "reason": "empty_phone_or_text"}
+
+    import owner_commands
+    # Truque WhatsApp -> Cenário: vídeo do DONO com legenda "#cena" / "!cena" vira b-roll do Estúdio Viral
+    try:
+        import scene_inbox
+        if (scene_node is not None and scene_inbox.is_scene_caption(message_text) and scene_inbox.video_message(scene_node)
+                and OWNER_PERSONAL_PHONE and owner_commands.is_owner(phone, OWNER_PERSONAL_PHONE)):
+            if not wa_authenticated:
+                print("[CENA] ignorado: webhook sem autenticação (configure EVOLUTION_WEBHOOK_SECRET).", flush=True)
+                return {"success": True, "ignored": True, "reason": "scene_requires_authenticated_webhook"}
+
+            def _save_scene_bg(node=scene_node, to=phone):
+                try:
+                    res = scene_inbox.save_scene(node, EVOLUTION_API_URL, EVOLUTION_API_KEY, INSTANCE_NAME)
+                    print(f"[CENA] salva {os.path.basename(res['path'])} ({res['seconds']}s)", flush=True)
+                    send_evolution_whatsapp(to, scene_inbox.REPLY_OK)
+                except Exception as exc:
+                    print(f"[CENA] falhou: {type(exc).__name__}: {exc}", flush=True)
+                    send_evolution_whatsapp(to, f"⚠️ Não consegui salvar essa cena: {str(exc)[:120]}. Manda de novo com #cena na legenda.")
+            threading.Thread(target=_save_scene_bg, daemon=True).start()
+            return {"success": True, "scene_saving": True}
+    except Exception as exc:
+        print(f"[CENA] erro no gancho: {exc}", flush=True)
+    # Muse: dono manda exatamente "prompt"/"proximo"/"próximo"/"novo prompt" -> 2 mensagens limpas com o próximo prompt (anti-loop em muse_inbox)
+    try:
+        if muse_inbox.is_prompt_command(message_text) and OWNER_PERSONAL_PHONE and owner_commands.is_owner(phone, OWNER_PERSONAL_PHONE):
+            if muse_inbox.handle_owner_prompt_command(message_text, True, wa_authenticated):
+                return {"success": True, "muse_prompt": True}
+            return {"success": True, "ignored": True, "reason": "muse_prompt_not_accepted"}
+    except Exception as exc:
+        print(f"[MUSE] comando prompt falhou: {type(exc).__name__}", flush=True)
+    _is_owner_cmd = (
+        bool(OWNER_PERSONAL_PHONE) and message_text.startswith("!")
+        and owner_commands.is_owner(phone, OWNER_PERSONAL_PHONE)
+    )
+    if from_me and not _is_owner_cmd:
+        return {"success": True, "ignored": True, "reason": "fromMe_ignored"}
+    if _is_owner_cmd:
+        if not wa_authenticated:
+            print("[OWNER CMD] ignorado: webhook sem autenticação (configure EVOLUTION_WEBHOOK_SECRET).", flush=True)
+            return {"success": True, "ignored": True, "reason": "owner_cmd_requires_authenticated_webhook"}
+        return _run_owner_command(phone, message_text)
+
+    # Opt-out (PARAR/SAIR): respeita na hora, para lembretes de PIX/trial e a IA de vendas
+    try:
+        import retention_engine
+        _oc = sqlite3.connect("jarvis_core.db", timeout=30.0)
+        retention_engine.init_tables(_oc)
+        _opted = retention_engine.register_optout_if_requested(_oc, phone, message_text)
+        if not _opted:
+            retention_engine.register_inbound(_oc, phone)  # consentimento: a pessoa falou com a gente
+        _oc.close()
+        if _opted:
+            send_evolution_whatsapp(phone, "Pronto, parceiro. Não te mando mais mensagens automáticas. Se precisar, é só chamar. 🏍️")
+            return {"success": True, "ignored": True, "reason": "opt_out_registered"}
+    except Exception as exc:
+        print(f"[RETENTION] opt-out check falhou: {exc}", flush=True)
 
     if not WhatsAppMarketingEngine.is_auto_reply_active():
         return {"success": False, "ignored": True, "reason": "auto_reply_disabled"}
@@ -3567,6 +3784,11 @@ def _meta_comment_poller_loop():
         try:
             if hasattr(MetaOrganicEngine, "poll_recent_comments_and_reply"):
                 res = MetaOrganicEngine.poll_recent_comments_and_reply()
+                try:
+                    import loop_health
+                    loop_health.beat("meta_poller", f"replied={res.get('replied', 0)} posts={res.get('checked_posts', 0)} comments={res.get('checked_comments', 0)} err={len(res.get('errors') or [])}")
+                except Exception:
+                    pass
                 if res.get("replied", 0) > 0:
                     print(f"[META POLLER] {res['replied']} comentário(s) respondido(s) automaticamente com Direct!", flush=True)
         except Exception as exc:
@@ -3587,6 +3809,153 @@ async def start_meta_comment_poller():
     _META_COMMENT_POLLER_STARTED = True
     t = threading.Thread(target=_meta_comment_poller_loop, name="meta-comment-poller", daemon=True)
     t.start()
+
+
+_RETENTION_STARTED = False
+
+
+# ------------------------------------------------------------------ reconexão do WhatsApp (link temporário)
+def make_whatsapp_connect_token(ttl_seconds: int = 900) -> str:
+    exp = str(int(time.time()) + int(ttl_seconds))
+    sig = hmac.new(get_server_signing_key().encode(), f"wa-connect:{exp}".encode(), hashlib.sha256).hexdigest()[:40]
+    return f"{exp}.{sig}"
+
+
+def _verify_whatsapp_connect_token(token: str) -> bool:
+    try:
+        exp, sig = (token or "").split(".", 1)
+        if int(exp) < time.time():
+            return False
+        good = hmac.new(get_server_signing_key().encode(), f"wa-connect:{exp}".encode(), hashlib.sha256).hexdigest()[:40]
+        return hmac.compare_digest(sig, good)
+    except Exception:
+        return False
+
+
+@app.get("/api/whatsapp/connect", response_class=HTMLResponse)
+def whatsapp_connect_page(request: Request, t: str = "", number: str = ""):
+    """Página temporária (link assinado, 15 min) para reconectar o WhatsApp: QR ou código de pareamento. Não expõe chaves."""
+    import html as _html
+    check_rate_limit(f"wa_connect:{get_client_ip(request)}", max_requests=40, window_seconds=60)
+    if not _verify_whatsapp_connect_token(t):
+        raise HTTPException(status_code=403, detail="Link inválido ou expirado.")
+    safe_t = _html.escape(t, quote=True)
+    head = ("<meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>"
+            "<style>body{font-family:sans-serif;background:#0b1f3a;color:#fff;text-align:center;padding:20px}"
+            "img{background:#fff;padding:12px;border-radius:12px;max-width:90%}input,button{font-size:18px;padding:10px;margin:6px}"
+            ".code{font-size:40px;letter-spacing:6px;font-weight:700;color:#39e58c}</style>")
+    if _evolution_is_open():
+        return HTMLResponse(f"<html><head>{head}</head><body><h2>WhatsApp conectado ✅</h2><p>Pode fechar esta página.</p></body></html>")
+    digits = "".join(ch for ch in number if ch.isdigit())
+    if not 10 <= len(digits) <= 13:
+        digits = OWNER_PERSONAL_PHONE  # sempre informa o número: sem ele a Evolution reinicia a sessão sem código de pareamento
+    params = {"number": digits} if 10 <= len(digits) <= 13 else {}
+    try:
+        r = requests.get(f"{EVOLUTION_API_URL}/instance/connect/{INSTANCE_NAME}", params=params,
+                         headers={"apikey": EVOLUTION_API_KEY}, timeout=20)
+        info = r.json() if r.status_code == 200 else {}
+    except Exception:
+        info = {}
+    b64, pair = str(info.get("base64") or ""), str(info.get("pairingCode") or "")
+    refresh = "<meta http-equiv='refresh' content='30'>"
+    body = "<h2>Conectar WhatsApp do Radar</h2>"
+    if pair:
+        shown = _html.escape(pair[:4] + "-" + pair[4:]) if len(pair) == 8 else _html.escape(pair)
+        body += (f"<p><b>Neste celular</b>: WhatsApp &gt; Configurações &gt; Aparelhos conectados &gt; Conectar um aparelho &gt; "
+                 f"<b>Conectar com número de telefone</b> e digite:</p><div class='code'>{shown}</div>"
+                 f"<p>O código muda a cada ~30s. Se der erro, recarregue esta página e use o mais novo.</p>")
+    if b64.startswith("data:image"):
+        body += f"<p>Ou escaneie com OUTRO aparelho:</p><img src='{_html.escape(b64, quote=True)}'>"
+    elif not pair:
+        body += "<p>Gerando QR... a página atualiza sozinha.</p>"
+    body += (f"<hr><p>Só tem este celular? Digite o número do WhatsApp (com DDD) que vai ser o do Radar para receber um código:</p>"
+             f"<form method='get'><input type='hidden' name='t' value='{safe_t}'>"
+             f"<input name='number' inputmode='numeric' placeholder='47999999999'><button>Gerar código</button></form>")
+    return HTMLResponse(f"<html><head>{head}{refresh}</head><body>{body}</body></html>")
+
+
+def _evolution_is_open() -> bool:
+    """True só se a sessão do WhatsApp (Evolution) está conectada. Evita queimar tentativas com canal caído."""
+    try:
+        r = requests.get(
+            f"{EVOLUTION_API_URL}/instance/connectionState/{INSTANCE_NAME}",
+            headers={"apikey": EVOLUTION_API_KEY}, timeout=8,
+        )
+        data = r.json() if r.status_code == 200 else {}
+        state = (data.get("instance") or {}).get("state") or data.get("state") or ""
+        return str(state).lower() == "open"
+    except Exception:
+        return False
+
+
+def _retention_loop():
+    import retention_engine
+    interval = max(30, int(os.getenv("RETENTION_INTERVAL_SECONDS", "60") or "60"))
+    time.sleep(20)
+    while True:
+        try:
+            wa_open = _evolution_is_open()
+            try:
+                import loop_health
+                loop_health.beat("retention", "wa_open" if wa_open else "wa_closed")
+            except Exception:
+                pass
+            try:  # indicações + boletins não dependem do toggle de recuperação
+                import referral_engine, owner_commands
+                rc = sqlite3.connect("jarvis_core.db", timeout=30.0, isolation_level=None)
+                try:
+                    referral_engine.init_tables(rc)
+                    referral_engine.reconcile_paid(rc)
+                    sw = referral_engine.sweep(rc, notify=send_evolution_whatsapp if wa_open else None)
+                    if sw["rewarded"] or sw["voided"]:
+                        print(f"[REFERRAL] sweep: {sw}", flush=True)
+                    owner_commands.maybe_send_bulletin(rc, send_evolution_whatsapp, OWNER_PERSONAL_PHONE, wa_open)
+                finally:
+                    rc.close()
+            except Exception as exc:
+                print(f"[REFERRAL/BOLETIM] Aviso: {exc}", flush=True)
+            if not wa_open:
+                pass  # WhatsApp desconectado: pausa o ciclo (nenhuma tentativa é consumida)
+            elif WhatsAppPixRecoveryEngine.get_status().get("pix_recovery_enabled", True):
+                conn = sqlite3.connect("jarvis_core.db", timeout=30.0, isolation_level=None)
+                conn.execute("PRAGMA busy_timeout = 30000;")
+                try:
+                    res = retention_engine.run_cycle(
+                        conn, send_evolution_whatsapp, lambda p, v: _hash_trial_identifier(p, v)
+                    )
+                finally:
+                    conn.close()
+                sent = res["pix_recovery"]["sent"] + res["trial"]["sent"]
+                if sent:
+                    print(f"[RETENTION] {sent} mensagem(ns) de retenção enviada(s): {res}", flush=True)
+        except Exception as exc:
+            print(f"[RETENTION] Aviso no ciclo: {exc}", flush=True)
+        time.sleep(interval)
+
+
+@app.on_event("startup")
+async def start_retention_engine():
+    global _RETENTION_STARTED
+    if _RETENTION_STARTED or os.getenv("RETENTION_ENABLED", "true").strip().lower() != "true":
+        return
+    if not _is_configured_secret(EVOLUTION_API_KEY):
+        print("[RETENTION] EVOLUTION_API_KEY ausente: motor de retenção não iniciado.", flush=True)
+        return
+    _RETENTION_STARTED = True
+    threading.Thread(target=_retention_loop, name="retention-engine", daemon=True).start()
+
+
+@app.post("/api/retention/dry-run")
+async def retention_dry_run(request: Request):
+    """Simula o ciclo de retenção SEM enviar nada nem gravar (Requer Token Admin)."""
+    verify_admin_token(request)
+    import retention_engine
+    conn = sqlite3.connect("jarvis_core.db", timeout=30.0, isolation_level=None)
+    try:
+        return {"success": True, "dry_run": True,
+                "result": retention_engine.run_cycle(conn, lambda p, m: True, lambda p, v: _hash_trial_identifier(p, v), dry_run=True)}
+    finally:
+        conn.close()
 
 
 @app.websocket("/ws/telemetry")
