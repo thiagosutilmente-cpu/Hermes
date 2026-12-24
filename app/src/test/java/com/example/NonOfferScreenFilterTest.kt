@@ -53,4 +53,38 @@ class NonOfferScreenFilterTest {
         assertEquals(NonOfferScreenFilter.App.KEETA, NonOfferScreenFilter.appFor(keeta))
         assertEquals(NonOfferScreenFilter.App.IFOOD, NonOfferScreenFilter.appFor(ifood))
     }
+
+    @Test fun keetaProgressoDePagamentosNumerico() =
+        assertTrue(NonOfferScreenFilter.isNonOffer(keeta, listOf("Pagamentos", "3/12", "R$ 18,90")))
+
+    @Test fun keetaOfertaComPromocaoEExtrasKm() {
+        assertFalse(NonOfferScreenFilter.isNonOffer(keeta, listOf("Promoção R$ 2,00", "R$ 10,00", "5,0 km", "25 min")))
+        assertEquals("promocao", NonOfferScreenFilter.offerMarker(keeta, listOf("Promoção R$ 2,00")))
+        assertEquals("+km", NonOfferScreenFilter.offerMarker(keeta, listOf("Extra +km", "R$ 3,00")))
+    }
+
+    @Test fun ifoodOfertaMapaRejeitarAceitar() {
+        val t = listOf("Coleta", "Entrega", "R$ 11,40", "5,2 km", "18 min", "Rejeitar", "Aceitar")
+        assertFalse(NonOfferScreenFilter.isNonOffer(ifood, t))
+        assertEquals("rejeitar", NonOfferScreenFilter.offerMarker(ifood, t))
+    }
+
+    @Test fun nove99FoodTagEntregaFood() {
+        val t = listOf("Entrega Food", "R$ 9,80", "2,4 km")
+        assertFalse(NonOfferScreenFilter.isNonOffer(p99, t))
+        assertEquals("entrega food", NonOfferScreenFilter.offerMarker(p99, t))
+    }
+
+    @Test fun uberFlashDirectEMesmaOfertaNaSegundaTela() {
+        assertEquals("flash", NonOfferScreenFilter.offerMarker(uber, listOf("Flash", "R$ 12,00")))
+        assertEquals("direct", NonOfferScreenFilter.offerMarker(uber, listOf("Direct", "R$ 12,00")))
+        assertTrue(NonOfferScreenFilter.isNonOffer(uber, listOf("Aceitar a rota?", "0:59")))
+    }
+
+    @Test fun rappiNovoPedidoGorjetaEPainelInativo() {
+        val t = listOf("NOVO PEDIDO", "R$ 8,00", "inclui gorjeta", "2 produtos", "1,8 km")
+        assertFalse(NonOfferScreenFilter.isNonOffer(rappi, t))
+        assertEquals("novo pedido", NonOfferScreenFilter.offerMarker(rappi, t))
+        assertTrue(NonOfferScreenFilter.isNonOffer(rappi, listOf("Você está inativo", "Reserva ativa")))
+    }
 }

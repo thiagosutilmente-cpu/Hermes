@@ -35,6 +35,24 @@ object NonOfferScreenFilter {
         App.KEETA to listOf("pedido concluido", "progresso de pagamentos", "saldo acumulado")
     )
 
+    // Reconhecimento POSITIVO por app (somente leitura; nao decide aceite nem toca mesclagem).
+    private val OFFER_MARKERS: Map<App, List<String>> = mapOf(
+        App.IFOOD to listOf("rejeitar", "aceitar", "coleta", "entrega"),
+        App.NOVE_NOVE to listOf("entrega food", "99food"),
+        App.UBER to listOf("flash moto", "flash", "direct"),
+        App.RAPPI to listOf("novo pedido", "inclui gorjeta", "produtos"),
+        App.KEETA to listOf("promocao", "+km", "novo pedido")
+    )
+
+    // Progresso de pagamentos da Keeta (ex.: 3/12) so conta junto da palavra 'pagamentos'.
+    private val KEETA_PROGRESS = Regex("\\b\\d{1,2}\\s*/\\s*\\d{1,2}\\b")
+
+    /** Marcador de oferta reconhecido para o app (ou null). Semantica de km da 99: posicao atual -> consumidor. */
+    fun offerMarker(packageName: String, texts: List<String>): String? {
+        val blob = texts.joinToString(" ") { norm(it) }
+        return (OFFER_MARKERS[appFor(packageName)] ?: emptyList()).firstOrNull { blob.contains(it) }
+    }
+
     fun appFor(packageName: String): App {
         val p = packageName.lowercase(Locale.ROOT)
         return when {
@@ -59,6 +77,7 @@ object NonOfferScreenFilter {
         if (texts.isEmpty()) return null
         val normalized = texts.map { norm(it) }
         val blob = normalized.joinToString(" ")
+        if (appFor(packageName) == App.KEETA && blob.contains("pagamentos") && KEETA_PROGRESS.containsMatchIn(blob)) return "progresso de pagamentos"
         val markers = GENERIC + (PER_APP[appFor(packageName)] ?: emptyList())
         return markers.firstOrNull { m ->
             if (m == "a pagar") normalized.any { it == m || it.startsWith("$m ") || it.endsWith(" $m") || it.contains(" $m ") }
