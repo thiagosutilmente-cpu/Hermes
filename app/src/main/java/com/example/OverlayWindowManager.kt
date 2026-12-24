@@ -205,6 +205,7 @@ class OverlayWindowManager private constructor(private val context: Context) {
     fun show() {
         if (!canDrawOverlays(context)) return
         if (bubbleDismissedByUser) return
+        if (!OverlayFocusGate.overlayAllowedNow()) return
 
         mainHandler.post {
             val root = overlayRootView
@@ -505,6 +506,7 @@ class OverlayWindowManager private constructor(private val context: Context) {
      * Dispara o Card Flutuante Compacto de Inspeção de Corrida com cálculo de R$/km e Rota Dupla
      */
     fun showTacticalOffer(offer: FloatingTacticalOffer, forceExpand: Boolean = false) {
+        if (!OverlayFocusGate.overlayAllowedNow()) return
         this.currentOffer = offer
         mainHandler.post {
             mainHandler.removeCallbacks(autoCollapseRunnable)

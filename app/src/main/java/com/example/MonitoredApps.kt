@@ -45,9 +45,15 @@ object MonitoredApps {
     fun isPackageMonitored(context: Context, packageName: String): Boolean =
         try { isAllowed(disabledSet(context), packageName) } catch (_: Throwable) { true }
 
+    /** Pacote de entrega reconhecido E selecionado pelo usuario (sem contexto: usa cache da ultima leitura). */
+    @Volatile private var cachedDisabled: Set<String> = emptySet()
+    fun refreshCache(context: Context) { cachedDisabled = try { disabledSet(context) } catch (_: Throwable) { emptySet() } }
+    fun isPackageMonitored(packageName: String): Boolean = familyOf(packageName) != null && isAllowed(cachedDisabled, packageName)
+
     fun setEnabled(context: Context, family: Family, enabled: Boolean) {
         val next = disabledSet(context).toMutableSet()
         if (enabled) next.remove(family.name) else next.add(family.name)
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putStringSet(KEY_DISABLED, next).apply()
+        cachedDisabled = next
     }
 }

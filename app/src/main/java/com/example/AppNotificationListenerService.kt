@@ -190,6 +190,8 @@ class AppNotificationListenerService : NotificationListenerService() {
         val packageName = sbn.packageName ?: return
         // Selecao do usuario: app de entrega desligado => notificacoes dele ignoradas por completo.
         if (!MonitoredApps.isPackageMonitored(applicationContext, packageName)) return
+        OverlayFocusGate.load(applicationContext)
+        if (OverlayFocusGate.paused) return // pausa rapida do usuario: leitura suspensa
         val extras = sbn.notification.extras ?: return
 
         val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString() ?: ""

@@ -2197,6 +2197,9 @@ fun RadarDeliveryDashboard(
 
                 // Bolha Flutuante Tática Aprimorada (HUD sobre iFood/99/Uber com R$/km e Rota Dupla)
                 item {
+                    RadarPauseCard()
+                }
+                item {
                     TacticalFloatingHudControlCard()
                 }
 
