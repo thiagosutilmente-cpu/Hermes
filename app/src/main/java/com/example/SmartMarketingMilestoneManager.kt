@@ -171,7 +171,7 @@ object SmartMarketingMilestoneManager {
                     
                     Nos últimos dias o Jarvis filtrou suas corridas e você já poupou $fuelStr de combustível evitando ${metrics.badRidesRejected} viagens predatórias!
                     
-                    💡 O Plano Anual VIP sai por apenas R$ 1,36/dia (R$ 41,41/mês • R$ 497 à vista no PIX).
+                    💡 O Plano Anual VIP sai por apenas R$ 0,16/dia (R$ 4,99/mês • R$ 59,90 à vista no PIX).
                     Use o código *$referralCode* e garanta 15% OFF via Pix agora!
                 """.trimIndent()
                 Pair(title, body)
@@ -185,7 +185,7 @@ object SmartMarketingMilestoneManager {
                     Graças ao copiloto você recusou ${metrics.badRidesRejected} corridas sem lucro e poupou ${String.format(Locale("pt", "BR"), "%.1f", metrics.kmOptimized)} km de desgaste na sua moto.
                     
                     Seu lucro líquido estimado hoje é de $earningsStr.
-                    Assine a partir de R$ 1,36/dia no Anual VIP (R$ 497) ou R$ 3,57/dia no Semanal (R$ 25) para continuar blindando suas rotas!
+                    Assine a partir de R$ 0,16/dia no Anual VIP (R$ 59,90) ou R$ 1,41/dia no Semanal (R$ 9,90) para continuar blindando suas rotas!
                 """.trimIndent()
                 Pair(title, body)
             }
@@ -210,9 +210,9 @@ object SmartMarketingMilestoneManager {
                     
                     Seu período de teste do Jarvis acabou. Sem o filtro, você volta a aceitar corridas com prejuízo na bomba.
                     
-                    👉 ANUAL VIP (🔥 58% OFF): R$ 1,36/dia (R$ 497,00 à vista no PIX)
-                    👉 MENSAL PRO (⭐ mais escolhido): R$ 3,33/dia (R$ 99,90/mês)
-                    👉 SEMANAL: R$ 3,57/dia (R$ 25,00/semana)
+                    👉 ANUAL VIP (🔥 83% OFF): R$ 0,16/dia (R$ 59,90 à vista no PIX)
+                    👉 MENSAL PRO (⭐ mais escolhido): R$ 1,00/dia (R$ 29,90/mês)
+                    👉 SEMANAL: R$ 1,41/dia (R$ 9,90/semana)
                     
                     Chame no WhatsApp ou ative na hora via Pix!
                 """.trimIndent()

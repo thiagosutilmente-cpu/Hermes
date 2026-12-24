@@ -134,7 +134,7 @@ fun SubscriptionStatusLiveCard(
                         )
                         Text(
                             text = if (state.isLicenseActive)
-                                "Plano Semanal R$ 25,00 • Split 40% Líder"
+                                "Plano Semanal R$ 9,90 • Split 40% Líder"
                             else
                                 "Recursos neurais suspensos até regularização",
                             color = Color(0xFF9E9E9E),
@@ -263,7 +263,7 @@ fun SubscriptionStatusLiveCard(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "REGULARIZAR (R$ 25)",
+                            text = "REGULARIZAR (R$ 9,90)",
                             color = Color(0xFF0A0A0F),
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Black

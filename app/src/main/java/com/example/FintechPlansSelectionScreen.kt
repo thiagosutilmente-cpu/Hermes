@@ -151,36 +151,36 @@ enum class FintechPlanOption(
         id = "weekly",
         title = "Plano Semanal",
         badge = "⚡ PRA TESTAR SEM MEDO",
-        priceMain = "R$ 3,57",
+        priceMain = "R$ 1,41",
         cadence = "/ dia",
-        dailyPrice = "Cobrança semanal de R$ 25,00 no PIX",
+        dailyPrice = "Cobrança semanal de R$ 9,90 no PIX",
         description = "Acesso imediato ao Semáforo de R$/km, leitura passiva na tela e alertas por voz no capacete.",
         savingsBadge = "TESTE RÁPIDO",
-        priceValue = 25.00,
+        priceValue = 9.90,
         accentColor = FintechEmerald
     ),
     MONTHLY(
         id = "monthly",
         title = "Plano Mensal PRO",
         badge = "⭐ MAIS ESCOLHIDO",
-        priceMain = "R$ 3,33",
+        priceMain = "R$ 1,00",
         cadence = "/ dia",
-        dailyPrice = "Cobrança mensal de R$ 99,90 no PIX • menos que meia corrida por dia",
+        dailyPrice = "Cobrança mensal de R$ 29,90 no PIX • menos que meia corrida por dia",
         description = "Renovação prática mensal via Pix Automático Asaas sem fidelidade. Cancele quando quiser.",
         savingsBadge = "MAIS ESCOLHIDO",
-        priceValue = 99.90,
+        priceValue = 29.90,
         accentColor = FintechCyan
     ),
     ANNUAL(
         id = "annual",
         title = "Plano Anual VIP",
-        badge = "🔥 ECONOMIZE 58%",
-        priceMain = "R$ 1,36",
+        badge = "🔥 ECONOMIZE 83%",
+        priceMain = "R$ 0,16",
         cadence = "/ dia",
-        dailyPrice = "Equivale a R$ 41,41/mês • R$ 497,00 à vista no PIX",
-        description = "Economize R$ 701 no ano em relação ao mensal! Acesso VIP o ano inteiro, mesclagem inteligente e suporte prioritário.",
-        savingsBadge = "58% DE ECONOMIA",
-        priceValue = 497.00,
+        dailyPrice = "Equivale a R$ 4,99/mês • R$ 59,90 à vista no PIX",
+        description = "Economize R$ 298,90 no ano em relação ao mensal! Acesso VIP o ano inteiro, mesclagem inteligente e suporte prioritário.",
+        savingsBadge = "83% DE ECONOMIA",
+        priceValue = 59.90,
         accentColor = FintechGold
     )
 }
@@ -612,9 +612,9 @@ fun FintechPlansSelectionScreen(
                             pixTransactionId = res.paymentId.ifBlank { res.subscriptionId }
                             pixStatusToken = res.statusToken
                             pixFormattedAmount = when (selectedPlan) {
-                                FintechPlanOption.ANNUAL -> "R$ 497,00 (Anual VIP • R$ 1,36/dia)"
-                                FintechPlanOption.MONTHLY -> "R$ 99,90 (Mensal PRO • R$ 3,33/dia)"
-                                FintechPlanOption.WEEKLY -> "R$ 25,00 (Semanal • R$ 3,57/dia)"
+                                FintechPlanOption.ANNUAL -> "R$ 59,90 (Anual VIP • R$ 0,16/dia)"
+                                FintechPlanOption.MONTHLY -> "R$ 29,90 (Mensal PRO • R$ 1,00/dia)"
+                                FintechPlanOption.WEEKLY -> "R$ 9,90 (Semanal • R$ 1,41/dia)"
                             }
                             pixCopiaEColaCode = res.pixCopiaECola
                             pixEncodedImage = res.encodedImage
@@ -656,9 +656,9 @@ fun FintechPlansSelectionScreen(
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = when (selectedPlan) {
-                                    FintechPlanOption.ANNUAL -> "ATIVAR ANUAL VIP NO PIX (R$ 497,00) ⚡"
-                                    FintechPlanOption.WEEKLY -> "PAGAR SEMANAL NO PIX (R$ 25,00) ⚡"
-                                    FintechPlanOption.MONTHLY -> "PAGAR MENSAL NO PIX (R$ 99,90) ⚡"
+                                    FintechPlanOption.ANNUAL -> "ATIVAR ANUAL VIP NO PIX (R$ 59,90) ⚡"
+                                    FintechPlanOption.WEEKLY -> "PAGAR SEMANAL NO PIX (R$ 9,90) ⚡"
+                                    FintechPlanOption.MONTHLY -> "PAGAR MENSAL NO PIX (R$ 29,90) ⚡"
                                 },
                                 fontWeight = FontWeight.Black,
                                 fontSize = 13.sp

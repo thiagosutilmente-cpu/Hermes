@@ -30,9 +30,9 @@ enum class SubscriptionTier(
     val priceValue: Double
 ) {
     FREE("Plano Free", "R$ 0,00", "Gratuito com limites", false, 0.0),
-    PRO_WEEKLY("Plano Semanal (Pix)", "R$ 25,00", "/semana (R$ 3,57/dia)", true, 25.0),
-    PRO_MONTHLY("Plano Mensal PRO", "R$ 99,90", "/mês (R$ 3,33/dia)", true, 99.90),
-    PRO_ANNUAL("Plano Anual VIP", "R$ 497,00", "/ano (R$ 1,36/dia • R$ 41,41/mês)", true, 497.0)
+    PRO_WEEKLY("Plano Semanal (Pix)", "R$ 9,90", "/semana (R$ 1,41/dia)", true, 9.90),
+    PRO_MONTHLY("Plano Mensal PRO", "R$ 29,90", "/mês (R$ 1,00/dia)", true, 29.90),
+    PRO_ANNUAL("Plano Anual VIP", "R$ 59,90", "/ano (R$ 0,16/dia • R$ 4,99/mês)", true, 59.90)
 }
 
 /**

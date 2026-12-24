@@ -49,6 +49,32 @@ object JarvisVpsApiClient {
         val message: String
     )
 
+    /** Busca a tabela oficial em /api/pricing; vazio se offline (a tela usa o plano B embutido). */
+    suspend fun fetchPricing(): Map<String, ServerPlanPrice> = withContext(Dispatchers.IO) {
+        try {
+            val conn = (URL("${serverUrl()}/api/pricing").openConnection() as HttpURLConnection).apply {
+                connectTimeout = 6000
+                readTimeout = 6000
+            }
+            if (conn.responseCode != 200) return@withContext emptyMap()
+            val plans = JSONObject(conn.inputStream.bufferedReader().readText()).getJSONObject("plans")
+            val out = mutableMapOf<String, ServerPlanPrice>()
+            for (k in plans.keys()) {
+                val o = plans.getJSONObject(k)
+                val price = o.optDouble("price", Double.NaN)
+                if (price.isNaN() || price <= 0.0) continue
+                out[k] = ServerPlanPrice(
+                    price,
+                    o.optString("daily_label", "").ifBlank { null },
+                    if (o.isNull("monthly_equiv")) null else o.optDouble("monthly_equiv").takeIf { !it.isNaN() }
+                )
+            }
+            out
+        } catch (e: Exception) {
+            emptyMap()
+        }
+    }
+
     /**
      * Solicita à VPS a criação de cobrança/assinatura PIX real no Asaas (sem geração de código fictício offline)
      */

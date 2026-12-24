@@ -70,9 +70,9 @@ Quando tocar chamada do iFood e da 99 pro mesmo bairro, o Jarvis te avisa pra fa
 Nessa semana de teste, o Jarvis filtrou suas corridas e te ajudou a economizar horas e gasolina na rua.
 
 Pra você não ficar na mão e continuar rodando com o copiloto:
-👉 *Semanal (pra testar sem medo):* *R$ 3,57/dia* (cobrança semanal de R$ 25,00 no PIX)
-👉 *Mensal PRO (⭐ mais escolhido):* *R$ 3,33/dia* (R$ 99,90/mês no Pix Automático Asaas — menos que meia corrida por dia)
-👉 *Anual VIP (🔥 economize 58%):* *R$ 1,36/dia* (equivale a R$ 41,41/mês • R$ 497,00 à vista no PIX).
+👉 *Semanal (pra testar sem medo):* *R$ 1,41/dia* (cobrança semanal de R$ 9,90 no PIX)
+👉 *Mensal PRO (⭐ mais escolhido):* *R$ 1,00/dia* (R$ 29,90/mês no Pix Automático Asaas — menos que meia corrida por dia)
+👉 *Anual VIP (🔥 economize 83%):* *R$ 0,16/dia* (equivale a R$ 4,99/mês • R$ 59,90 à vista no PIX).
 
 Chave Pix Copia e Cola gerada no app.
 Basta abrir o Jarvis e clicar em 'Manter Copiloto Ativo'. Tamo junto na pista! 👊

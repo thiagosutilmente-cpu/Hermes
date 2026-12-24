@@ -142,7 +142,7 @@ object PlayBillingManager {
                 productId = SUBSCRIPTION_ID_MONTHLY,
                 title = "Radar Pro Mensal",
                 description = "Varredura ilimitada, comandos de voz no capacete e filtro anti-prejuízo",
-                formattedPrice = "R$ 99,90",
+                formattedPrice = "R$ 29,90",
                 billingPeriod = "Mensal",
                 freeTrialPeriodDays = 7
             ),
@@ -150,8 +150,8 @@ object PlayBillingManager {
                 productId = SUBSCRIPTION_ID_ANNUAL,
                 title = "Radar Pro Anual VIP (Economize 58%)",
                 description = "Economize R$ 701 no ano com todos os recursos Pro liberados (R$ 1,36/dia)",
-                formattedPrice = "R$ 497,00",
-                billingPeriod = "Anual (R$ 1,36/dia • R$ 41,41/mês)",
+                formattedPrice = "R$ 59,90",
+                billingPeriod = "Anual (R$ 0,16/dia • R$ 4,99/mês)",
                 freeTrialPeriodDays = 7
             )
         )

@@ -72,16 +72,16 @@ Com o Jarvis filtrando corridas lixo de R$ 6,00, a média dos entregadores econo
             STAGE_DAY_7_ANNUAL_CLOSE,
             SmartMarketingMilestoneManager.STAGE_AGGRESSIVE_CLOSING -> Triple(
                 "🚨 Seu Teste de 7 Dias Encerra Hoje!",
-                "Continue com o filtro de R$/km e Rota Dupla a partir de R$ 1,36/dia no PIX!",
+                "Continue com o filtro de R$/km e Rota Dupla a partir de R$ 0,16/dia no PIX!",
                 """
 🚨 ATENÇÃO, $userName! SEU TESTE GRÁTIS DE 7 DIAS ENCERRA HOJE! 🚨
 
 Nessa semana de teste, o Jarvis calculou o R$/km real antes de aceitar e ajudou você a evitar corridas abaixo da sua meta.
 Uma única corrida ruim evitada na semana já paga o Radar inteiro:
 
-👉 SEMANAL: R$ 3,57/dia (R$ 25,00/semana no PIX).
-👉 MENSAL PRO (⭐ mais escolhido): R$ 3,33/dia (R$ 99,90/mês no Pix Automático Asaas).
-👉 ANUAL VIP (🔥 economize 58%): R$ 1,36/dia (equivale a R$ 41,41/mês • R$ 497,00 à vista no PIX).
+👉 SEMANAL: R$ 1,41/dia (R$ 9,90/semana no PIX).
+👉 MENSAL PRO (⭐ mais escolhido): R$ 1,00/dia (R$ 29,90/mês no Pix Automático Asaas).
+👉 ANUAL VIP (🔥 economize 83%): R$ 0,16/dia (equivale a R$ 4,99/mês • R$ 59,90 à vista no PIX).
 
 Abra o Jarvis agora e toque em 'Ativar Plano no Pix' para manter a Rota Dupla e o Filtro ativos. Boas corridas! 👊
                 """.trimIndent()

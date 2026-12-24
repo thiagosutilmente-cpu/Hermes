@@ -422,7 +422,7 @@
             <h3 class="plan-name">Semanal</h3>
             <p class="plan-sub">Pra testar sem medo</p>
             <div class="plan-daily-price"><span class="plan-daily-amount mono">R$ 3,57</span><span class="plan-daily-unit">/ dia</span></div>
-            <div class="plan-total-transparent">Cobrança semanal de <strong>R$ 25,00</strong> no PIX</div>
+            <div class="plan-total-transparent">Cobrança semanal de <strong>R$ 9,90</strong> no PIX</div>
             <ul class="plan-features">
               <li><span class="check">✓</span><span>Mesclagem multi-app em tempo real</span></li>
               <li><span class="check">✓</span><span>Leitura por voz no fone Bluetooth</span></li>
@@ -430,7 +430,7 @@
               <li><span class="check">✓</span><span>Sem fidelidade • renove só se quiser</span></li>
             </ul>
           </div>
-          <button type="button" class="btn-plan btn-plan-outline" onclick="abrirCheckout('semanal', 'Plano Semanal', 'R$ 25,00', 25.00)"><span>Gerar PIX de R$ 25,00</span></button>
+          <button type="button" class="btn-plan btn-plan-outline" onclick="abrirCheckout('semanal', 'Plano Semanal', 'R$ 9,90', 9.90)"><span>Gerar PIX de R$ 9,90</span></button>
         </article>
         <article class="plan-card featured" id="card-plano-mensal">
           <span class="plan-badge plan-badge-pro">MAIS ESCOLHIDO</span>
@@ -438,7 +438,7 @@
             <h3 class="plan-name">Mensal PRO</h3>
             <p class="plan-sub">O favorito de quem roda todo dia</p>
             <div class="plan-daily-price"><span class="plan-daily-amount mono">R$ 3,33</span><span class="plan-daily-unit">/ dia</span></div>
-            <div class="plan-total-transparent">Cobrança mensal de <strong>R$ 99,90</strong> no PIX • menos que meia corrida por dia</div>
+            <div class="plan-total-transparent">Cobrança mensal de <strong>R$ 29,90</strong> no PIX • menos que meia corrida por dia</div>
             <ul class="plan-features">
               <li><span class="check">✓</span><span>Todos os recursos de Mesclagem PRO</span></li>
               <li><span class="check">✓</span><span>Guardião de reputação e Mesclagem da Volta</span></li>
@@ -446,7 +446,7 @@
               <li><span class="check">✓</span><span>Atualizações contínuas incluídas</span></li>
             </ul>
           </div>
-          <button type="button" class="btn-plan btn-plan-primary" onclick="abrirCheckout('mensal', 'Plano Mensal PRO', 'R$ 99,90', 99.90)"><span>Gerar PIX de R$ 99,90</span></button>
+          <button type="button" class="btn-plan btn-plan-primary" onclick="abrirCheckout('mensal', 'Plano Mensal PRO', 'R$ 29,90', 29.90)"><span>Gerar PIX de R$ 29,90</span></button>
         </article>
         <article class="plan-card vip" id="card-plano-anual">
           <span class="plan-badge plan-badge-vip">ECONOMIZE 58%</span>
@@ -454,7 +454,7 @@
             <h3 class="plan-name">Anual VIP</h3>
             <p class="plan-sub">Menor custo por dia para o ano inteiro</p>
             <div class="plan-daily-price"><span class="plan-daily-amount mono">R$ 1,36</span><span class="plan-daily-unit">/ dia</span></div>
-            <div class="plan-total-transparent">Equivale a <strong>R$ 41,41/mês</strong> • <strong>R$ 497,00</strong> à vista no PIX</div>
+            <div class="plan-total-transparent">Equivale a <strong>R$ 4,99/mês</strong> • <strong>R$ 59,90</strong> à vista no PIX</div>
             <ul class="plan-features">
               <li><span class="check">✓</span><span>12 meses de acesso completo sem surpresas</span></li>
               <li><span class="check">✓</span><span>Economize 58% em relação ao Mensal PRO</span></li>
@@ -462,7 +462,7 @@
               <li><span class="check">✓</span><span>Suporte prioritário oficial</span></li>
             </ul>
           </div>
-          <button type="button" class="btn-plan btn-plan-vip" onclick="abrirCheckout('anual', 'Plano Anual VIP', 'R$ 497,00', 497.00)"><span>Gerar PIX de R$ 497,00</span></button>
+          <button type="button" class="btn-plan btn-plan-vip" onclick="abrirCheckout('anual', 'Plano Anual VIP', 'R$ 59,90', 59.90)"><span>Gerar PIX de R$ 59,90</span></button>
         </article>
       </div>
       <div class="security-strip">
@@ -527,7 +527,7 @@
       <div>
         <span style="font-size:11.5px; font-weight:800; color:var(--primary); text-transform:uppercase; letter-spacing:0.06em;">Checkout Seguro Oficial</span>
         <h3 id="modal-plan-title" style="font-size:21px; font-weight:800; margin-top:4px;">Plano Mensal PRO</h3>
-        <p style="font-size:13.5px; color:var(--text-secondary); margin-top:4px;">Cobrança total transparente: <strong id="modal-plan-price" class="mono" style="color:var(--text);">R$ 99,90</strong></p>
+        <p style="font-size:13.5px; color:var(--text-secondary); margin-top:4px;">Cobrança total transparente: <strong id="modal-plan-price" class="mono" style="color:var(--text);">R$ 29,90</strong></p>
       </div>
       <div class="checkout-tabs">
         <button type="button" class="checkout-tab active" id="tab-pix" onclick="alternarMetodo('pix')">PIX Instantâneo</button>
@@ -541,7 +541,7 @@
             <input type="text" id="pix-payer-cpf" class="pix-input" placeholder="CPF ou CNPJ (só números)" required minlength="11" maxlength="18">
           </div>
           <div id="pix-form-error" style="display:none; color:var(--danger); font-size:12.5px; font-weight:700;"></div>
-          <button type="submit" id="btn-generate-real-pix" class="btn-plan btn-plan-primary"><span id="btn-generate-real-pix-label">Gerar PIX de R$ 99,90</span></button>
+          <button type="submit" id="btn-generate-real-pix" class="btn-plan btn-plan-primary"><span id="btn-generate-real-pix-label">Gerar PIX de R$ 29,90</span></button>
         </form>
         <div id="pix-generated-box" style="display:none; flex-direction:column; gap:12px;">
           <div class="pix-qr-container"><img id="pix-qr-image" alt="QR Code PIX Oficial Asaas" style="width:100%; height:100%; object-fit:contain; border-radius:8px; display:none;"></div>
@@ -653,7 +653,7 @@
     }
     atualizarEstimador();
 
-    let currentPlanId = 'mensal', currentPriceStr = 'R$ 99,90', currentPriceValue = 99.90, currentPaymentId = '', currentInvoiceUrl = '', pixPollInterval = null, timerInterval = null;
+    let currentPlanId = 'mensal', currentPriceStr = 'R$ 29,90', currentPriceValue = 29.90, currentPaymentId = '', currentInvoiceUrl = '', pixPollInterval = null, timerInterval = null;
     function abrirCheckout(planId, planTitle, planPriceStr, priceVal) {
       currentPlanId = planId; currentPriceStr = planPriceStr; currentPriceValue = priceVal; currentPaymentId = ''; currentInvoiceUrl = '';
       if (pixPollInterval) { clearInterval(pixPollInterval); pixPollInterval = null; }

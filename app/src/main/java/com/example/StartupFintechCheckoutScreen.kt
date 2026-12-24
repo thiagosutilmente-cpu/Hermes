@@ -70,11 +70,11 @@ enum class ProPlanTier(
         id = "weekly",
         backendPlanKey = "PRO_WEEKLY",
         title = "Semanal",
-        priceDisplay = "R$ 3,57",
-        totalChargeDisplay = "R$ 25,00",
-        priceValue = 25.00,
+        priceDisplay = "R$ 1,41",
+        totalChargeDisplay = "R$ 9,90",
+        priceValue = 9.90,
         period = "/ dia",
-        billingDetail = "Cobrança semanal de R$ 25,00 no PIX",
+        billingDetail = "Cobrança semanal de R$ 9,90 no PIX",
         savingsBadge = "TESTAR SEM MEDO",
         isPopular = false
     ),
@@ -82,11 +82,11 @@ enum class ProPlanTier(
         id = "monthly",
         backendPlanKey = "PRO_MONTHLY",
         title = "Mensal PRO",
-        priceDisplay = "R$ 3,33",
-        totalChargeDisplay = "R$ 99,90",
-        priceValue = 99.90,
+        priceDisplay = "R$ 1,00",
+        totalChargeDisplay = "R$ 29,90",
+        priceValue = 29.90,
         period = "/ dia",
-        billingDetail = "Cobrança mensal de R$ 99,90 no PIX • menos que meia corrida/dia",
+        billingDetail = "Cobrança mensal de R$ 29,90 no PIX • menos que meia corrida/dia",
         savingsBadge = "MAIS ESCOLHIDO",
         isPopular = true
     ),
@@ -94,14 +94,42 @@ enum class ProPlanTier(
         id = "annual",
         backendPlanKey = "PRO_ANNUAL",
         title = "Anual VIP",
-        priceDisplay = "R$ 1,36",
-        totalChargeDisplay = "R$ 497,00",
-        priceValue = 497.00,
+        priceDisplay = "R$ 0,16",
+        totalChargeDisplay = "R$ 59,90",
+        priceValue = 59.90,
         period = "/ dia",
-        billingDetail = "Equivale a R$ 41,41/mês • R$ 497,00 à vista no PIX",
-        savingsBadge = "ECONOMIZE 58%",
+        billingDetail = "Equivale a R$ 4,99/mês • R$ 59,90 à vista no PIX",
+        savingsBadge = "ECONOMIZE 83%",
         isPopular = false
     )
+}
+
+/** Preço vindo de /api/pricing (fonte da verdade). Os valores do enum são só o plano B offline. */
+data class ServerPlanPrice(val price: Double, val dailyLabel: String?, val monthlyEquiv: Double?)
+
+data class ResolvedPlanPrice(
+    val priceDisplay: String,
+    val totalChargeDisplay: String,
+    val priceValue: Double,
+    val billingDetail: String
+)
+
+private fun brl(v: Double): String = String.format(java.util.Locale("pt", "BR"), "R$ %.2f", v)
+
+/** Prefere SEMPRE o valor do servidor; cai no fallback embutido só se o servidor não respondeu. */
+fun ProPlanTier.resolve(server: Map<String, ServerPlanPrice>): ResolvedPlanPrice {
+    val sp = server[backendPlanKey]
+        ?: return ResolvedPlanPrice(priceDisplay, totalChargeDisplay, priceValue, billingDetail)
+    val total = brl(sp.price)
+    val detail = when (this) {
+        ProPlanTier.SEMANAL -> "Cobrança semanal de $total no PIX"
+        ProPlanTier.MENSAL -> "Cobrança mensal de $total no PIX • menos que meia corrida/dia"
+        ProPlanTier.ANUAL -> {
+            val eq = sp.monthlyEquiv?.let { "Equivale a ${brl(it)}/mês • " } ?: ""
+            "$eq$total à vista no PIX"
+        }
+    }
+    return ResolvedPlanPrice(sp.dailyLabel ?: priceDisplay, total, sp.price, detail)
 }
 
 private tailrec fun Context.findCheckoutActivity(): Activity? = when (this) {
@@ -227,6 +255,9 @@ fun StartupFintechCheckoutScreen(
 
     val payerPrefs = remember { context.getSharedPreferences("radar_payer_profile_prefs", Context.MODE_PRIVATE) }
     var selectedPlan by remember { mutableStateOf(ProPlanTier.MENSAL) }
+    var serverPrices by remember { mutableStateOf<Map<String, ServerPlanPrice>>(emptyMap()) }
+    LaunchedEffect(Unit) { serverPrices = JarvisVpsApiClient.fetchPricing() }
+    val resolvedSelected = selectedPlan.resolve(serverPrices)
     var payerName by remember { mutableStateOf(payerPrefs.getString("payer_name", "") ?: "") }
     var payerPhone by remember { mutableStateOf(payerPrefs.getString("payer_phone", "") ?: "") }
     var payerCpfCnpj by remember { mutableStateOf(payerPrefs.getString("payer_cpf", "") ?: "") }
@@ -415,7 +446,7 @@ fun StartupFintechCheckoutScreen(
                                         }
                                     }
                                     Text(
-                                        text = plan.billingDetail,
+                                        text = plan.resolve(serverPrices).billingDetail,
                                         fontFamily = PlusJakartaFontFamily,
                                         color = palette.textSecondary,
                                         fontSize = 12.sp,
@@ -428,7 +459,7 @@ fun StartupFintechCheckoutScreen(
 
                             Column(horizontalAlignment = Alignment.End) {
                                 Text(
-                                    text = plan.priceDisplay,
+                                    text = plan.resolve(serverPrices).priceDisplay,
                                     fontFamily = JetBrainsMonoFontFamily,
                                     color = palette.textPrimary,
                                     fontSize = 17.sp,
@@ -492,7 +523,7 @@ fun StartupFintechCheckoutScreen(
                                 .testTag("play_billing_subscribe_button")
                         ) {
                             Text(
-                                text = "ASSINAR POR ${selectedPlan.totalChargeDisplay} NO GOOGLE PLAY",
+                                text = "ASSINAR POR ${resolvedSelected.totalChargeDisplay} NO GOOGLE PLAY",
                                 fontFamily = PlusJakartaFontFamily,
                                 fontWeight = FontWeight.ExtraBold,
                                 fontSize = 13.sp
@@ -617,7 +648,7 @@ fun StartupFintechCheckoutScreen(
                                         checkoutError = null
                                         val res = JarvisVpsApiClient.requestRecurrentPix(
                                             plan = selectedPlan.backendPlanKey,
-                                            value = selectedPlan.priceValue,
+                                            value = resolvedSelected.priceValue,
                                             phone = cleanPhone,
                                             cpfCnpj = cleanCpf,
                                             name = cleanName
@@ -628,7 +659,7 @@ fun StartupFintechCheckoutScreen(
                                             activePixCode = res.pixCopiaECola
                                             activeEncodedQr = res.encodedImage
                                             activeInvoiceUrl = res.invoiceUrl
-                                            statusBannerText = "PIX oficial gerado no valor de ${selectedPlan.totalChargeDisplay} (${selectedPlan.title}). Pague no app do seu banco."
+                                            statusBannerText = "PIX oficial gerado no valor de ${resolvedSelected.totalChargeDisplay} (${selectedPlan.title}). Pague no app do seu banco."
                                         } else {
                                             checkoutError = res.errorMessage ?: "Falha ao conectar com o gateway Asaas."
                                         }
@@ -666,7 +697,7 @@ fun StartupFintechCheckoutScreen(
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(
-                                        text = "GERAR PIX DE ${selectedPlan.totalChargeDisplay}",
+                                        text = "GERAR PIX DE ${resolvedSelected.totalChargeDisplay}",
                                         fontFamily = PlusJakartaFontFamily,
                                         fontWeight = FontWeight.ExtraBold,
                                         fontSize = 14.sp

@@ -98,7 +98,7 @@ object MarketingFunnelScheduler {
         workManager.enqueueUniqueWork(WORK_NAME_DAY_3, ExistingWorkPolicy.REPLACE, day3Work)
 
         // =====================================================================
-        // 3. ESTÁGIO DIA 7 (O Fechamento Agressivo: Conversão Plano Anual R$ 497)
+        // 3. ESTÁGIO DIA 7 (O Fechamento Agressivo: Conversão Plano Anual R$ 59,90)
         // =====================================================================
         val day7Delay = if (isAccelerated) 40L to TimeUnit.SECONDS else 7L to TimeUnit.DAYS
         val day7Work = OneTimeWorkRequestBuilder<MarketingFunnelWorker>()
@@ -198,7 +198,7 @@ object MarketingFunnelScheduler {
             ),
             FunnelStageInfo(
                 stageKey = MarketingFunnelWorker.STAGE_DAY_7_ANNUAL_CLOSE,
-                title = "Dia 7 • Fechamento Plano Anual R$ 497 (R$ 1,36/dia)",
+                title = "Dia 7 • Fechamento Plano Anual R$ 59,90 (R$ 0,16/dia)",
                 targetDelayDescription = if (isAccelerated) "40 segundos (Simulação)" else "+7 dias (Fim do Trial)",
                 isDispatched = prefs.getBoolean("dispatched_${MarketingFunnelWorker.STAGE_DAY_7_ANNUAL_CLOSE}", false),
                 dispatchedAtFormatted = prefs.getString("dispatched_at_${MarketingFunnelWorker.STAGE_DAY_7_ANNUAL_CLOSE}", null)
