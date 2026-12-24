@@ -216,7 +216,11 @@ fun RadarGuidedOnboardingModal(
         properties = DialogProperties(
             usePlatformDefaultWidth = false,
             dismissOnBackPress = true,
-            dismissOnClickOutside = false
+            dismissOnClickOutside = false,
+            // Sem isto, a janela do Dialog consome os insets e o
+            // navigationBarsPadding() da coluna principal vale zero:
+            // o rodape (botao Proximo passo) fica sob a barra de navegacao.
+            decorFitsSystemWindows = false
         )
     ) {
         BackHandler {
