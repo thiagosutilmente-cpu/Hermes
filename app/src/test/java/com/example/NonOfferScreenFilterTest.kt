@@ -141,4 +141,30 @@ class NonOfferScreenFilterTest {
         assertFalse(NonOfferScreenFilter.isNonOffer(keeta, t))
         assertEquals("novo pedido", NonOfferScreenFilter.offerMarker(keeta, t))
     }
+
+    // ---- Tela de confirmacao do iFood (pesquisa de videos reais, 24/12/2026) ----
+
+    @Test fun ifoodTelaConfirmacaoAceitarARotaNaoEhOferta() {
+        // Segunda tela do fluxo de aceite do iFood (video brasileiro nov/2026): tela cheia de
+        // CONFIRMACAO com relogio circular proprio, valor e botoes "Aceito"/"Voltar". E a MESMA
+        // oferta ja aceita sendo confirmada — nao e oferta nova nem rota em andamento.
+        val t = listOf("Aceitar a rota?", "R$ 12,04", "7,56 km · 29 min · 2 paradas", "Aceito", "Voltar")
+        assertTrue(NonOfferScreenFilter.isNonOffer(ifood, t))
+        assertEquals("aceitar a rota?", NonOfferScreenFilter.matchedMarker(ifood, t))
+    }
+
+    @Test fun ifoodConfirmacaoComTituloEmNosSeparados() {
+        // Acessibilidade pode expor o titulo em nos separados ("Aceitar" + "a rota?");
+        // o texto junto continua sendo a tela de confirmacao.
+        val t = listOf("Aceitar", "a rota?", "R$ 12,04", "Aceito", "Voltar")
+        assertTrue(NonOfferScreenFilter.isNonOffer(ifood, t))
+    }
+
+    @Test fun ifoodCartaoDeOfertaRealDoVideoContinuaLido() {
+        // Cartao de oferta real do mesmo video (chamada direta): botao "Aceitar" com selo de
+        // segundos e rotulo "Valor da rota" — NAO contem a frase da confirmacao e segue oferta.
+        val t = listOf("Subway - Andradas", "R$ 12,04", "Valor da rota", "Distância 7,56 km", "Tempo 29 min", "Rejeitar", "Aceitar")
+        assertFalse(NonOfferScreenFilter.isNonOffer(ifood, t))
+        assertEquals("rejeitar", NonOfferScreenFilter.offerMarker(ifood, t))
+    }
 }

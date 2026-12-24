@@ -270,4 +270,19 @@ class Fase1RouteCoordinatesTest {
         assertNull(x.toParsedNavScreen())
         assertNull(ActiveRouteHolder.current)
     }
+
+    // ---------------- iFood: tela de confirmacao "Aceitar a rota?" NAO e rota ----------------
+
+    @Test fun ifoodConfirmationScreenIsNotARoute() {
+        // Segunda tela do fluxo de aceite do iFood (video brasileiro nov/2026): confirmacao
+        // com relogio circular proprio, botoes "Aceito"/"Voltar" e NENHUM endereco de parada.
+        // O parser generico a classifica como cartao de oferta (no-op para a rota viva) e o
+        // extrator da Fase 1 nao ve rota nela: nada alimenta a rota ativa a partir daqui.
+        val screen = listOf("Aceitar a rota?", "R$ 12,04", "7,56 km · 29 min · 2 paradas", "Aceito", "Voltar")
+        assertEquals(NavScreenKind.OFFER_CARD, NavScreenParser.parse(screen).kind)
+        val x = InRouteAddressExtractor.extract(RouteApp.IFOOD, screen)
+        assertFalse(x.inRoute)
+        assertNull(x.toParsedNavScreen())
+        assertNull(ActiveRouteHolder.current)
+    }
 }

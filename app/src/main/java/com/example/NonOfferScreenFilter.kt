@@ -34,7 +34,13 @@ object NonOfferScreenFilter {
         // Uber: segunda confirmacao 'Aceitar a rota?' com cronometro = mesma oferta lida de novo.
         App.UBER to listOf("aceitar a rota?", "aceitar a rota"),
         // iFood: cartao 'Resumo de hoje' e confirmacao pos-entrega com valor da rota concluida.
-        App.IFOOD to listOf("resumo de hoje", "rota concluida", "entrega concluida"),
+        // iFood: segunda tela do fluxo de aceite, "Aceitar a rota?" - tela cheia de CONFIRMACAO
+        // com relogio circular proprio e botoes "Aceito"/"Voltar" (video brasileiro nov/2026,
+        // pesquisa de videos 24/12/2026, que corrigiu a atribuicao dessa tela a Uber). E a MESMA
+        // oferta ja aceita, exibindo o valor em R$ - sem a exclusao, o leitor a anunciava como
+        // oferta nova. O cartao real nao contem a frase ("Valor da rota" e o botao "Aceitar"
+        // sao nos separados), entao a exclusao nao apaga oferta verdadeira.
+        App.IFOOD to listOf("resumo de hoje", "rota concluida", "entrega concluida", "aceitar a rota?", "aceitar a rota"),
         // Rappi: painel inativo com saldo/reserva.
         App.RAPPI to listOf("voce esta inativo", "saldo atual", "reserva ativa"),
         // Keeta: 'Pedido concluido!' com valor grande, saldo acumulado e progresso de pagamentos.
