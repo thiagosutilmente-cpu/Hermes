@@ -73,11 +73,22 @@ fun RadarGuidedOnboardingModal(
     var status by remember { mutableStateOf(readCockpitPermissionStatus(context)) }
     var stepIndex by remember { mutableIntStateOf(0) } // 0..4 (5 etapas)
     var showAccessibilityDisclosure by remember { mutableStateOf(false) }
+    var showRestrictedGuide by remember { mutableStateOf(false) }
+    var guidePhase by remember { mutableStateOf(RestrictedGuidePhase.NEED_ALLOW_RESTRICTED) }
 
     val refreshStatus: () -> Unit = {
         val next = readCockpitPermissionStatus(context)
         status = next
         onPermissionsUpdated(next)
+        if (showRestrictedGuide) {
+            // Retorno das Configuracoes: detecta sozinho o que mudou e continua de onde parou.
+            val phase = RestrictedSettingsGuide.currentPhase(context)
+            guidePhase = phase
+            if (phase == RestrictedGuidePhase.DONE) {
+                showRestrictedGuide = false
+                if (stepIndex == 3) stepIndex = 4
+            }
+        }
         if (next.hasLocation) {
             try {
                 LocationForegroundService.start(context)
@@ -283,10 +294,12 @@ fun RadarGuidedOnboardingModal(
                     Button(
                         onClick = {
                             showAccessibilityDisclosure = false
-                            try {
-                                JarvisAccessibilityService.openAccessibilitySettings(context)
-                            } catch (_: Exception) {
-                                Toast.makeText(context, "Abra Configurações > Acessibilidade.", Toast.LENGTH_LONG).show()
+                            val phase = RestrictedSettingsGuide.currentPhase(context)
+                            guidePhase = phase
+                            when (phase) {
+                                RestrictedGuidePhase.DONE -> if (stepIndex == 3) stepIndex = 4
+                                RestrictedGuidePhase.NEED_ALLOW_RESTRICTED,
+                                RestrictedGuidePhase.NEED_ENABLE_SERVICE -> showRestrictedGuide = true
                             }
                         },
                         colors = ButtonDefaults.buttonColors(
@@ -296,6 +309,81 @@ fun RadarGuidedOnboardingModal(
                         modifier = Modifier.height(48.dp)
                     ) {
                         Text("Continuar", fontFamily = PlusJakartaFontFamily, fontWeight = FontWeight.ExtraBold)
+                    }
+                }
+            )
+        }
+
+        // Guia de Configuracoes Restritas: so orienta e abre as telas; toque e digital sao do usuario.
+        if (showRestrictedGuide) {
+            val allowStep = guidePhase == RestrictedGuidePhase.NEED_ALLOW_RESTRICTED
+            AlertDialog(
+                onDismissRequest = { showRestrictedGuide = false },
+                containerColor = palette.surface,
+                modifier = Modifier.testTag("restricted_settings_guide"),
+                title = {
+                    Text(
+                        text = if (allowStep) "O Android bloqueou a Acessibilidade" else "Agora ligue a Acessibilidade",
+                        fontFamily = PlusJakartaFontFamily,
+                        color = palette.textPrimary,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 17.sp
+                    )
+                },
+                text = {
+                    Text(
+                        text = if (allowStep) {
+                            "Como o app foi instalado fora da Play Store, o Android pede uma liberação sua (Configurações restritas). Faça assim:\n\n" +
+                                "1. Toque no botão abaixo para abrir as informações do Radar Coordinator.\n" +
+                                "2. Toque nos 3 pontinhos (⋮) no canto superior direito.\n" +
+                                "3. Toque em \"Permitir configurações restritas\".\n" +
+                                "4. Confirme com a sua digital (ou PIN).\n" +
+                                "5. Volte para o Radar: eu detecto sozinho e continuo daqui."
+                        } else {
+                            "Liberado! Falta só ligar o serviço:\n\n" +
+                                "1. Toque no botão abaixo.\n" +
+                                "2. Toque em Radar Coordinator (ou Jarvis) e ligue a chave.\n" +
+                                "3. Confirme o aviso do Android.\n" +
+                                "4. Volte para o Radar: eu continuo daqui."
+                        },
+                        fontFamily = PlusJakartaFontFamily,
+                        color = palette.textSecondary,
+                        fontSize = 13.sp,
+                        lineHeight = 19.sp
+                    )
+                },
+                dismissButton = {
+                    OutlinedButton(
+                        onClick = { showRestrictedGuide = false },
+                        modifier = Modifier.height(48.dp)
+                    ) {
+                        Text("Agora não", fontFamily = PlusJakartaFontFamily, color = palette.textSecondary)
+                    }
+                },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            val opened = if (allowStep) RestrictedSettingsGuide.openAppDetails(context)
+                            else RestrictedSettingsGuide.openAccessibilityService(context)
+                            if (!opened) {
+                                Toast.makeText(
+                                    context,
+                                    if (allowStep) "Abra Configurações > Aplicativos > Radar Coordinator." else "Abra Configurações > Acessibilidade.",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = palette.emerald,
+                            contentColor = palette.onPrimaryAction
+                        ),
+                        modifier = Modifier.height(48.dp).testTag("restricted_guide_open_button")
+                    ) {
+                        Text(
+                            text = if (allowStep) "Abrir Info do App" else "Abrir Acessibilidade",
+                            fontFamily = PlusJakartaFontFamily,
+                            fontWeight = FontWeight.ExtraBold
+                        )
                     }
                 }
             )
