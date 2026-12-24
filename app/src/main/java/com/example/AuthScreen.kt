@@ -121,10 +121,12 @@ fun attemptAutoSignIn(
         .build()
 
     scope.launch {
+        var stage = "before_idtoken"
         try {
             val cred = credentialManager.getCredential(activity, request).credential
             if (cred is CustomCredential && cred.type == TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
                 val token = GoogleIdTokenCredential.createFrom(cred.data).idToken
+                stage = "after_idtoken"
                 Firebase.auth.signInWithCredential(
                     GoogleAuthProvider.getCredential(token, null)
                 ).await()
@@ -132,7 +134,15 @@ fun attemptAutoSignIn(
             } else {
                 onUnauthenticated()
             }
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            // Nunca logar token, idToken, e-mail, nome ou ID de conta (nem a mensagem da excecao).
+            val code = when (e) {
+                is com.google.android.gms.common.api.ApiException -> "statusCode=${e.statusCode}"
+                is com.google.firebase.auth.FirebaseAuthException -> "errorCode=${e.errorCode}"
+                is androidx.credentials.exceptions.GetCredentialException -> "credentialType=${e.type}"
+                else -> "code=none"
+            }
+            Log.e("Auth", "AutoLogin falhou: stage=$stage class=${e.javaClass.name} $code")
             onUnauthenticated()
         }
     }
