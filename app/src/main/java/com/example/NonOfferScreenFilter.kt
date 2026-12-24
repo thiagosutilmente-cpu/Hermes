@@ -24,7 +24,13 @@ object NonOfferScreenFilter {
 
     private val PER_APP: Map<App, List<String>> = mapOf(
         // 99: pop-up pos-entrega com total a recolher INCLUI o preco da refeicao (nao e ganho nem oferta).
-        App.NOVE_NOVE to listOf("total a recolher", "valor a recolher", "recolher do cliente", "recolher em dinheiro", "cobrar do cliente"),
+        // 99: rotulos oficiais de etapa da rota 99Food em andamento (jornada oficial, pesquisa 24/12/2026):
+        // a tela de detalhes da rota aceita exibe o ganho estimado em R$ — sem estas exclusoes, a propria
+        // rota em andamento era anunciada como oferta nova (divergencia mais grave da spec do leitor).
+        App.NOVE_NOVE to listOf(
+            "total a recolher", "valor a recolher", "recolher do cliente", "recolher em dinheiro", "cobrar do cliente",
+            "cheguei para coleta", "estou com o pedido", "concluir a coleta", "cheguei para entrega", "entreguei o pedido"
+        ),
         // Uber: segunda confirmacao 'Aceitar a rota?' com cronometro = mesma oferta lida de novo.
         App.UBER to listOf("aceitar a rota?", "aceitar a rota"),
         // iFood: cartao 'Resumo de hoje' e confirmacao pos-entrega com valor da rota concluida.
@@ -37,11 +43,27 @@ object NonOfferScreenFilter {
 
     // Reconhecimento POSITIVO por app (somente leitura; nao decide aceite nem toca mesclagem).
     private val OFFER_MARKERS: Map<App, List<String>> = mapOf(
-        App.IFOOD to listOf("rejeitar", "aceitar", "coleta", "entrega"),
+        // iFood: 'coleta'/'entrega' SOZINHOS nao sao marcador — aparecem tambem na tela da rota
+        // em andamento. Padrao de oferta = Rejeitar/Aceitar ou Coleta N/Entrega N (regex abaixo).
+        App.IFOOD to listOf("rejeitar", "aceitar"),
         App.NOVE_NOVE to listOf("entrega food", "99food"),
-        App.UBER to listOf("flash moto", "flash", "direct"),
+        // Uber: o cartao do Direct diz 'Delivery - Package' (fonte oficial); 'direct' fica por
+        // ultimo, como variante fraca.
+        App.UBER to listOf("flash moto", "flash", "delivery - package", "direct"),
         App.RAPPI to listOf("novo pedido", "inclui gorjeta", "produtos"),
-        App.KEETA to listOf("promocao", "+km", "novo pedido")
+        // Keeta: 'promocao' REMOVIDO — afirmaria telas de campanha como oferta (no cartao, a promo
+        // e parte do valor, nao o marcador). O extra de km entra como regex (texto real: '+1,3 km').
+        App.KEETA to listOf("novo pedido")
+    )
+
+    // Marcadores positivos em regex (padroes que substring nao expressa). offerMarker devolve
+    // o trecho casado do texto normalizado.
+    private val OFFER_MARKER_PATTERNS: Map<App, List<Regex>> = mapOf(
+        // iFood: 'Coleta 1'/'Entrega 1' numerados = estrutura do cartao de oferta.
+        App.IFOOD to listOf(Regex("\\bcoleta\\s+\\d+"), Regex("\\bentrega\\s+\\d+")),
+        // Keeta: extra de distancia do cartao de adicao vem como '+1,3 km' (numero entre + e km);
+        // o literal '+km' nunca casava com o texto real.
+        App.KEETA to listOf(Regex("\\+\\s*\\d+(?:[.,]\\d+)?\\s*km"))
     )
 
     // Progresso de pagamentos da Keeta (ex.: 3/12) so conta junto da palavra 'pagamentos'.
@@ -49,8 +71,10 @@ object NonOfferScreenFilter {
 
     /** Marcador de oferta reconhecido para o app (ou null). Semantica de km da 99: posicao atual -> consumidor. */
     fun offerMarker(packageName: String, texts: List<String>): String? {
+        val app = appFor(packageName)
         val blob = texts.joinToString(" ") { norm(it) }
-        return (OFFER_MARKERS[appFor(packageName)] ?: emptyList()).firstOrNull { blob.contains(it) }
+        (OFFER_MARKERS[app] ?: emptyList()).firstOrNull { blob.contains(it) }?.let { return it }
+        return (OFFER_MARKER_PATTERNS[app] ?: emptyList()).firstNotNullOfOrNull { it.find(blob)?.value }
     }
 
     fun appFor(packageName: String): App {

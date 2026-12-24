@@ -59,8 +59,13 @@ class NonOfferScreenFilterTest {
 
     @Test fun keetaOfertaComPromocaoEExtrasKm() {
         assertFalse(NonOfferScreenFilter.isNonOffer(keeta, listOf("Promoção R$ 2,00", "R$ 10,00", "5,0 km", "25 min")))
-        assertEquals("promocao", NonOfferScreenFilter.offerMarker(keeta, listOf("Promoção R$ 2,00")))
-        assertEquals("+km", NonOfferScreenFilter.offerMarker(keeta, listOf("Extra +km", "R$ 3,00")))
+        // Correcao da spec (24/12/2026): 'promocao' NAO e marcador de oferta — afirmaria telas
+        // de campanha como oferta; no cartao, a promo e parte do valor, nao o marcador.
+        assertEquals(null, NonOfferScreenFilter.offerMarker(keeta, listOf("Promoção R$ 2,00")))
+        // Correcao da spec: o extra real vem como '+1,3 km' (numero entre + e km);
+        // o literal '+km' nunca casava com o texto real.
+        assertEquals("+1,3 km", NonOfferScreenFilter.offerMarker(keeta, listOf("Extra +1,3 km", "R$ 3,00")))
+        assertEquals(null, NonOfferScreenFilter.offerMarker(keeta, listOf("Extra +km", "R$ 3,00")))
     }
 
     @Test fun ifoodOfertaMapaRejeitarAceitar() {
@@ -86,5 +91,54 @@ class NonOfferScreenFilterTest {
         assertFalse(NonOfferScreenFilter.isNonOffer(rappi, t))
         assertEquals("novo pedido", NonOfferScreenFilter.offerMarker(rappi, t))
         assertTrue(NonOfferScreenFilter.isNonOffer(rappi, listOf("Você está inativo", "Reserva ativa")))
+    }
+
+    // ---- Bateria de armadilhas: correcoes da spec codigo x pesquisa (24/12/2026) ----
+
+    @Test fun nove99EtapasDaRotaEmAndamentoNaoSaoOferta() {
+        // Rotulos oficiais da jornada 99Food: rota ja aceita em andamento, nunca oferta nova.
+        // A tela de detalhes da rota exibe o ganho estimado em R$ — a armadilha mais grave da spec.
+        val etapas = listOf(
+            "Cheguei para coleta", "Estou com o pedido", "Concluir a coleta",
+            "Cheguei para entrega", "Entreguei o pedido"
+        )
+        for (etapa in etapas) {
+            assertTrue(etapa, NonOfferScreenFilter.isNonOffer(p99, listOf(etapa, "Pedido 1234", "R$ 8,09")))
+        }
+    }
+
+    @Test fun nove99OfertaFoodVerdadeiraContinuaDetectada() {
+        val t = listOf("Entrega Food", "R$ 9,80", "2,4 km", "Aceitar")
+        assertFalse(NonOfferScreenFilter.isNonOffer(p99, t))
+        assertEquals("entrega food", NonOfferScreenFilter.offerMarker(p99, t))
+    }
+
+    @Test fun ifoodColetaEntregaSozinhosNaoSaoMarcador() {
+        // Tela de rota em andamento mostra 'Coleta'/'Entrega' sem ser oferta:
+        // sozinhos, nao podem afirmar oferta.
+        assertEquals(null, NonOfferScreenFilter.offerMarker(ifood, listOf("Coleta", "Entrega", "R$ 11,40", "5,2 km")))
+    }
+
+    @Test fun ifoodColetaEntregaNumeradosSaoPadraoDeOferta() {
+        assertEquals("coleta 1", NonOfferScreenFilter.offerMarker(ifood, listOf("Coleta 1", "Entrega 1", "R$ 11,40", "5,2 km")))
+        assertEquals("entrega 2", NonOfferScreenFilter.offerMarker(ifood, listOf("Entrega 2", "R$ 11,40")))
+    }
+
+    @Test fun uberDirectCartaoRealDeliveryPackage() {
+        // Cartao real do Uber Direct diz 'Delivery - Package' (fonte oficial), nao 'Direct'.
+        val t = listOf("Delivery - Package", "R$ 12,00", "3,0 km", "Aceitar")
+        assertFalse(NonOfferScreenFilter.isNonOffer(uber, t))
+        assertEquals("delivery - package", NonOfferScreenFilter.offerMarker(uber, t))
+    }
+
+    @Test fun keetaCampanhaNaoEhOferta() {
+        // Tela de campanha ('Promocao Dia D', bonus) nao pode ser afirmada como oferta.
+        assertEquals(null, NonOfferScreenFilter.offerMarker(keeta, listOf("Promoção Dia D Keeta", "Bônus de R$ 140,00")))
+    }
+
+    @Test fun keetaOfertaVerdadeiraContinuaDetectada() {
+        val t = listOf("Novo pedido pra você", "R$ 64,16", "promo R$ 32,00", "+1,3 km")
+        assertFalse(NonOfferScreenFilter.isNonOffer(keeta, t))
+        assertEquals("novo pedido", NonOfferScreenFilter.offerMarker(keeta, t))
     }
 }
