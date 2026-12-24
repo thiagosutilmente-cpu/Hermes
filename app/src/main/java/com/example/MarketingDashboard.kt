@@ -766,7 +766,7 @@ fun MarketingDashboard(
                                     modifier = Modifier
                                         .weight(1f)
                                         .clip(RoundedCornerShape(8.dp))
-                                        .background(if (isCurrent) NeonEmerald.copy(alpha = 0.2f) else DarkBg)
+                                        .background(if (isCurrent) NeonEmerald else DarkBg)
                                         .border(1.dp, if (isCurrent) NeonEmerald else DarkSurfaceBorder, RoundedCornerShape(8.dp))
                                         .clickable {
                                             hypotheticalProfit = p
@@ -778,7 +778,7 @@ fun MarketingDashboard(
                                 ) {
                                     Text(
                                         text = name,
-                                        color = if (isCurrent) NeonEmerald else Color.LightGray,
+                                        color = if (isCurrent) Color(0xFF04140C) else Color.LightGray,
                                         fontSize = 10.sp,
                                         fontWeight = if (isCurrent) FontWeight.Black else FontWeight.Medium
                                     )

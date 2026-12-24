@@ -454,17 +454,8 @@ fun DeliveryOfferSettingsPanel(
                                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
                                             )
                                         },
-                                        colors = FilterChipDefaults.filterChipColors(
-                                            containerColor = PanelDarkBg,
-                                            labelColor = PanelTextMuted,
-                                            selectedContainerColor = PanelNeonGreen.copy(alpha = 0.2f),
-                                            selectedLabelColor = PanelNeonGreen
-                                        ),
-                                        border = FilterChipDefaults.filterChipBorder(
-                                            enabled = true,
-                                            selected = isSelected,
-                                            borderColor = if (isSelected) PanelNeonGreen else PanelBorderColor
-                                        ),
+                                        colors = radarChipColors(),
+                                        border = radarChipBorder(isSelected),
                                         modifier = Modifier.testTag("chip_min_val_${presetVal.toInt()}")
                                     )
                                 }
@@ -682,17 +673,8 @@ fun DeliveryOfferSettingsPanel(
                                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
                                                     )
                                                 },
-                                                colors = FilterChipDefaults.filterChipColors(
-                                                    containerColor = PanelDarkBg,
-                                                    labelColor = PanelTextMuted,
-                                                    selectedContainerColor = PanelCyberCyan.copy(alpha = 0.2f),
-                                                    selectedLabelColor = PanelCyberCyan
-                                                ),
-                                                border = FilterChipDefaults.filterChipBorder(
-                                                    enabled = true,
-                                                    selected = isSelected,
-                                                    borderColor = if (isSelected) PanelCyberCyan else PanelBorderColor
-                                                ),
+                                                colors = radarChipColors(),
+                                                border = radarChipBorder(isSelected),
                                                 modifier = Modifier.testTag("chip_max_radius_${presetRadius.toInt()}")
                                             )
                                         }

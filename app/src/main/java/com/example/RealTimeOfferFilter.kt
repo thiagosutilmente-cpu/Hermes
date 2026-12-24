@@ -1416,7 +1416,7 @@ private fun QuickValueChip(
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(8.dp))
-            .background(if (isSelected) NeonGreen.copy(alpha = 0.2f) else DarkCardElevated)
+            .background(if (isSelected) NeonGreen else DarkCardElevated)
             .border(
                 width = 1.dp,
                 color = if (isSelected) NeonGreen else DarkBorder,
@@ -1427,7 +1427,7 @@ private fun QuickValueChip(
     ) {
         Text(
             text = label,
-            color = if (isSelected) NeonGreen else TextMuted,
+            color = if (isSelected) Color(0xFF04140C) else TextMuted,
             fontSize = 10.sp,
             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
         )

@@ -556,17 +556,8 @@ fun OfferListScreen(
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
                             )
                         },
-                        colors = FilterChipDefaults.filterChipColors(
-                            containerColor = DarkBackground,
-                            labelColor = TextMuted,
-                            selectedContainerColor = NeonGreen.copy(alpha = 0.2f),
-                            selectedLabelColor = NeonGreen
-                        ),
-                        border = FilterChipDefaults.filterChipBorder(
-                            enabled = true,
-                            selected = isSelected,
-                            borderColor = if (isSelected) NeonGreen else Color.White.copy(alpha = 0.1f)
-                        ),
+                        colors = radarChipColors(),
+                        border = radarChipBorder(isSelected),
                         modifier = Modifier.testTag("chip_hotspot_${hotspot.lowercase(Locale.ROOT)}")
                     )
                 }

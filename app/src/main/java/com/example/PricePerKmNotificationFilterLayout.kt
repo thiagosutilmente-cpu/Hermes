@@ -1080,7 +1080,7 @@ private fun QuickThresholdChip(
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(8.dp))
-            .background(if (isSelected) NeonGreen.copy(alpha = 0.25f) else DarkBg)
+            .background(if (isSelected) NeonGreen else DarkBg)
             .border(
                 1.dp,
                 if (isSelected) NeonGreen else DarkBorder,
@@ -1092,7 +1092,7 @@ private fun QuickThresholdChip(
     ) {
         Text(
             text = label,
-            color = if (isSelected) NeonGreen else TextLight,
+            color = if (isSelected) Color(0xFF04140C) else TextLight,
             fontSize = 11.sp,
             fontWeight = if (isSelected) FontWeight.Black else FontWeight.Medium
         )

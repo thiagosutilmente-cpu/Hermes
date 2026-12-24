@@ -203,18 +203,8 @@ fun OfferList(
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
                                 )
                             },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = NeonGreen.copy(alpha = 0.2f),
-                                selectedLabelColor = NeonGreen,
-                                containerColor = Color.White.copy(alpha = 0.05f),
-                                labelColor = Color.LightGray
-                            ),
-                            border = FilterChipDefaults.filterChipBorder(
-                                enabled = true,
-                                selected = isSelected,
-                                borderColor = Color.White.copy(alpha = 0.1f),
-                                selectedBorderColor = NeonGreen
-                            ),
+                            colors = radarChipColors(),
+                            border = radarChipBorder(isSelected),
                             modifier = Modifier.testTag("filter_value_${filter.name}")
                         )
                     }
@@ -254,18 +244,8 @@ fun OfferList(
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
                                 )
                             },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = CyberCyan.copy(alpha = 0.2f),
-                                selectedLabelColor = CyberCyan,
-                                containerColor = Color.White.copy(alpha = 0.05f),
-                                labelColor = Color.LightGray
-                            ),
-                            border = FilterChipDefaults.filterChipBorder(
-                                enabled = true,
-                                selected = isSelected,
-                                borderColor = Color.White.copy(alpha = 0.1f),
-                                selectedBorderColor = CyberCyan
-                            ),
+                            colors = radarChipColors(),
+                            border = radarChipBorder(isSelected),
                             modifier = Modifier.testTag("filter_dist_${filter.name}")
                         )
                     }
@@ -281,18 +261,8 @@ fun OfferList(
                                 fontWeight = if (onlyHighProfit) FontWeight.Bold else FontWeight.Normal
                             )
                         },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = AccentGold.copy(alpha = 0.25f),
-                            selectedLabelColor = AccentGold,
-                            containerColor = Color.White.copy(alpha = 0.05f),
-                            labelColor = Color.LightGray
-                        ),
-                        border = FilterChipDefaults.filterChipBorder(
-                            enabled = true,
-                            selected = onlyHighProfit,
-                            borderColor = Color.White.copy(alpha = 0.1f),
-                            selectedBorderColor = AccentGold
-                        ),
+                        colors = radarChipColors(),
+                        border = radarChipBorder(onlyHighProfit),
                         modifier = Modifier.testTag("filter_high_profit")
                     )
                 }

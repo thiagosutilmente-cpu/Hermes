@@ -280,7 +280,7 @@ fun FuelProfitCard(
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(8.dp))
-                                    .background(if (isSelected) NeonGreen.copy(alpha = 0.2f) else RadarCardDark)
+                                    .background(if (isSelected) NeonGreen else RadarCardDark)
                                     .border(1.dp, if (isSelected) NeonGreen else DarkBorder, RoundedCornerShape(8.dp))
                                     .clickable {
                                         val modelSpec = FuelManager.findModelByNameOrId(preset.id)
@@ -302,13 +302,13 @@ fun FuelProfitCard(
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                     Text(
                                         text = preset.shortName,
-                                        color = if (isSelected) NeonGreen else Color.White,
+                                        color = if (isSelected) Color(0xFF04140C) else Color.White,
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold
                                     )
                                     Text(
                                         text = "${preset.averageKmPerLiter.toInt()} km/L",
-                                        color = TextMuted,
+                                        color = if (isSelected) Color(0xFF04140C) else TextMuted,
                                         fontSize = 9.sp
                                     )
                                 }

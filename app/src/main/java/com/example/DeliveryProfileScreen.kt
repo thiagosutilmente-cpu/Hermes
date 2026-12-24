@@ -586,8 +586,8 @@ fun FilterChipTab(
     modifier: Modifier = Modifier,
     tag: String = ""
 ) {
-    val bgColor = if (isSelected) activeColor.copy(alpha = 0.2f) else Color(0xFF141724)
-    val borderColor = if (isSelected) activeColor else DarkBorder
+    val bgColor = if (isSelected) NeonGreen else Color(0xFF141724)
+    val borderColor = if (isSelected) NeonGreen else DarkBorder
 
     Box(
         modifier = modifier
@@ -601,7 +601,7 @@ fun FilterChipTab(
     ) {
         Text(
             text = label,
-            color = if (isSelected) activeColor else TextMuted,
+            color = if (isSelected) Color(0xFF04140C) else TextMuted,
             fontSize = 11.sp,
             fontWeight = if (isSelected) FontWeight.Black else FontWeight.Normal
         )

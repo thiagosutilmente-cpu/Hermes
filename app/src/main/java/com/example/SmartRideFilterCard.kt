@@ -318,18 +318,8 @@ fun SmartRideFilterCard(
                                         fontWeight = if (isSelected) FontWeight.Black else FontWeight.Medium
                                     )
                                 },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = NeonGreenAccent.copy(alpha = 0.25f),
-                                    selectedLabelColor = NeonGreenAccent,
-                                    containerColor = Color.White.copy(alpha = 0.05f),
-                                    labelColor = Color.LightGray
-                                ),
-                                border = FilterChipDefaults.filterChipBorder(
-                                    enabled = true,
-                                    selected = isSelected,
-                                    borderColor = Color.White.copy(alpha = 0.1f),
-                                    selectedBorderColor = NeonGreenAccent
-                                ),
+                                colors = radarChipColors(),
+                                border = radarChipBorder(isSelected),
                                 modifier = Modifier.testTag("preset_price_${presetVal}")
                             )
                         }
@@ -426,18 +416,8 @@ fun SmartRideFilterCard(
                                         fontWeight = if (isSelected) FontWeight.Black else FontWeight.Medium
                                     )
                                 },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = CyberCyanAccent.copy(alpha = 0.25f),
-                                    selectedLabelColor = CyberCyanAccent,
-                                    containerColor = Color.White.copy(alpha = 0.05f),
-                                    labelColor = Color.LightGray
-                                ),
-                                border = FilterChipDefaults.filterChipBorder(
-                                    enabled = true,
-                                    selected = isSelected,
-                                    borderColor = Color.White.copy(alpha = 0.1f),
-                                    selectedBorderColor = CyberCyanAccent
-                                ),
+                                colors = radarChipColors(),
+                                border = radarChipBorder(isSelected),
                                 modifier = Modifier.testTag("preset_dist_${presetDist}")
                             )
                         }

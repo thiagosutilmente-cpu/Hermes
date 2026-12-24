@@ -171,7 +171,7 @@ fun AutoNightThemeControlCard(
                 ThemeModePreference.entries.forEach { mode ->
                     val isSelected = mode == themeMode
                     Surface(
-                        color = if (isSelected) accentColor.copy(alpha = 0.2f) else if (isNightMode) Color(0xFF161F2B) else Color(0xFFE5E7EB),
+                        color = if (isSelected) accentColor else if (isNightMode) Color(0xFF161F2B) else Color(0xFFE5E7EB),
                         shape = RoundedCornerShape(8.dp),
                         border = androidx.compose.foundation.BorderStroke(
                             1.dp,
@@ -190,7 +190,7 @@ fun AutoNightThemeControlCard(
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
                                 text = mode.title,
-                                color = if (isSelected) accentColor else textPrimary,
+                                color = if (isSelected) Color(0xFF04140C) else textPrimary,
                                 fontSize = 10.sp,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
                             )

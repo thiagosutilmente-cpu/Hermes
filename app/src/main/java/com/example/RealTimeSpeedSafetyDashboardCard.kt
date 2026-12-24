@@ -479,12 +479,8 @@ fun RealTimeSpeedSafetyDashboardCard(
                                                 fontWeight = FontWeight.Bold
                                             )
                                         },
-                                        colors = FilterChipDefaults.filterChipColors(
-                                            selectedContainerColor = RadarGreenPrimary,
-                                            selectedLabelColor = Color.Black,
-                                            containerColor = Color(0x1AFFFFFF),
-                                            labelColor = Color.White
-                                        )
+                                        colors = radarChipColors(),
+                                        border = radarChipBorder(configuredLimitKmh.toInt() == preset.toInt())
                                     )
                                 }
                             }

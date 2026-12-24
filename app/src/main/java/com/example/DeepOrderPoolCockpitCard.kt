@@ -232,13 +232,15 @@ fun DeepOrderPoolCockpitCard(
                             modifier = Modifier.size(16.dp)
                         )
                     },
+                    colors = radarChipColors(),
+                    border = radarChipBorder(isHoldMode),
                     modifier = Modifier
                         .defaultMinSize(minHeight = 48.dp)
                         .testTag("chip_hold_mode")
                 )
 
                 FilterChip(
-                    selected = true,
+                    selected = mergingPolicy != CategoryMergingPolicy.SMART_COMPATIBLE,
                     onClick = { poolEngine.cycleMergingPolicy() },
                     label = {
                         Text(
@@ -251,13 +253,15 @@ fun DeepOrderPoolCockpitCard(
                     leadingIcon = {
                         Icon(Icons.Default.Tune, contentDescription = null, modifier = Modifier.size(16.dp))
                     },
+                    colors = radarChipColors(),
+                    border = radarChipBorder(mergingPolicy != CategoryMergingPolicy.SMART_COMPATIBLE),
                     modifier = Modifier
                         .defaultMinSize(minHeight = 48.dp)
                         .testTag("btn_cycle_merging_policy")
                 )
 
                 FilterChip(
-                    selected = true,
+                    selected = false,
                     onClick = { poolEngine.cycleVehicleCargoProfile() },
                     label = {
                         Text(
@@ -270,6 +274,8 @@ fun DeepOrderPoolCockpitCard(
                     leadingIcon = {
                         Icon(Icons.Default.TwoWheeler, contentDescription = null, modifier = Modifier.size(16.dp))
                     },
+                    colors = radarChipColors(),
+                    border = radarChipBorder(false),
                     modifier = Modifier
                         .defaultMinSize(minHeight = 48.dp)
                         .testTag("btn_cycle_vehicle_profile")
@@ -290,6 +296,8 @@ fun DeepOrderPoolCockpitCard(
                         leadingIcon = {
                             Icon(Icons.Default.History, contentDescription = null, modifier = Modifier.size(16.dp))
                         },
+                        colors = radarChipColors(),
+                        border = radarChipBorder(showHistorySection),
                         modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                     )
                 }
@@ -315,6 +323,8 @@ fun DeepOrderPoolCockpitCard(
                                 fontWeight = FontWeight.Bold
                             )
                         },
+                        colors = radarChipColors(),
+                        border = radarChipBorder(isActive),
                         modifier = Modifier
                             .defaultMinSize(minHeight = 48.dp)
                             .testTag("chip_pool_cat_${category.id}")
