@@ -47,6 +47,7 @@ from fastapi.responses import HTMLResponse, FileResponse
 from fastapi.middleware.cors import CORSMiddleware
 from typing import Optional, List, Dict, Any, Union
 from pydantic import BaseModel
+import calibration_telemetry
 
 try:
     import google.generativeai as genai
@@ -414,6 +415,7 @@ def init_db():
     ''')
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_fm_device ON first_merge_accepts (device_hash)")
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_fm_uid ON first_merge_accepts (user_uid)")
+    calibration_telemetry.init_tables(conn)  # telemetria de calibracao dos testes (so testadores com consentimento)
     conn.commit()
     conn.close()
 
@@ -2895,6 +2897,83 @@ def accept_first_merge(data: FirstMergeAcceptRequest, request: Request):
             )
         conn.commit()
         return _first_merge_state(cursor, dev_hash, uid_clean)
+    finally:
+        conn.close()
+
+# ---- Telemetria de calibracao dos testes de rua (so contas testadoras COM consentimento; sem dado de cliente final) ----
+def _calib_user(request: Request) -> str:
+    caller = resolve_bearer_user_or_admin(request, required=True)
+    if caller["is_admin"] or not caller.get("customer_id"):
+        raise HTTPException(status_code=403, detail="Somente a conta do testador.")
+    return caller["customer_id"]
+
+@app.get("/api/v1/calibration/status")
+def calibration_status(request: Request):
+    check_rate_limit(f"calib_status:{get_client_ip(request)}", max_requests=30, window_seconds=60)
+    cid = _calib_user(request)
+    conn = get_db()
+    try:
+        return calibration_telemetry.status(conn, cid)
+    finally:
+        conn.close()
+
+@app.post("/api/v1/calibration/consent")
+async def calibration_consent(request: Request):
+    check_rate_limit(f"calib_consent:{get_client_ip(request)}", max_requests=20, window_seconds=60)
+    cid = _calib_user(request)
+    body = await request.json()
+    conn = get_db()
+    try:
+        st = calibration_telemetry.set_consent(conn, cid, bool(isinstance(body, dict) and body.get("accepted") is True))
+    finally:
+        conn.close()
+    if st is None:
+        raise HTTPException(status_code=403, detail="Conta nao marcada como testadora.")
+    return st
+
+@app.post("/api/v1/calibration/events")
+async def calibration_ingest(request: Request):
+    check_rate_limit(f"calib_events:{get_client_ip(request)}", max_requests=30, window_seconds=60)
+    cid = _calib_user(request)
+    raw = await request.body()
+    if len(raw) > 64 * 1024:
+        raise HTTPException(status_code=413, detail="Lote grande demais.")
+    try:
+        body = json.loads(raw or b"{}")
+    except ValueError:
+        raise HTTPException(status_code=400, detail="JSON invalido.")
+    conn = get_db()
+    try:
+        st = calibration_telemetry.status(conn, cid)
+        if not (st["tester"] and st["consented"]):
+            raise HTTPException(status_code=403, detail="Envio so para testador com consentimento.")
+        try:
+            return calibration_telemetry.ingest(conn, cid, body.get("events") if isinstance(body, dict) else None)
+        except calibration_telemetry.InvalidEvent as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
+    finally:
+        conn.close()
+
+@app.post("/api/v1/calibration/testers")
+async def calibration_mark_tester(request: Request):
+    verify_admin_token(request)
+    body = await request.json()
+    cid = str((body or {}).get("customerId", "")).strip()
+    if not cid:
+        raise HTTPException(status_code=400, detail="customerId obrigatorio.")
+    conn = get_db()
+    try:
+        calibration_telemetry.set_tester(conn, cid, bool((body or {}).get("tester", True)))
+        return calibration_telemetry.status(conn, cid)
+    finally:
+        conn.close()
+
+@app.get("/api/v1/calibration/events")
+def calibration_list(request: Request, ev: str = "", account: str = "", sinceMs: int = 0, limit: int = 200):
+    verify_admin_token(request)
+    conn = get_db()
+    try:
+        return calibration_telemetry.query(conn, ev, account, sinceMs, limit)
     finally:
         conn.close()
 

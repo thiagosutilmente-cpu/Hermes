@@ -125,7 +125,10 @@ class JarvisAccessibilityService : AccessibilityService() {
             return
         }
 
-        if (isNonOfferScreen) return
+        if (isNonOfferScreen) {
+            try { CalibrationTelemetry.recordScreenIgnored(packageName, NonOfferScreenFilter.matchedMarker(packageName, textNodes)) } catch (_: Throwable) {}
+            return
+        }
 
         // 0.B. Varredura Profunda de Múltiplas Corridas Disponíveis no Feed/Lista (Deep Order Pool)
         try {
@@ -178,6 +181,7 @@ class JarvisAccessibilityService : AccessibilityService() {
             val realDistance = if (extractedDistanceKm > 0.0) extractedDistanceKm else 0.0
             val fingerprint = "${packageName}_${(extractedValue * 100).toInt()}_${(realDistance * 10).toInt()}"
             if (isDuplicateScreenOffer(fingerprint)) return
+            try { CalibrationTelemetry.record(CalibrationEvent("offer_detected", packageName, extractedValue, realDistance, null)) } catch (_: Throwable) {}
 
             val parsedDest = textNodes.firstOrNull {
                 it.contains("Rua", true) ||

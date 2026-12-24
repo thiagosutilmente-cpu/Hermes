@@ -47,6 +47,7 @@ object MergedRouteLauncher {
      */
     fun onComboAccepted(context: Context, combo: MergedDeliveryCombo) {
         try { FirstMergeBilling.registerAccepted(context, combo.id) } catch (_: Throwable) {}
+        try { CalibrationTelemetry.recordMergeAccepted("merge") } catch (_: Throwable) {}
         if (!launch(context, combo)) executeComboQuickSwitch(context, combo)
     }
 }

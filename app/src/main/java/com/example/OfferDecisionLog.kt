@@ -129,6 +129,7 @@ object OfferDecisionLogManager {
         )
         logs.add(0, item)
         saveToDisk(context)
+        try { CalibrationTelemetry.recordDecision(offer.appName, "aceitou", offer.value, offer.distanceKm, offer.isMultiStack) } catch (_: Throwable) {}
         return item
     }
 
@@ -156,6 +157,7 @@ object OfferDecisionLogManager {
         )
         logs.add(0, item)
         saveToDisk(context)
+        try { CalibrationTelemetry.recordDecision(offer.appName, "recusou", offer.value, offer.distanceKm, offer.isMultiStack) } catch (_: Throwable) {}
         return item
     }
 

@@ -152,6 +152,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         // Ativação prioritária da caixa-preta de telemetria de crashes para a VPS
         GlobalCrashReporter.initialize(this)
+        try { CalibrationTelemetry.start(this) } catch (_: Throwable) {}
 
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -254,6 +255,7 @@ class MainActivity : ComponentActivity() {
         EmergencySosManager.initialize(this)
 
         setContent {
+            CalibrationConsentDialog()
             val context = LocalContext.current
             val systemDark = isSystemInDarkTheme()
             var isNightMode by remember {
