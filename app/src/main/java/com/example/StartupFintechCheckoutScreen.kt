@@ -315,7 +315,7 @@ fun StartupFintechCheckoutScreen(
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(top = 12.dp, bottom = 28.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
         // 1. Cabeçalho
         item {
@@ -357,7 +357,8 @@ fun StartupFintechCheckoutScreen(
                     text = "Escolha seu plano PRO",
                     fontFamily = PlusJakartaFontFamily,
                     color = palette.textPrimary,
-                    fontSize = 22.sp,
+                    fontSize = 24.sp,
+                    lineHeight = 30.sp,
                     fontWeight = FontWeight.ExtraBold,
                     textAlign = TextAlign.Center
                 )
@@ -366,17 +367,17 @@ fun StartupFintechCheckoutScreen(
                     text = "Uma única corrida ruim evitada na semana já paga o Radar inteiro.",
                     fontFamily = PlusJakartaFontFamily,
                     color = palette.textSecondary,
-                    fontSize = 13.sp,
-                    lineHeight = 18.sp,
+                    fontSize = 14.sp,
+                    lineHeight = 20.sp,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = 8.dp)
+                    modifier = Modifier.padding(horizontal = 12.dp)
                 )
             }
         }
 
         // 2. Seletor de Planos (valor/dia como contexto + total transparente)
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 ProPlanTier.values().forEach { plan ->
                     val isSelected = selectedPlan == plan
                     Surface(
@@ -390,7 +391,8 @@ fun StartupFintechCheckoutScreen(
                             checkoutError = null
                         },
                         color = if (isSelected) palette.cardSurface else palette.surface,
-                        shape = RoundedCornerShape(16.dp),
+                        shape = RoundedCornerShape(18.dp),
+                        shadowElevation = if (isSelected) 4.dp else 0.dp,
                         border = BorderStroke(
                             if (isSelected) 2.dp else palette.borderWidth,
                             if (isSelected) palette.emerald else palette.border
@@ -402,7 +404,7 @@ fun StartupFintechCheckoutScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(14.dp),
+                                .padding(horizontal = 14.dp, vertical = 16.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
@@ -419,28 +421,28 @@ fun StartupFintechCheckoutScreen(
                                     )
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Text(
                                             text = plan.title,
                                             fontFamily = PlusJakartaFontFamily,
                                             color = palette.textPrimary,
-                                            fontSize = 15.sp,
+                                            fontSize = 16.sp,
                                             fontWeight = FontWeight.ExtraBold
                                         )
                                         if (plan.savingsBadge != null) {
                                             Spacer(modifier = Modifier.width(6.dp))
                                             Surface(
                                                 color = if (plan.isPopular) palette.emerald else palette.emeraldTint,
-                                                shape = RoundedCornerShape(6.dp)
+                                                shape = RoundedCornerShape(8.dp)
                                             ) {
                                                 Text(
                                                     text = plan.savingsBadge,
                                                     fontFamily = PlusJakartaFontFamily,
                                                     color = if (plan.isPopular) palette.onPrimaryAction else palette.emerald,
-                                                    fontSize = 11.sp,
+                                                    fontSize = 10.sp,
                                                     fontWeight = FontWeight.ExtraBold,
-                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                                 )
                                             }
                                         }
@@ -450,7 +452,7 @@ fun StartupFintechCheckoutScreen(
                                         fontFamily = PlusJakartaFontFamily,
                                         color = palette.textSecondary,
                                         fontSize = 12.sp,
-                                        lineHeight = 16.sp
+                                        lineHeight = 17.sp
                                     )
                                 }
                             }
@@ -462,7 +464,7 @@ fun StartupFintechCheckoutScreen(
                                     text = plan.resolve(serverPrices).priceDisplay,
                                     fontFamily = JetBrainsMonoFontFamily,
                                     color = palette.textPrimary,
-                                    fontSize = 17.sp,
+                                    fontSize = 20.sp,
                                     fontWeight = FontWeight.ExtraBold
                                 )
                                 Text(
@@ -512,14 +514,14 @@ fun StartupFintechCheckoutScreen(
                                     }
                                 }
                             },
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(16.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = palette.emerald,
                                 contentColor = palette.onPrimaryAction
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(54.dp)
+                                .height(56.dp)
                                 .testTag("play_billing_subscribe_button")
                         ) {
                             Text(
@@ -543,9 +545,9 @@ fun StartupFintechCheckoutScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(16.dp),
+                            .padding(18.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
                         Text(
                             text = "Pagamento Instantâneo via PIX",
@@ -558,13 +560,14 @@ fun StartupFintechCheckoutScreen(
                             text = statusBannerText,
                             fontFamily = PlusJakartaFontFamily,
                             color = palette.textSecondary,
-                            fontSize = 12.sp,
-                            lineHeight = 17.sp,
+                            fontSize = 13.sp,
+                            lineHeight = 18.sp,
                             textAlign = TextAlign.Center
                         )
 
                         OutlinedTextField(
                             value = payerName,
+                            shape = RoundedCornerShape(12.dp),
                             onValueChange = { payerName = it; checkoutError = null },
                             label = { Text("Nome completo", fontFamily = PlusJakartaFontFamily, fontSize = 12.sp) },
                             singleLine = true,
@@ -582,6 +585,7 @@ fun StartupFintechCheckoutScreen(
                                 onValueChange = { payerPhone = it; checkoutError = null },
                                 label = { Text("WhatsApp (DDD)", fontFamily = PlusJakartaFontFamily, fontSize = 12.sp) },
                                 singleLine = true,
+                                shape = RoundedCornerShape(12.dp),
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                                 modifier = Modifier
                                     .weight(1f)
@@ -592,6 +596,7 @@ fun StartupFintechCheckoutScreen(
                                 onValueChange = { payerCpfCnpj = it; checkoutError = null },
                                 label = { Text("CPF / CNPJ", fontFamily = PlusJakartaFontFamily, fontSize = 12.sp) },
                                 singleLine = true,
+                                shape = RoundedCornerShape(12.dp),
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                 modifier = Modifier
                                     .weight(1f)
@@ -666,14 +671,14 @@ fun StartupFintechCheckoutScreen(
                                     }
                                 },
                                 enabled = !isGeneratingPix,
-                                shape = RoundedCornerShape(14.dp),
+                                shape = RoundedCornerShape(16.dp),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = palette.emerald,
                                     contentColor = palette.onPrimaryAction
                                 ),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(54.dp)
+                                    .height(56.dp)
                                     .testTag("btn_generate_startup_pix")
                             ) {
                                 if (isGeneratingPix) {
@@ -700,7 +705,7 @@ fun StartupFintechCheckoutScreen(
                                         text = "GERAR PIX DE ${resolvedSelected.totalChargeDisplay}",
                                         fontFamily = PlusJakartaFontFamily,
                                         fontWeight = FontWeight.ExtraBold,
-                                        fontSize = 14.sp
+                                        fontSize = 15.sp
                                     )
                                 }
                             }
@@ -749,14 +754,14 @@ fun StartupFintechCheckoutScreen(
                                     HapticFeedbackHelper.vibrateSuccess(context)
                                     Toast.makeText(context, "Código PIX Copia-e-Cola copiado!", Toast.LENGTH_SHORT).show()
                                 },
-                                shape = RoundedCornerShape(14.dp),
+                                shape = RoundedCornerShape(16.dp),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = palette.emerald,
                                     contentColor = palette.onPrimaryAction
                                 ),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(52.dp)
+                                    .height(56.dp)
                                     .testTag("copy_pix_button")
                             ) {
                                 Icon(
@@ -798,11 +803,11 @@ fun StartupFintechCheckoutScreen(
                                     }
                                 },
                                 enabled = !isCheckingStatus,
-                                shape = RoundedCornerShape(14.dp),
+                                shape = RoundedCornerShape(16.dp),
                                 border = BorderStroke(palette.borderWidth, palette.emerald),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(50.dp)
+                                    .height(54.dp)
                                     .testTag("btn_confirm_startup_pix")
                             ) {
                                 Text(
@@ -880,7 +885,8 @@ fun StartupFintechCheckoutScreen(
                     },
                     fontFamily = PlusJakartaFontFamily,
                     color = palette.textMuted,
-                    fontSize = 11.sp,
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
                     textAlign = TextAlign.Center
                 )
             }
