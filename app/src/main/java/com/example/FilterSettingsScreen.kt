@@ -491,6 +491,52 @@ fun FilterSettingsScreen(
             }
 
             // =========================================================================
+            // SELECAO DE APPS MONITORADOS (so apps que o leitor realmente reconhece)
+            // =========================================================================
+            item {
+                Card(
+                    modifier = Modifier.fillMaxWidth().testTag("card_monitored_apps"),
+                    colors = CardDefaults.cardColors(containerColor = DarkCard),
+                    border = BorderStroke(1.dp, DarkBorder),
+                    shape = RoundedCornerShape(16.dp)
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+                        Text("Apps que o Radar observa", color = TextLight, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
+                        Text(
+                            "Desligue um app para o Radar ignorar as ofertas dele por completo. O Radar so le a tela; voce decide.",
+                            color = TextMuted, fontSize = 10.5.sp, lineHeight = 14.sp
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        MonitoredApps.Family.values().forEach { fam ->
+                            var on by remember { mutableStateOf(MonitoredApps.isEnabled(context, fam)) }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(fam.label, color = TextLight, fontSize = 13.sp)
+                                Switch(
+                                    checked = on,
+                                    onCheckedChange = {
+                                        on = it
+                                        MonitoredApps.setEnabled(context, fam, it)
+                                        HapticFeedbackHelper.vibrateClick(context)
+                                    },
+                                    colors = SwitchDefaults.colors(
+                                        checkedThumbColor = Color(0xFF00FFCC),
+                                        checkedTrackColor = Color(0xFF00FFCC).copy(alpha = 0.35f),
+                                        uncheckedThumbColor = TextMuted,
+                                        uncheckedTrackColor = DarkBg
+                                    ),
+                                    modifier = Modifier.testTag("switch_monitored_" + fam.name)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // =========================================================================
             // 4.1. CONTROLE: RAIO DE ALCANCE MÁXIMO DE RESTAURANTES (GPS DO PILOTO)
             // =========================================================================
             item {

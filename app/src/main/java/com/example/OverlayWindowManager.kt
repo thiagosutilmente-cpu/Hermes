@@ -167,6 +167,17 @@ class OverlayWindowManager private constructor(private val context: Context) {
         @Volatile
         var isHostAppInForeground: Boolean = false
 
+        /** Verdadeiro quando o usuario arrastou a bolha ate o X. Volta a falso ao reabrir o app. */
+        @Volatile
+        var bubbleDismissedByUser: Boolean = false
+
+        /** Alvo X: faixa inferior central da tela. Funcao pura (testavel). */
+        fun isOverDismissTarget(x: Float, y: Float, screenW: Int, screenH: Int, density: Float): Boolean {
+            val halfW = 80f * density
+            val topY = screenH - 150f * density
+            return y >= topY && kotlin.math.abs(x - screenW / 2f) <= halfW
+        }
+
         fun getInstance(context: Context): OverlayWindowManager {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: OverlayWindowManager(context.applicationContext).also { INSTANCE = it }
@@ -193,6 +204,8 @@ class OverlayWindowManager private constructor(private val context: Context) {
      */
     fun show() {
         if (!canDrawOverlays(context)) return
+        if (bubbleDismissedByUser) return
+        if (!OverlayFocusGate.overlayAllowedNow()) return
 
         mainHandler.post {
             val root = overlayRootView
@@ -216,6 +229,90 @@ class OverlayWindowManager private constructor(private val context: Context) {
         mainHandler.post {
             overlayRootView?.visibility = View.GONE
         }
+    }
+
+    /**
+     * Chamado quando o app e aberto: a bolha dispensada volta. A leitura nunca foi desligada
+     * ao dispensar (so a bolha some), entao o estado real segue o do servico de acessibilidade.
+     */
+    fun restoreBubbleIfDismissed() {
+        if (!bubbleDismissedByUser) return
+        bubbleDismissedByUser = false
+        if (!JarvisAccessibilityService.isServiceRunning) return
+        show()
+        mainHandler.post { overlayRootView?.visibility = View.VISIBLE }
+    }
+
+    // ---------------- Alvo X (arrastar para dispensar) ----------------
+    private var dismissTargetView: TextView? = null
+
+    private fun showDismissTarget() {
+        if (dismissTargetView != null) return
+        val windowType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+        } else {
+            @Suppress("DEPRECATION")
+            WindowManager.LayoutParams.TYPE_PHONE
+        }
+        val size = dpToPx(64)
+        val tv = TextView(context).apply {
+            text = "\u2715"
+            setTextColor(Color.WHITE)
+            textSize = 24f
+            gravity = Gravity.CENTER
+            contentDescription = "Soltar aqui para ocultar a bolha"
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.parseColor("#CC222222"))
+            }
+        }
+        val lp = WindowManager.LayoutParams(
+            size, size, windowType,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+            y = dpToPx(48)
+        }
+        try {
+            windowManager.addView(tv, lp)
+            dismissTargetView = tv
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+    }
+
+    private fun highlightDismissTarget(active: Boolean) {
+        dismissTargetView?.let {
+            val s = if (active) 1.3f else 1f
+            it.scaleX = s
+            it.scaleY = s
+            (it.background as? GradientDrawable)?.setColor(Color.parseColor(if (active) "#CCD32F2F" else "#CC222222"))
+        }
+    }
+
+    private fun hideDismissTarget() {
+        dismissTargetView?.let {
+            try { windowManager.removeViewImmediate(it) } catch (_: Exception) {}
+        }
+        dismissTargetView = null
+    }
+
+    private fun isOverDismiss(event: MotionEvent): Boolean {
+        val dm = context.resources.displayMetrics
+        return isOverDismissTarget(event.rawX, event.rawY, dm.widthPixels, dm.heightPixels, dm.density)
+    }
+
+    private fun dismissBubbleByUser() {
+        bubbleDismissedByUser = true
+        overlayRootView?.visibility = View.GONE
+        try {
+            Toast.makeText(
+                context,
+                "Bolha oculta. A leitura continua ativa. Abra o app para a bolha voltar.",
+                Toast.LENGTH_LONG
+            ).show()
+        } catch (_: Exception) {}
     }
 
     fun toggle() {
@@ -409,6 +506,7 @@ class OverlayWindowManager private constructor(private val context: Context) {
      * Dispara o Card Flutuante Compacto de Inspeção de Corrida com cálculo de R$/km e Rota Dupla
      */
     fun showTacticalOffer(offer: FloatingTacticalOffer, forceExpand: Boolean = false) {
+        if (!OverlayFocusGate.overlayAllowedNow()) return
         this.currentOffer = offer
         mainHandler.post {
             mainHandler.removeCallbacks(autoCollapseRunnable)
@@ -1508,11 +1606,23 @@ class OverlayWindowManager private constructor(private val context: Context) {
                     params.x = (initialX + deltaX).coerceIn(dpToPx(4), maxX)
                     params.y = (initialY + deltaY).coerceIn(dpToPx(16), maxY)
                     updateLayoutSafe(params)
+                    if (!isExpanded) {
+                        showDismissTarget()
+                        highlightDismissTarget(isOverDismiss(event))
+                    }
                 }
                 return true
             }
 
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                val droppedOnX = isDragging && !isExpanded &&
+                    event.actionMasked == MotionEvent.ACTION_UP && isOverDismiss(event)
+                hideDismissTarget()
+                if (droppedOnX) {
+                    isDragging = false
+                    dismissBubbleByUser()
+                    return true
+                }
                 val duration = System.currentTimeMillis() - touchStartTime
                 val deltaX = (event.rawX - initialTouchX).toInt()
                 val deltaY = (event.rawY - initialTouchY).toInt()

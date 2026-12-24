@@ -166,6 +166,11 @@ class SplitScreenDualRadarCoordinator private constructor(private val context: C
             window.getBoundsInScreen(bounds)
 
             val pkg = root.packageName?.toString() ?: ""
+            if (!MonitoredApps.isPackageMonitored(context, pkg)) {
+                @Suppress("DEPRECATION")
+                root.recycle()
+                continue
+            }
             val appName = resolveAppName(pkg)
 
             // Classifica pela posição vertical usando a metade real da tela

@@ -40,8 +40,28 @@ class JarvisAccessibilityService : AccessibilityService() {
         if (event == null) return
         val packageName = event.packageName?.toString() ?: return
 
+        // Lista permitida de foco: bolha e leitura so com app de entrega selecionado em primeiro plano.
+        OverlayFocusGate.load(applicationContext)
+        val gate = OverlayFocusGate.tracker
+        if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+            when (gate.onWindowStateChanged(packageName, applicationContext.packageName)) {
+                FocusTracker.Transition.LEAVE_DELIVERY ->
+                    try { OverlayWindowManager.getInstance(this).destroy() } catch (_: Exception) {}
+                FocusTracker.Transition.ENTER_DELIVERY ->
+                    if (!OverlayFocusGate.paused && OverlayWindowManager.canDrawOverlays(this))
+                        try { OverlayWindowManager.getInstance(this).show() } catch (_: Exception) {}
+                else -> {}
+            }
+        } else if (gate.seedIfUnknown(packageName, applicationContext.packageName) && !OverlayFocusGate.paused &&
+            OverlayWindowManager.canDrawOverlays(this)) {
+            try { OverlayWindowManager.getInstance(this).show() } catch (_: Exception) {}
+        }
+        if (!OverlayFocusGate.readingAllowedNow()) return
+
         // Intercepta apenas eventos dos apps de motoristas/entregadores homologados
         if (!isSupportedDeliveryApp(packageName)) return
+        // Selecao do usuario: app desligado => eventos ignorados por completo.
+        if (!MonitoredApps.isPackageMonitored(applicationContext, packageName)) return
 
         val now = System.currentTimeMillis()
         if (now - lastProcessTime < debounceIntervalMs) return
@@ -439,8 +459,12 @@ class JarvisAccessibilityService : AccessibilityService() {
         instance = this
         isServiceRunning = true
 
-        // Inicializa a bolha flutuante se houver permissão de sobreposição
-        if (OverlayWindowManager.canDrawOverlays(this)) {
+        // Semeia o foco atual; a bolha so aparece se for app de entrega selecionado e nao estiver pausado.
+        OverlayFocusGate.load(applicationContext)
+        try {
+            rootInActiveWindow?.packageName?.toString()?.let { OverlayFocusGate.tracker.seedIfUnknown(it, applicationContext.packageName) }
+        } catch (_: Exception) {}
+        if (OverlayWindowManager.canDrawOverlays(this) && OverlayFocusGate.overlayAllowedNow()) {
             OverlayWindowManager.getInstance(this).show()
         }
 
