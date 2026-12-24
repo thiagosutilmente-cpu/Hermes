@@ -188,6 +188,8 @@ class AppNotificationListenerService : NotificationListenerService() {
         if (sbn == null) return
 
         val packageName = sbn.packageName ?: return
+        // Selecao do usuario: app de entrega desligado => notificacoes dele ignoradas por completo.
+        if (!MonitoredApps.isPackageMonitored(applicationContext, packageName)) return
         val extras = sbn.notification.extras ?: return
 
         val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString() ?: ""

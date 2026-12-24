@@ -42,6 +42,8 @@ class JarvisAccessibilityService : AccessibilityService() {
 
         // Intercepta apenas eventos dos apps de motoristas/entregadores homologados
         if (!isSupportedDeliveryApp(packageName)) return
+        // Selecao do usuario: app desligado => eventos ignorados por completo.
+        if (!MonitoredApps.isPackageMonitored(applicationContext, packageName)) return
 
         val now = System.currentTimeMillis()
         if (now - lastProcessTime < debounceIntervalMs) return
