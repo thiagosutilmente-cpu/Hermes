@@ -4,11 +4,15 @@ import android.content.Context
 import android.location.Geocoder
 import com.example.merge.ActiveRouteHolder
 import com.example.merge.AddressResolver
+import com.example.merge.CachingAddressResolver
 import com.example.merge.GeoPoint
 import com.example.merge.GpsFix
+import com.example.merge.InRouteAddressExtractor
 import com.example.merge.ManualRouteEntry
 import com.example.merge.NavScreenKind
 import com.example.merge.NavScreenParser
+import com.example.merge.ParsedNavScreen
+import com.example.merge.RouteApp
 import com.example.merge.RouteLiveWriter
 import java.util.Locale
 import java.util.concurrent.Executors
@@ -46,8 +50,32 @@ object RouteLiveBridge {
         }
     }
 
+    // Fase 1 (Via 2): o Geocoder do aparelho ganha cache por endereço (acerto fica;
+    // falha só por alguns minutos — falha de geocodificação costuma ser transitória).
+    @Volatile private var cachedResolver: AddressResolver? = null
+
+    private fun resolver(context: Context): AddressResolver {
+        cachedResolver?.let { return it }
+        synchronized(this) {
+            cachedResolver?.let { return it }
+            val built = CachingAddressResolver(geocoder(context))
+            cachedResolver = built
+            return built
+        }
+    }
+
+    private fun routeAppFor(packageName: String): RouteApp = when (NonOfferScreenFilter.appFor(packageName)) {
+        NonOfferScreenFilter.App.IFOOD -> RouteApp.IFOOD
+        NonOfferScreenFilter.App.NOVE_NOVE -> RouteApp.NOVE_NOVE
+        NonOfferScreenFilter.App.UBER -> RouteApp.UBER
+        NonOfferScreenFilter.App.RAPPI -> RouteApp.RAPPI
+        else -> RouteApp.OTHER
+    }
+
     /** Chamado pelo serviço de acessibilidade com os textos lidos da tela. */
-    fun onScreenTexts(context: Context, texts: List<String>) {
+    fun onScreenTexts(context: Context, texts: List<String>) = onScreenTexts(context, null, texts)
+
+    fun onScreenTexts(context: Context, packageName: String?, texts: List<String>) {
         val parsed = NavScreenParser.parse(texts)
         when (parsed.kind) {
             NavScreenKind.DELIVERY_ENDED -> {
@@ -55,23 +83,41 @@ object RouteLiveBridge {
                 lastKey = null
                 RouteLiveWriter.onScreen(parsed, null, { null })
             }
-            NavScreenKind.NAV_STOPS -> {
-                val key = parsed.stops.joinToString("|") { "${it.type}:${it.address}" } + "|amb=${parsed.ambiguous}"
-                val now = System.currentTimeMillis()
-                if (key == lastKey && now - lastAttemptMs < RETRY_SAME_SCREEN_MS) return
-                lastKey = key
-                lastAttemptMs = now
-                val gen = generation.get()
-                val base = geocoder(context)
-                val position = realPosition()
-                executor.execute {
-                    // Se a entrega mudou/encerrou enquanto geocodificava, o resolvedor devolve null => esvazia.
-                    val guarded = AddressResolver { a -> if (generation.get() != gen) null else base.resolve(a) }
-                    try { RouteLiveWriter.onScreen(parsed, position, guarded) }
-                    catch (_: Exception) { ActiveRouteHolder.clear("erro ao gravar rota") }
+            NavScreenKind.NAV_STOPS -> handleNavStops(parsed, context)
+            NavScreenKind.OFFER_CARD -> Unit // tela de oferta: não mexe
+            NavScreenKind.UNKNOWN -> {
+                // Fase 1 (Via 2): telas de ROTA EM ANDAMENTO da 99/iFood que o parser genérico
+                // não reconhece (etapas da 99; Coleta N/Entrega N do iFood) — extrai os endereços
+                // das paradas para geocodificar e alimentar a rota ativa. Sem endereço completo
+                // e sem ambiguidade, não mexe na rota.
+                val app = packageName?.let { routeAppFor(it) } ?: RouteApp.OTHER
+                val extraction = InRouteAddressExtractor.extract(app, texts)
+                when {
+                    extraction.routeEnded -> {
+                        generation.incrementAndGet()
+                        lastKey = null
+                        RouteLiveWriter.onScreen(ParsedNavScreen(NavScreenKind.DELIVERY_ENDED), null, { null })
+                    }
+                    else -> extraction.toParsedNavScreen()?.let { handleNavStops(it, context) }
                 }
             }
-            NavScreenKind.OFFER_CARD, NavScreenKind.UNKNOWN -> Unit // tela de oferta/desconhecida: não mexe
+        }
+    }
+
+    private fun handleNavStops(parsed: ParsedNavScreen, context: Context) {
+        val key = parsed.stops.joinToString("|") { "${it.type}:${it.address}" } + "|amb=${parsed.ambiguous}"
+        val now = System.currentTimeMillis()
+        if (key == lastKey && now - lastAttemptMs < RETRY_SAME_SCREEN_MS) return
+        lastKey = key
+        lastAttemptMs = now
+        val gen = generation.get()
+        val base = resolver(context)
+        val position = realPosition()
+        executor.execute {
+            // Se a entrega mudou/encerrou enquanto geocodificava, o resolvedor devolve null => esvazia.
+            val guarded = AddressResolver { a -> if (generation.get() != gen) null else base.resolve(a) }
+            try { RouteLiveWriter.onScreen(parsed, position, guarded) }
+            catch (_: Exception) { ActiveRouteHolder.clear("erro ao gravar rota") }
         }
     }
 
@@ -91,7 +137,7 @@ object RouteLiveBridge {
      */
     fun confirmManualDestination(context: Context, address: String): ManualRouteEntry.Result {
         val s = LocationService.globalLocationState.value
-        return ManualRouteEntry.confirmDestination(address, realPosition(), s.currentSpeedKmh, geocoder(context))
+        return ManualRouteEntry.confirmDestination(address, realPosition(), s.currentSpeedKmh, resolver(context))
     }
 
     fun clearManual() = ManualRouteEntry.clear()

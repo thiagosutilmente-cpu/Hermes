@@ -97,7 +97,7 @@ class JarvisAccessibilityService : AccessibilityService() {
 
         // E1 - rota viva: SOMENTE leitura de texto. Nunca clica; qualquer erro/dúvida esvazia a rota.
         try {
-            RouteLiveBridge.onScreenTexts(applicationContext, textNodes)
+            RouteLiveBridge.onScreenTexts(applicationContext, packageName, textNodes)
         } catch (_: Exception) {
             RouteLiveBridge.reset("erro ao ler tela de navegação")
         }
