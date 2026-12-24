@@ -357,6 +357,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         OverlayWindowManager.isHostAppInForeground = true
         OverlayWindowManager.getInstance(this).collapseIfExpanded()
+        OverlayWindowManager.getInstance(this).restoreBubbleIfDismissed()
         ShakeEmergencyManager.resume()
     }
 
