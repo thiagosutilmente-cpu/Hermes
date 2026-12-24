@@ -184,6 +184,40 @@ fun DeepOrderPoolCockpitCard(
                 }
             }
 
+            // Como funciona: so descreve o comportamento real do motor desta tela.
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = palette.cardSurface,
+                border = BorderStroke(palette.borderWidth, palette.border),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("como_funciona_mesclagens")
+            ) {
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = "Como funciona",
+                        fontFamily = PlusJakartaFontFamily,
+                        color = palette.textPrimary,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                    Text(
+                        text = "O Radar lê as telas e as notificações dos seus apps de entrega — só leitura, sem tocar em nenhum botão — procurando ofertas com valor e distância. " +
+                            "Quando duas ofertas têm coleta e entrega com coordenadas reais, ele cruza as rotas e mede o desvio extra de juntar as duas. " +
+                            "Só aparece aqui o par que combina de verdade, com os valores somados e o líquido estimado. " +
+                            "Sem coordenada real ou com qualquer dúvida, o Radar fica em silêncio: não inventa mesclagem. " +
+                            "Quem decide é você, no card de decisão. Nada é aceito sozinho.",
+                        fontFamily = PlusJakartaFontFamily,
+                        color = palette.textSecondary,
+                        fontSize = 12.sp,
+                        lineHeight = 18.sp
+                    )
+                }
+            }
+
             // Banner de Modo Só-Mesclagem ativo (Fase 4)
             if (smartPrefs.mergeOnlyModeEnabled) {
                 Surface(
