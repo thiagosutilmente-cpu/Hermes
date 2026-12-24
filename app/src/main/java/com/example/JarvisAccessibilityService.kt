@@ -83,7 +83,10 @@ class JarvisAccessibilityService : AccessibilityService() {
         }
 
         // E2 - leitura versionada do cartão do Rappi: SOMENTE texto, com consentimento e kill switch. Falha => silêncio.
-        if (RappiScreenReadBridge.isRappiPackage(packageName)) {
+        // Tela que NAO e oferta (concluida, pagamento, pos-entrega, resumo, saldo, confirmacao duplicada): ignorar.
+        val isNonOfferScreen = NonOfferScreenFilter.isNonOffer(packageName, textNodes)
+
+        if (!isNonOfferScreen && RappiScreenReadBridge.isRappiPackage(packageName)) {
             try { RappiScreenReadBridge.onScreenTexts(applicationContext, packageName, textNodes) }
             catch (_: Throwable) { RappiScreenReadBridge.clear() }
         }
@@ -121,6 +124,8 @@ class JarvisAccessibilityService : AccessibilityService() {
             } catch (_: Exception) {}
             return
         }
+
+        if (isNonOfferScreen) return
 
         // 0.B. Varredura Profunda de Múltiplas Corridas Disponíveis no Feed/Lista (Deep Order Pool)
         try {

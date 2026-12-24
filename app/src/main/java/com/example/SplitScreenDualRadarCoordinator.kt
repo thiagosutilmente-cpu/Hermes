@@ -230,6 +230,7 @@ class SplitScreenDualRadarCoordinator private constructor(private val context: C
     ): ScreenPoolOffer? {
         val texts = mutableListOf<String>()
         collectTexts(rootNode, texts)
+        if (NonOfferScreenFilter.isNonOffer(packageName, texts)) return null
         val blob = texts.joinToString(" ")
 
         val valueRegex = Regex("""(?:R\$|BRL)\s*([0-9]{1,3}(?:\.[0-9]{3})*(?:,[0-9]{1,2})?|[0-9]+(?:[.,][0-9]{1,2})?)""", RegexOption.IGNORE_CASE)
