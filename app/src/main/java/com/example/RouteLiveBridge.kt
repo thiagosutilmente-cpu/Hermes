@@ -64,6 +64,13 @@ object RouteLiveBridge {
         }
     }
 
+    /**
+     * Resolvedor de endereços compartilhado da Fase 1: o MESMO cache + Geocoder da rota viva.
+     * Outros consumidores (ex.: a ingestão do pool da tela Mesclagens) resolvem endereços
+     * lidos da tela sem duplicar geocodificador nem cache.
+     */
+    fun sharedAddressResolver(context: Context): AddressResolver = resolver(context)
+
     private fun routeAppFor(packageName: String): RouteApp = when (NonOfferScreenFilter.appFor(packageName)) {
         NonOfferScreenFilter.App.IFOOD -> RouteApp.IFOOD
         NonOfferScreenFilter.App.NOVE_NOVE -> RouteApp.NOVE_NOVE

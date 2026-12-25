@@ -3,6 +3,8 @@ package com.example
 import android.content.Context
 import android.location.Location
 import android.util.Log
+import com.example.merge.AddressResolver
+import com.example.merge.BrazilianStreetAddress
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -51,6 +53,34 @@ data class ScreenPoolOffer(
         if (pickupLng !in -180.0..180.0 || dropoffLng !in -180.0..180.0) return false
         if ((pickupLat == 0.0 && pickupLng == 0.0) || (dropoffLat == 0.0 && dropoffLng == 0.0)) return false
         return true
+    }
+}
+
+/**
+ * Resolução de coordenadas de oferta do pool a partir dos endereços lidos da tela (Fase 1 — Via 2).
+ *
+ * Regras (as mesmas da decisão de coordenadas):
+ * - Oferta que JÁ tem coordenadas válidas passa intacta — o resolvedor nem é consultado.
+ * - Sem coordenadas, só vira ponto se coleta E entrega forem endereços COMPLETOS
+ *   ([BrazilianStreetAddress]: tipo de logradouro + número) e o resolvedor devolver
+ *   ponto válido para os dois. Nome de restaurante, bairro solto ou destino de
+ *   notificação ("Destino Push") NÃO é endereço: a oferta segue descartada.
+ * - Falha de resolução devolve null (silêncio): coordenada nunca é inventada.
+ */
+object PoolOfferCoordinateResolver {
+    fun resolve(offer: ScreenPoolOffer, resolver: AddressResolver): ScreenPoolOffer? {
+        if (offer.hasValidCoordinates()) return offer
+        val pickup = offer.pickupAddress.trim()
+        val dropoff = offer.dropoffAddress.trim()
+        if (!BrazilianStreetAddress.isFullAddress(pickup)) return null
+        if (!BrazilianStreetAddress.isFullAddress(dropoff)) return null
+        val pickupPoint = try { resolver.resolve(pickup) } catch (_: Exception) { null } ?: return null
+        val dropoffPoint = try { resolver.resolve(dropoff) } catch (_: Exception) { null } ?: return null
+        val resolved = offer.copy(
+            pickupLat = pickupPoint.lat, pickupLng = pickupPoint.lng,
+            dropoffLat = dropoffPoint.lat, dropoffLng = dropoffPoint.lng
+        )
+        return if (resolved.hasValidCoordinates()) resolved else null
     }
 }
 
@@ -282,6 +312,13 @@ class DeepOrderPoolMergingEngine private constructor(private val context: Contex
         } catch (_: Exception) {}
     }
 
+    /** Resolvedor de endereços injetável (testes); em produção, o compartilhado da Fase 1. */
+    @Volatile
+    var addressResolverOverride: AddressResolver? = null
+
+    private fun poolAddressResolver(): AddressResolver =
+        addressResolverOverride ?: RouteLiveBridge.sharedAddressResolver(context)
+
     /**
      * Atualiza a lista de ofertas escaneadas de um app específico e recalcula a matriz combinatória.
      */
@@ -289,20 +326,38 @@ class DeepOrderPoolMergingEngine private constructor(private val context: Contex
     fun ingestPoolOffers(appName: String, offers: List<ScreenPoolOffer>) {
         if (offers.isEmpty()) return
 
+        // Sanidade básica (valor/distância), como sempre — SEM o portão de coordenadas.
+        val saneOffers = offers.filter {
+            it.value > 0.0 && it.distanceKm > 0.05 && it.distanceKm.isFinite()
+        }
+
+        // Caminho de sempre, inalterado: oferta que já chega com coordenadas entra na hora.
+        val validOffers = saneOffers.filter { it.hasValidCoordinates() }
+        if (validOffers.isNotEmpty()) {
+            admitOffers(appName, validOffers)
+        }
+
+        // Correção (25/12): oferta SEM coordenadas mas COM endereços completos de coleta e
+        // entrega lidos da tela (99/iFood) não é mais descartada na entrada — os endereços
+        // são resolvidos pela MESMA resolução da Fase 1 e a oferta entra no pool já com
+        // coordenadas. Sem endereço completo ou sem resolução, segue descartada:
+        // coordenada nunca é inventada.
+        val addressOnly = saneOffers.filter { !it.hasValidCoordinates() }
+        if (addressOnly.isNotEmpty()) {
+            resolveAddressesAndAdmit(appName, addressOnly)
+        } else if (validOffers.size < offers.size) {
+            Log.d(TAG, "Ignoradas ${offers.size - validOffers.size} ofertas de $appName sem coordenadas geográficas reais.")
+        }
+    }
+
+    /** Admissão no pool (retenção, dedup, estatísticas e recálculo) — trecho final da ingestão. */
+    @Synchronized
+    private fun admitOffers(appName: String, validOffers: List<ScreenPoolOffer>) {
         val currentList = _scannedPoolOffers.value.toMutableList()
         // Se a Trava de Retenção estiver ativa, mantém por até 45 minutos. Senão, 8 minutos.
         val retentionMillis = if (_isHoldModeEnabled.value) (45 * 60 * 1000L) else (8 * 60 * 1000L)
         val cutoff = System.currentTimeMillis() - retentionMillis
         currentList.removeAll { it.timestamp < cutoff }
-
-        // Adiciona as novas filtrando dados corrompidos, zerados ou sem coordenadas reais de GPS
-        val validOffers = offers.filter {
-            it.value > 0.0 && it.distanceKm > 0.05 && it.distanceKm.isFinite() && it.hasValidCoordinates()
-        }
-        if (validOffers.size < offers.size) {
-            Log.d(TAG, "Ignoradas ${offers.size - validOffers.size} ofertas de $appName sem coordenadas geográficas reais.")
-        }
-        if (validOffers.isEmpty()) return
 
         currentList.addAll(validOffers)
         _scannedPoolOffers.value = currentList.distinctBy { "${it.appName}_${it.restaurantName}_${it.category.id}_${it.value}" }
@@ -311,6 +366,22 @@ class DeepOrderPoolMergingEngine private constructor(private val context: Contex
 
         Log.i(TAG, "📦 Ingestão de pool: ${validOffers.size} ofertas válidas de $appName. Total no banco: ${_scannedPoolOffers.value.size}")
         recalculateOptimalCombos()
+    }
+
+    /**
+     * Resolve os endereços das ofertas sem coordenadas FORA da thread chamadora
+     * (geocodificar bloqueia — mesmo cuidado da Fase 1) e admite as que resolverem
+     * os DOIS endereços. As demais seguem fora do pool, sem coordenada inventada.
+     */
+    private fun resolveAddressesAndAdmit(appName: String, candidates: List<ScreenPoolOffer>) {
+        val resolver = try { poolAddressResolver() } catch (_: Exception) { return }
+        engineScope.launch {
+            val resolved = candidates.mapNotNull { PoolOfferCoordinateResolver.resolve(it, resolver) }
+            if (resolved.isNotEmpty()) {
+                Log.i(TAG, "📍 ${resolved.size} oferta(s) de $appName entraram no pool com coordenadas resolvidas dos endereços lidos da tela.")
+                admitOffers(appName, resolved)
+            }
+        }
     }
 
     /**
