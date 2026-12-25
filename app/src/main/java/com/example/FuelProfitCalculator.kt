@@ -402,7 +402,7 @@ fun FuelProfitCard(
                                     fontWeight = FontWeight.Black
                                 )
                                 Text(
-                                    text = "+35% de sobretaxa no corte mínimo do JARVIS",
+                                    text = "+35% de sobretaxa no corte mínimo do RADAR",
                                     color = RadarInfo,
                                     fontSize = 10.sp
                                 )

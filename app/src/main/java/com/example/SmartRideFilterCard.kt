@@ -458,7 +458,7 @@ fun SmartRideFilterCard(
                                 }
 
                                 Text(
-                                    text = "IA JARVIS",
+                                    text = "IA RADAR",
                                     color = NeonGreenAccent,
                                     fontSize = 9.5.sp,
                                     fontWeight = FontWeight.ExtraBold

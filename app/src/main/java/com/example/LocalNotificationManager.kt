@@ -323,7 +323,7 @@ class LocalNotificationManager(private val context: Context) {
             append("🛵 ${offer.distanceKm} km • Tempo estimado: ${offer.estimatedTimeMin} min\n")
             append("⚡ Rentabilidade: $formattedPerKm • Lucro líq.: R$ ${String.format(Locale.GERMANY, "%.2f", offer.netProfit)}\n")
             append("🔔 Som do Alerta: ${resolvedSound.title} (${resolvedSound.badge})\n")
-            append("🧠 IA Jarvis: ${offer.neuralDecision.reason}")
+            append("🧠 IA Radar: ${offer.neuralDecision.reason}")
         }.toString()
 
         val audioAttributes = AudioAttributes.Builder()

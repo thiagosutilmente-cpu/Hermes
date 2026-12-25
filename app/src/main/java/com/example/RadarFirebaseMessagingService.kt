@@ -201,7 +201,7 @@ class RadarFirebaseMessagingService : FirebaseMessagingService() {
             val extraDevMeters = 650
             val netProfitPerHour = 52.00
             val corridorLabel = "Mesmo Eixo Viário (< 15°)"
-            val voiceAlert = "Jarvis: Nova mesclagem de pedidos detectada! $app1 mais $app2. Ganho total de R$ ${String.format(Locale.US, "%.2f", totalPayout)} com desvio de apenas ${extraDevMeters} metros no mesmo corredor!"
+            val voiceAlert = "Radar: Nova mesclagem de pedidos detectada! $app1 mais $app2. Ganho total de R$ ${String.format(Locale.US, "%.2f", totalPayout)} com desvio de apenas ${extraDevMeters} metros no mesmo corredor!"
 
             val alert = FcmMergedComboAlert(
                 comboId = "combo_sim_${System.currentTimeMillis() % 10000}",
@@ -579,7 +579,7 @@ class RadarFirebaseMessagingService : FirebaseMessagingService() {
         val corridorLabel = data["corridor_label"] ?: "Mesmo Eixo Viário (< 15°)"
 
         val voiceAlert = data["voice_alert"]?.takeIf { it.isNotBlank() }
-            ?: "Jarvis: Nova mesclagem de pedidos detectada! $app1 mais $app2. Ganho total de R$ ${String.format(Locale.US, "%.2f", totalPayout)} com desvio de apenas ${extraDeviationMeters} metros no mesmo corredor!"
+            ?: "Radar: Nova mesclagem de pedidos detectada! $app1 mais $app2. Ganho total de R$ ${String.format(Locale.US, "%.2f", totalPayout)} com desvio de apenas ${extraDeviationMeters} metros no mesmo corredor!"
 
         val comboObj = FcmMergedComboAlert(
             comboId = comboId,

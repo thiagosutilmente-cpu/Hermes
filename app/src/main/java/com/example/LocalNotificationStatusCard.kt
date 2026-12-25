@@ -162,7 +162,7 @@ fun LocalNotificationStatusCard(
             Spacer(modifier = Modifier.height(8.dp))
 
             Text(
-                text = "Quando uma nova oferta lucrativa é interceptada, o Jarvis usa as APIs de áudio nativas do Android para atenuar músicas (Spotify, etc.) ou orientações de GPS (Waze/Maps), garantindo que o alerta seja ouvido mesmo com vento, capacete ou trânsito intenso.",
+                text = "Quando uma nova oferta lucrativa é interceptada, o Radar usa as APIs de áudio nativas do Android para atenuar músicas (Spotify, etc.) ou orientações de GPS (Waze/Maps), garantindo que o alerta seja ouvido mesmo com vento, capacete ou trânsito intenso.",
                 color = TextMuted,
                 fontSize = 11.sp,
                 lineHeight = 15.sp

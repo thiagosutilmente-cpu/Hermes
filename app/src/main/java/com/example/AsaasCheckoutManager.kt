@@ -88,7 +88,7 @@ object AsaasCheckoutManager {
     /**
      * Abre a URL oficial do Asaas no navegador do smartphone.
      */
-    fun openCheckout(context: Context, planId: String = "general", planTitle: String = "Jarvis Pro"): Boolean {
+    fun openCheckout(context: Context, planId: String = "general", planTitle: String = "Radar Pro"): Boolean {
         val targetUrl = getCheckoutUrl(planId)
         return try {
             FirebaseAnalyticsManager.logScreenView("AsaasCheckoutBrowser", planTitle)

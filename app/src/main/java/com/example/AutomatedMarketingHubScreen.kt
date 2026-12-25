@@ -162,7 +162,7 @@ fun AutomatedMarketingHubScreen(
                 actions = {
                     IconButton(
                         onClick = {
-                            AsaasCheckoutManager.openCheckout(context, "general", "Jarvis Pro Campanha Geral")
+                            AsaasCheckoutManager.openCheckout(context, "general", "Radar Pro Campanha Geral")
                         },
                         modifier = Modifier.testTag("btn_open_asaas_checkout_topbar")
                     ) {
@@ -694,10 +694,10 @@ fun AsaasCheckoutLiveTestingCard(
                 Button(
                     onClick = {
                         val planTitle = when (selectedPlanKey) {
-                            "weekly" -> "Jarvis Pro Semanal"
-                            "monthly" -> "Jarvis Pro Mensal"
-                            "annual" -> "Jarvis Pro Anual VIP"
-                            else -> "Jarvis Pro Geral"
+                            "weekly" -> "Radar Pro Semanal"
+                            "monthly" -> "Radar Pro Mensal"
+                            "annual" -> "Radar Pro Anual VIP"
+                            else -> "Radar Pro Geral"
                         }
                         AsaasCheckoutManager.openCheckout(context, selectedPlanKey, planTitle)
                     },

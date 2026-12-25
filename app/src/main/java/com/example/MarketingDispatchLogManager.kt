@@ -85,7 +85,7 @@ object MarketingDispatchLogManager {
             distanceKm = 48.0,
             ratePerKm = 310.0 / 48.0,
             fuelSavedBrl = 45.60,
-            notificationTitle = "⛽ Jarvis: R$ 6,46/km batido hoje! (Lucro: R$ 310,00)",
+            notificationTitle = "⛽ Radar: R$ 6,46/km batido hoje! (Lucro: R$ 310,00)",
             notificationBody = "🔥 Telemetria de Hoje: Você rodou 48.0 km com lucro líquido de R$ 310,00 (R$ 6,46/km)! Economia estimada em combustível: R$ 45,60 descartando corridas sem margem.",
             deliveryStatus = "Entregue (Heads-Up)",
             isSuccess = true
@@ -100,7 +100,7 @@ object MarketingDispatchLogManager {
             distanceKm = 38.0,
             ratePerKm = 180.0 / 38.0,
             fuelSavedBrl = 36.10,
-            notificationTitle = "⛽ Jarvis: R$ 4,74/km batido hoje! (Lucro: R$ 180,00)",
+            notificationTitle = "⛽ Radar: R$ 4,74/km batido hoje! (Lucro: R$ 180,00)",
             notificationBody = "🔥 Telemetria de Hoje: Você rodou 38.0 km com lucro líquido de R$ 180,00 (R$ 4,74/km)! Economia estimada em combustível: R$ 36,10.",
             deliveryStatus = "Entregue (Heads-Up)",
             isSuccess = true
@@ -115,7 +115,7 @@ object MarketingDispatchLogManager {
             distanceKm = 58.0,
             ratePerKm = 440.0 / 58.0,
             fuelSavedBrl = 55.10,
-            notificationTitle = "⛽ Jarvis: R$ 7,59/km batido hoje! (Lucro: R$ 440,00)",
+            notificationTitle = "⛽ Radar: R$ 7,59/km batido hoje! (Lucro: R$ 440,00)",
             notificationBody = "🔥 Telemetria de Hoje: Você rodou 58.0 km com lucro líquido de R$ 440,00 (R$ 7,59/km)! Economia estimada em combustível: R$ 55,10.",
             deliveryStatus = "Entregue (Push FCM)",
             isSuccess = true

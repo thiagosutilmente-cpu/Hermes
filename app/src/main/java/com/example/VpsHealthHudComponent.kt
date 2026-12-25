@@ -78,7 +78,7 @@ enum class VpsHealthTier(
     ),
     CRITICAL_BOTTLENECK(
         label = "GARGALO CRÍTICO (> 500ms)",
-        subtitle = "Motor local JARVIS ativado (< 5ms)",
+        subtitle = "Motor local RADAR ativado (< 5ms)",
         primaryColor = Color(0xFFFF334B),
         containerBg = Color(0xFF2D070E)
     ),
@@ -379,7 +379,7 @@ fun VpsHealthHudComponent(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "Gargalo detectado: Motor local JARVIS ativo (< 5ms)",
+                                text = "Gargalo detectado: Motor local RADAR ativo (< 5ms)",
                                 color = Color(0xFFFFB4AB),
                                 fontSize = 9.5.sp,
                                 fontWeight = FontWeight.Bold

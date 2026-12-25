@@ -116,7 +116,7 @@ fun ReferralViralShareCard(
                             letterSpacing = 0.5.sp
                         )
                         Text(
-                            text = "Ganhe +3 Dias de Jarvis Pro",
+                            text = "Ganhe +3 Dias de Radar Pro",
                             color = WhatsAppGreen,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold

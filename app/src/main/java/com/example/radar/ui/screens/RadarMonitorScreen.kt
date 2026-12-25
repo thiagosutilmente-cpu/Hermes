@@ -88,7 +88,7 @@ fun RadarMonitorScreen(
                                 letterSpacing = 1.2.sp
                             )
                             Text(
-                                text = "Jarvis Neural Cockpit",
+                                text = "Radar Coordinator",
                                 color = RadarGreenPrimary,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Medium

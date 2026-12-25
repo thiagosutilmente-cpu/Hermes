@@ -101,7 +101,7 @@ private val AmberGold = RadarAmber
 private val ElectricPurple = Color(0xFF8B5CF6)
 
 private const val SIMULATED_CHANNEL_ID = "jarvis_simulated_marketing_channel"
-private const val SIMULATED_CHANNEL_NAME = "Simulações de Notificação Jarvis"
+private const val SIMULATED_CHANNEL_NAME = "Simulações de Notificação Radar"
 
 /**
  * Modelo de dados para análise de conversão e telemetria de campanhas
@@ -142,8 +142,8 @@ fun dispatchSimulatedMarketingNotification(
     val kmFormatted = String.format(Locale("pt", "BR"), "%.1f km", km)
     val fuelSavedFormatted = String.format(Locale("pt", "BR"), "R$ %.2f", fuelSaved)
 
-    val title = "⛽ Jarvis: $rateFormatted/km batido hoje! ($profitFormatted)"
-    val body = "🔥 Telemetria de Hoje: Você rodou $kmFormatted com lucro líquido de $profitFormatted ($rateFormatted/km)! Economia estimada em combustível: $fuelSavedFormatted ao descartar corridas predatórias. Mantenha seu copiloto ativo: garanta o Jarvis Pro com 15% OFF via Pix!"
+    val title = "⛽ Radar: $rateFormatted/km batido hoje! ($profitFormatted)"
+    val body = "🔥 Telemetria de Hoje: Você rodou $kmFormatted com lucro líquido de $profitFormatted ($rateFormatted/km)! Economia estimada em combustível: $fuelSavedFormatted ao descartar corridas predatórias. Mantenha seu copiloto ativo: garanta o Radar Pro com 15% OFF via Pix!"
 
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
         val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -998,7 +998,7 @@ fun MarketingDashboard(
                                             }
                                             Spacer(modifier = Modifier.width(6.dp))
                                             Text(
-                                                text = "JARVIS INTELIGÊNCIA • agora",
+                                                text = "RADAR INTELIGÊNCIA • agora",
                                                 color = Color.LightGray,
                                                 fontSize = 10.sp,
                                                 fontWeight = FontWeight.SemiBold

@@ -36,7 +36,7 @@ object SmartMarketingMilestoneManager {
     private const val KEY_LAST_DISPATCH_TIMESTAMP = "smart_mkt_last_dispatch_time"
 
     const val NOTIFICATION_CHANNEL_ID = "jarvis_smart_marketing_channel"
-    private const val NOTIFICATION_CHANNEL_NAME = "Jarvis Inteligência de Vendas"
+    private const val NOTIFICATION_CHANNEL_NAME = "Radar Inteligência de Vendas"
 
     // Chaves de Estágio do Funil Baseado em Marcos (Milestones)
     const val STAGE_WELCOME_PILOT = "STAGE_WELCOME_PILOT"
@@ -165,7 +165,7 @@ object SmartMarketingMilestoneManager {
 
         return when (stageKey) {
             STAGE_FUEL_SAVED_30 -> {
-                val title = "⛽ Jarvis: Você economizou $fuelStr em gasolina!"
+                val title = "⛽ Radar: Você economizou $fuelStr em gasolina!"
                 val body = """
                     E aí, $userName! 🏍️💨
                     
@@ -178,7 +178,7 @@ object SmartMarketingMilestoneManager {
             }
 
             STAGE_BAD_RIDES_10 -> {
-                val title = "🛑 Jarvis: ${metrics.badRidesRejected} corridas lixo recusadas!"
+                val title = "🛑 Radar: ${metrics.badRidesRejected} corridas lixo recusadas!"
                 val body = """
                     Fala, $userName! 🛡️
                     
@@ -220,7 +220,7 @@ object SmartMarketingMilestoneManager {
             }
 
             else -> {
-                val title = "🚀 Jarvis: Copiloto Pronto para Rodar!"
+                val title = "🚀 Radar: Copiloto Pronto para Rodar!"
                 val body = """
                     Bem-vindo ao Jarvis, $userName!
                     Seu assistente de inteligência em tempo real para iFood, Uber e 99.
@@ -366,7 +366,7 @@ object SmartMarketingMilestoneManager {
                 NOTIFICATION_CHANNEL_NAME,
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
-                description = "Notificações do motor de marketing e conversão inteligente do Jarvis"
+                description = "Notificações do motor de marketing e conversão inteligente do Radar"
                 enableVibration(true)
             }
             val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager

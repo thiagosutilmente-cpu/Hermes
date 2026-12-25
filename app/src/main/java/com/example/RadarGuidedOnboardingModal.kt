@@ -346,7 +346,7 @@ fun RadarGuidedOnboardingModal(
                         } else {
                             "Liberado! Falta só ligar o serviço:\n\n" +
                                 "1. Toque no botão abaixo.\n" +
-                                "2. Toque em Radar Coordinator (ou Jarvis) e ligue a chave.\n" +
+                                "2. Toque em Radar Copiloto (Somente Leitura) e ligue a chave.\n" +
                                 "3. Confirme o aviso do Android.\n" +
                                 "4. Volte para o Radar: eu continuo daqui."
                         },

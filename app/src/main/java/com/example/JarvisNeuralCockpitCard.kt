@@ -113,7 +113,7 @@ fun JarvisNeuralCockpitCard(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "🧠 JARVIS NEURAL COCKPIT 2.0",
+                        text = "🧠 RADAR COORDINATOR",
                         color = Color.White,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Black

@@ -314,7 +314,7 @@ class LocationForegroundService : Service() {
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_menu_compass)
-            .setContentTitle("Radar Coordinator — Jarvis Cockpit")
+            .setContentTitle("Radar Coordinator")
             .setContentText(statusText)
             .setContentIntent(pendingIntent)
             .setOngoing(true)

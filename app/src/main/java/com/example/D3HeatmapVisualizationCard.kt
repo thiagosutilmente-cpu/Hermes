@@ -616,7 +616,7 @@ fun D3HeatmapVisualizationCard(
                     .padding(8.dp)
             ) {
                 Text(
-                    text = "💡 Dica Jarvis: Toque nos polos no mapa para inspecionar rendimento ou posicionar sua moto nas áreas quentes vermelhas para receber pedidos antes de outros pilotos.",
+                    text = "💡 Dica Radar: Toque nos polos no mapa para inspecionar rendimento ou posicionar sua moto nas áreas quentes vermelhas para receber pedidos antes de outros pilotos.",
                     color = RadarTextMuted,
                     fontSize = 9.5.sp
                 )

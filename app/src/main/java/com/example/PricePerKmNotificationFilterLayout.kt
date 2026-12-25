@@ -115,7 +115,7 @@ object NotificationFilterManager {
             }
         } else {
             if (criteria.notificationOnlyJarvisApproved && !offer.neuralDecision.isAccept) {
-                "Recusado pela IA Jarvis"
+                "Recusado pela IA Radar"
             } else {
                 "Abaixo do Piso: R$ %.2f/km < R$ %.2f/km".format(
                     Locale.GERMANY,
@@ -722,7 +722,7 @@ fun PricePerKmNotificationFilterLayout(
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = "Exigir Selo Aceite Jarvis Neural",
+                                        text = "Exigir Selo Aceite Radar Neural",
                                         color = TextLight,
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold

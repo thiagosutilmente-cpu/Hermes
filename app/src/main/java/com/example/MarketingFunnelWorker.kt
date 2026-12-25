@@ -34,7 +34,7 @@ class MarketingFunnelWorker(
         const val STAGE_DAY_7_ANNUAL_CLOSE = "DAY_7_ANNUAL_CLOSE"
 
         private const val CHANNEL_ID = "jarvis_marketing_funnel_channel"
-        private const val CHANNEL_NAME = "Jarvis Funil de Vendas"
+        private const val CHANNEL_NAME = "Radar Funil de Vendas"
     }
 
     override suspend fun doWork(): Result {
@@ -53,11 +53,11 @@ class MarketingFunnelWorker(
             SmartMarketingMilestoneManager.STAGE_BAD_RIDES_10,
             SmartMarketingMilestoneManager.STAGE_NET_PROFIT_100 -> {
                 val pair = SmartMarketingMilestoneManager.generatePersonalizedCopy(context, stage, userName)
-                Triple(pair.first, "Toque para ver a economia de gasolina gerada pelo Jarvis no guidão!", pair.second)
+                Triple(pair.first, "Toque para ver a economia de gasolina gerada pelo Radar no guidão!", pair.second)
             }
 
             STAGE_DAY_3_ENGAGEMENT -> Triple(
-                "⛽ Jarvis: Economizou combustível hoje?",
+                "⛽ Radar: Economizou combustível hoje?",
                 "Veja como a dica da Rota Dupla duplica seus ganhos na mesma viagem de moto!",
                 """
 E aí, $userName! Beleza? ⛽
@@ -88,7 +88,7 @@ Abra o Jarvis agora e toque em 'Ativar Plano no Pix' para manter a Rota Dupla e 
             )
 
             else -> Triple(
-                "🚀 Jarvis: Seu Teste de 7 Dias Começou!",
+                "🚀 Radar: Seu Teste de 7 Dias Começou!",
                 "Ative a leitura passiva na tela e conecte o fone Bluetooth para rodar com R$/km em tempo real.",
                 """
 Fala, $userName! 🚀 Aqui é o Jarvis.
@@ -144,7 +144,7 @@ Boas corridas!
                 CHANNEL_NAME,
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
-                description = "Disparos e lembretes automáticos do funil de vendas do Jarvis"
+                description = "Disparos e lembretes automáticos do funil de vendas do Radar"
                 enableLights(true)
                 enableVibration(true)
             }

@@ -524,7 +524,7 @@ fun UltraProfitAutoAcceptCard(
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "Calibração Jarvis",
+                            text = "Calibração Radar",
                             color = RadarTextFaint,
                             fontSize = 10.sp
                         )

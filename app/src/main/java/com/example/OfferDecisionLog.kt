@@ -334,7 +334,7 @@ object OfferDecisionLogManager {
                 gainPerKm = 1.69,
                 action = DecisionAction.DECLINED,
                 reason = "Distância excessiva (>6km) e R$/km baixo",
-                source = "IA Jarvis Decision",
+                source = "IA Radar Decision",
                 timestampFormatted = "14:02:40"
             ),
             OfferDecisionLog(

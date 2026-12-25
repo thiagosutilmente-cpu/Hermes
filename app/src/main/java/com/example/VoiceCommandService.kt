@@ -287,7 +287,7 @@ class VoiceCommandService : Service() {
             }
 
             VoiceActionCommand.READ_EARNINGS -> {
-                voiceManager?.speak("Jarvis ativo. Rendimento médio de três reais e oitenta e cinco centavos por quilômetro.")
+                voiceManager?.speak("Radar ativo. Rendimento médio de três reais e oitenta e cinco centavos por quilômetro.")
             }
 
             VoiceActionCommand.HELP -> {
@@ -374,7 +374,7 @@ class VoiceCommandService : Service() {
         )
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("Jarvis • Comandos de Voz Hands-Free")
+            .setContentTitle("Radar • Comandos de Voz Hands-Free")
             .setContentText(contentText)
             .setSmallIcon(R.mipmap.ic_launcher)
             .setOngoing(true)
@@ -398,7 +398,7 @@ class VoiceCommandService : Service() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                "Jarvis Comandos de Voz Hands-Free",
+                "Radar Comandos de Voz Hands-Free",
                 NotificationManager.IMPORTANCE_LOW
             ).apply {
                 description = "Mantém a escuta de comandos de voz ativa no capacete/fone em segundo plano"

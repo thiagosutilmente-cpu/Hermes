@@ -648,7 +648,7 @@ fun HostingerAsaasDiagnosticPanel(
                                     sb.append("[${l.timestamp}] [${l.source}] ${l.action} | ${l.endpointOrEvent} | ${l.status} (${l.latencyMs}ms) -> ${l.details}\n")
                                 }
                                 val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                clipboard.setPrimaryClip(ClipData.newPlainText("Logs Jarvis VPS", sb.toString()))
+                                clipboard.setPrimaryClip(ClipData.newPlainText("Logs Radar VPS", sb.toString()))
                                 Toast.makeText(context, "Logs copiados para a área de transferência!", Toast.LENGTH_SHORT).show()
                             } else {
                                 Toast.makeText(context, "Nenhum log gravado ainda.", Toast.LENGTH_SHORT).show()

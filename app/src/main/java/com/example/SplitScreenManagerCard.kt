@@ -360,7 +360,7 @@ fun SplitScreenManagerCard(
                     Icon(Icons.Default.ElectricBolt, contentDescription = null, tint = RadarInfo, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Vantagem Tática: Com os 2 apps na tela, o Jarvis detecta e calcula combos instantaneamente sem você precisar tocar no celular ou trocar de app.",
+                        text = "Vantagem Tática: Com os 2 apps na tela, o Radar detecta e calcula combos instantaneamente sem você precisar tocar no celular ou trocar de app.",
                         color = Color(0xFFE0F2FE),
                         fontSize = 10.sp
                     )

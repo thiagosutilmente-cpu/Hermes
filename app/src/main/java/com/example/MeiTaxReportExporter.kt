@@ -175,7 +175,7 @@ object MeiTaxReportExporter {
         paint.color = Color.rgb(100, 110, 120)
         paint.textSize = 8.5f
         paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.ITALIC)
-        canvas.drawText("Comprovante gerado automaticamente pelo aplicativo Jarvis Radar Delivery Cockpit.", 30f, y, paint)
+        canvas.drawText("Comprovante gerado automaticamente pelo aplicativo Radar Coordinator.", 30f, y, paint)
         y += 12f
         canvas.drawText("Válido para controle financeiro, prestação de contas e Declaração Anual Simplificada (DASN-SIMEI).", 30f, y, paint)
 
@@ -245,7 +245,7 @@ object MeiTaxReportExporter {
             appendLine(" • Rendimento Tributável:      R$ ${formatVal(statement.taxableRevenueAmount)}")
             appendLine(" • Guia DAS Mensal Estimada:   R$ ${formatVal(statement.dasMonthlyPaymentEstimated)}")
             appendLine("══════════════════════════════════════════════")
-            appendLine("Documento gerado automaticamente pelo Jarvis Radar Cockpit.")
+            appendLine("Documento gerado automaticamente pelo Radar Coordinator.")
             appendLine("Válido como base para a Declaração Anual do MEI (DASN).")
             appendLine("══════════════════════════════════════════════")
         }

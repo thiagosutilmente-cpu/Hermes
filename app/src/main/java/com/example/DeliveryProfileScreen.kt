@@ -344,7 +344,7 @@ fun UserProfileHeaderCard() {
                     Spacer(modifier = Modifier.height(3.dp))
 
                     Text(
-                        text = "⭐ 4.98 (1.420 entregas) • Nível Jarvis",
+                        text = "⭐ 4.98 (1.420 entregas) • Nível Radar",
                         color = Color(0xFFFFD166),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Medium

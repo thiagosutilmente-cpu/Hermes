@@ -196,7 +196,7 @@ fun NeuralDecisionTesterCard(
                         ) {
                             Column {
                                 Text(
-                                    text = "PARECER JARVIS:",
+                                    text = "PARECER RADAR:",
                                     color = RadarTextFaint,
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold

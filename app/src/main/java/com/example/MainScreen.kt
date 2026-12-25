@@ -217,7 +217,7 @@ fun MainScreen(
                                 letterSpacing = 0.5.sp
                             )
                             Text(
-                                text = "JARVIS NEURAL COCKPIT",
+                                text = "RADAR COORDINATOR",
                                 color = NeonGreen,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 10.sp,

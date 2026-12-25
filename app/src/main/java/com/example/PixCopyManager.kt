@@ -101,7 +101,7 @@ object PixCopyManager {
     fun copyPixToClipboard(
         context: Context,
         pixCode: String,
-        label: String = "Código PIX Jarvis",
+        label: String = "Código PIX Radar",
         toastMessage: String = "✅ Código PIX copiado para a área de transferência! Cole no app do seu banco."
     ): Boolean {
         return try {

@@ -360,15 +360,15 @@ object JarvisGoogleRoutesTrafficEngine {
 
         val voiceAlert = when (recommendedAction) {
             JarvisTrafficAction.ACCEPT_OPTIMAL ->
-                "Jarvis: Rota livre no Google e balcão rápido. Ganho real de $rateFmt. Aceite recomendado!"
+                "Radar: Rota livre no Google e balcão rápido. Ganho real de $rateFmt. Aceite recomendado!"
             JarvisTrafficAction.ACCEPT_CAUTION ->
-                "Jarvis: Trânsito moderado na via. $rateFmt. Compensa aceitar com cautela."
+                "Radar: Trânsito moderado na via. $rateFmt. Compensa aceitar com cautela."
             JarvisTrafficAction.REJECT_TRAFFIC_CONGESTION ->
-                "Jarvis: Trânsito travou a via no Google. Atraso de ${trafficResult.trafficDelayMinutes.roundToInt()} minutos. Rejeite!"
+                "Radar: Trânsito travou a via no Google. Atraso de ${trafficResult.trafficDelayMinutes.roundToInt()} minutos. Rejeite!"
             JarvisTrafficAction.REJECT_KITCHEN_DELAY ->
-                "Jarvis: Restaurante com fila longa no balcão. Vai esfriar seu pedido. Rejeite!"
+                "Radar: Restaurante com fila longa no balcão. Vai esfriar seu pedido. Rejeite!"
             JarvisTrafficAction.REJECT_ANGULAR_DIVERGENCE ->
-                "Jarvis: Destinos em direções opostas. Risco de contra-fluxo. Rejeite!"
+                "Radar: Destinos em direções opostas. Risco de contra-fluxo. Rejeite!"
         }
 
         return JarvisAdjustedOfferScore(
@@ -454,7 +454,7 @@ object JarvisGoogleRoutesTrafficEngine {
         val delayPenalty = max(0.0, congestionRatio - 1.0)
         val trafficWeightFactor = (1.0 / (1.0 + (delayPenalty * 1.15))).toFloat().coerceIn(0.20f, 1.0f)
 
-        val sourceLabel = if (isRealtime) "Google Routes API v2" else "Telemetria de Tráfego Jarvis"
+        val sourceLabel = if (isRealtime) "Google Routes API v2" else "Telemetria de Tráfego Radar"
         val summary = "${congestionLevel.iconEmoji} ${congestionLevel.label}: ${String.format(Locale.US, "%.1f", trafficMin)} min (+${String.format(Locale.US, "%.1f", delayMin)}m de lentidão) via $sourceLabel."
 
         return GoogleTrafficRouteResult(

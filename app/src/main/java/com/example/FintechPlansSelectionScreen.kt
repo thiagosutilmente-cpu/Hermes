@@ -248,14 +248,14 @@ fun FintechPlansSelectionScreen(
                 title = {
                     Column {
                         Text(
-                            text = "PLANOS JARVIS PRO",
+                            text = "PLANOS RADAR PRO",
                             color = FintechTextLight,
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Black,
                             letterSpacing = 0.5.sp
                         )
                         Text(
-                            text = "FINTECH NEURAL COCKPIT",
+                            text = "RADAR COORDINATOR",
                             color = FintechCyan,
                             fontSize = 9.sp,
                             fontWeight = FontWeight.Bold,
@@ -286,7 +286,7 @@ fun FintechPlansSelectionScreen(
                     ) {
                         Text(
                             text = when {
-                                subState.isTrialActive -> "TRIAL ${subState.trialDaysRemaining}D 🎁"
+                                subState.isTrialActive -> "TRIAL ${subState.trialDaysRemaining}D"
                                 subState.isActive -> "PRO ATIVO 👑"
                                 else -> "CONTA GRÁTIS"
                             },
@@ -342,7 +342,7 @@ fun FintechPlansSelectionScreen(
                         text = if (isStartingTrial) {
                             "VALIDANDO APARELHO NO SERVIDOR..."
                         } else {
-                            "🎁 ATIVAR 7 DIAS GRÁTIS (SEM CARTÃO)"
+                            "ATIVAR GRÁTIS — ATÉ A 1ª MESCLAGEM OU 7 DIAS"
                         },
                         fontWeight = FontWeight.Black,
                         fontSize = 12.sp
@@ -898,7 +898,7 @@ private fun FintechHeroHeader() {
         Spacer(modifier = Modifier.height(4.dp))
 
         Text(
-            text = "Uma única corrida ruim evitada na semana já paga o Radar inteiro.",
+            text = "R$ 9,90 por semana — cerca de R$ 1,41 por dia para ver o R$/km antes de aceitar.",
             color = FintechEmerald,
             fontSize = 13.sp,
             fontWeight = FontWeight.Bold,
@@ -932,28 +932,28 @@ private fun FintechHeroHeader() {
         ) {
             Text(
                 text = "iFood",
-                color = Color(0xFFFF4D4D),
+                color = FintechTextMuted,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Black
             )
             Text(text = "•", color = Color.Gray, fontSize = 10.sp)
             Text(
                 text = "99Food",
-                color = Color(0xFFFFC107),
+                color = FintechTextMuted,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Black
             )
             Text(text = "•", color = Color.Gray, fontSize = 10.sp)
             Text(
                 text = "Uber",
-                color = Color.White,
+                color = FintechTextMuted,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Black
             )
             Text(text = "•", color = Color.Gray, fontSize = 10.sp)
             Text(
                 text = "Rappi",
-                color = Color(0xFFFF7043),
+                color = FintechTextMuted,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Black
             )
@@ -1093,8 +1093,6 @@ private fun FintechBacenBadge() {
                 .padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("🏦", fontSize = 22.sp)
-            Spacer(modifier = Modifier.width(10.dp))
             Column {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
@@ -1104,23 +1102,9 @@ private fun FintechBacenBadge() {
                         fontWeight = FontWeight.Black,
                         letterSpacing = 0.5.sp
                     )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(FintechCyan.copy(alpha = 0.2f))
-                            .padding(horizontal = 6.dp, vertical = 2.dp)
-                    ) {
-                        Text(
-                            text = "BANCO CENTRAL",
-                            color = FintechCyan,
-                            fontSize = 8.5.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
                 }
                 Text(
-                    text = "Debitado direto no saldo bancário igual cartão de débito. Sem cartão de crédito.",
+                    text = "Débito automático em conta, com sua autorização. Sem cartão de crédito.",
                     color = Color.LightGray,
                     fontSize = 10.5.sp
                 )
@@ -1394,7 +1378,7 @@ fun RealtimePixCheckoutModal(
             val statusRes = JarvisVpsApiClient.checkPixStatus(transactionId, statusToken)
             if (statusRes.isConfirmed) {
                 paymentStatus = "APPROVED"
-                statusMessage = "🎉 Pagamento Pix Aprovado pelo Banco Central!"
+                statusMessage = "🎉 Pagamento Pix aprovado!"
                 delay(1200)
                 onPaymentApproved(statusRes.authToken, statusRes.activationKey)
                 break

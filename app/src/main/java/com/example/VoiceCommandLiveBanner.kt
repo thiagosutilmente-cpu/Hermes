@@ -162,7 +162,7 @@ fun VoiceCommandLiveBanner(
                     Column {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                text = if (isSpeaking) "JARVIS FALANDO (TEXT-TO-SPEECH)" else "GOOGLE SPEECH-TO-TEXT (MÃOS NO GUIDÃO)",
+                                text = if (isSpeaking) "RADAR FALANDO (TEXT-TO-SPEECH)" else "GOOGLE SPEECH-TO-TEXT (MÃOS NO GUIDÃO)",
                                 color = when {
                                     isSpeaking -> NeonBlue
                                     voiceState.isListening -> NeonGreen

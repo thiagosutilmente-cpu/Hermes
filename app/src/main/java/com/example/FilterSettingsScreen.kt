@@ -982,7 +982,7 @@ fun FilterSettingsScreen(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "🧠 Somente Jarvis Aceitar",
+                                    text = "🧠 Somente Radar Aceitar",
                                     color = TextLight,
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Bold
@@ -1603,7 +1603,7 @@ fun FilterSettingsScreen(
                         OutlinedButton(
                             onClick = {
                                 OfferTextToSpeechEngine.getInstance(context).speak(
-                                    "Atenção piloto: oferta iFood detectada. Vinte e oito reais e cinquenta centavos para três ponto nove quilômetros. Lucro de sete reais e trinta centavos por quilômetro. Região recomendada. Sugestão Jarvis: Aceitar."
+                                    "Atenção piloto: oferta iFood detectada. Vinte e oito reais e cinquenta centavos para três ponto nove quilômetros. Lucro de sete reais e trinta centavos por quilômetro. Região recomendada. Sugestão Radar: Aceitar."
                                 )
                                 Toast.makeText(context, "Anúncio de voz enviado ao fone/alto-falante!", Toast.LENGTH_SHORT).show()
                             },
@@ -1611,7 +1611,7 @@ fun FilterSettingsScreen(
                             border = BorderStroke(1.dp, Color(0xFFFFB800).copy(alpha = 0.6f)),
                             shape = RoundedCornerShape(10.dp)
                         ) {
-                            Text("🔊 Testar Voz Jarvis no Fone Bluetooth", color = Color(0xFFFFB800), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Text("🔊 Testar Voz Radar no Fone Bluetooth", color = Color(0xFFFFB800), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         }
 
                         Spacer(modifier = Modifier.height(8.dp))
@@ -1724,7 +1724,7 @@ fun FilterSettingsScreen(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
-                        text = "Radar Coordinator v2.4.0 (Build 142) • Jarvis Cockpit",
+                        text = "Radar Coordinator v2.4.0 (Build 142) • Radar",
                         color = TextMuted,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Medium,

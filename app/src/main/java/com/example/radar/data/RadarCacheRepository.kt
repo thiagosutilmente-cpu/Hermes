@@ -122,7 +122,7 @@ class RadarCacheRepository(private val database: RadarRoomDatabase) {
                     pickupAddress = "Rua Frei Caneca, 569 - Consolação",
                     deliveryAddress = "Rua da Consolação, 2410 - Jardins",
                     neuralDecision = "ACCEPT",
-                    neuralReason = "Multi-app otimizado pelo Jarvis",
+                    neuralReason = "Multi-app otimizado pelo Radar",
                     confidence = 0.95,
                     status = "COMPLETED",
                     fuelCost = 0.52,

@@ -170,7 +170,7 @@ fun JarvisWebViewCockpit(
     val telemetry by LocationForegroundService.telemetryState.collectAsState()
     var webViewInstance by remember { mutableStateOf<WebView?>(null) }
     var isLoading by remember { mutableStateOf(true) }
-    var webTitle by remember { mutableStateOf("Jarvis Neural Cockpit") }
+    var webTitle by remember { mutableStateOf("Radar Coordinator") }
     var loadError by remember { mutableStateOf<String?>(null) }
 
     BackHandler {

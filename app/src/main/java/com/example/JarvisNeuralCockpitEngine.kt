@@ -440,13 +440,13 @@ object JarvisNeuralCockpitEngine {
         val headlines = listOf(
             "🚨 TENTATIVA DE ASSALTO DE ALGORITMO!",
             "⛽ ALERTA DE PREJUÍZO: MOTO NÃO ANDA COM ÁGUA!",
-            "📉 TAXA DE FOME REJEITADA PELO JARVIS!",
+            "📉 TAXA DE FOME REJEITADA PELO RADAR!",
             "🗑️ MAIS UMA CORRIDA LIXO JOGADA FORA!"
         )
         val headline = headlines.random()
 
         val shareLink = AsaasCheckoutManager.DEFAULT_URL_GENERAL
-        val shareText = "Acharam que minha moto anda com água! R$ $payoutFmt pra rodar $distFmt KM (R$ $rateFmt/km) no $platform. O Jarvis rejeitou na hora. Veja se o seu app te livra disso: $shareLink"
+        val shareText = "Acharam que minha moto anda com água! R$ $payoutFmt pra rodar $distFmt KM (R$ $rateFmt/km) no $platform. O Radar rejeitou na hora. Veja se o seu app te livra disso: $shareLink"
 
         return JarvisViralGroupCard(
             headline = headline,

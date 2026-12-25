@@ -530,7 +530,7 @@ fun RadarBackendSyncCard(
                             onClick = { tempUrlText = "https://radar.coreclube333.com" },
                             modifier = Modifier.weight(1f)
                         ) {
-                            Text("VPS Jarvis Padrão", fontSize = 10.sp, color = RadarInfo)
+                            Text("VPS Radar Padrão", fontSize = 10.sp, color = RadarInfo)
                         }
                         TextButton(
                             onClick = { tempUrlText = "https://api.radar-coordinator.local" },

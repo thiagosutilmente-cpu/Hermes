@@ -89,7 +89,7 @@ object AsaasFinancialEngine {
         payload.put("value", WEEKLY_SUBSCRIPTION_PRICE)
         payload.put("nextDueDate", nextDueDate)
         payload.put("cycle", CYCLE_TYPE)
-        payload.put("description", "Assinatura Semanal JARVIS NEURAL COCKPIT PRO (PIX Recorrente)")
+        payload.put("description", "Assinatura Semanal RADAR PRO (PIX Recorrente)")
 
         // Configuração de Split Automático conforme documentação oficial do Asaas
         val splitArray = JSONArray()

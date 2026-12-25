@@ -121,7 +121,7 @@ Liberaram 7 dias grátis pra testar: $link
     /**
      * Copia o texto para a área de transferência com feedback tátil
      */
-    fun copyToClipboard(context: Context, text: String, label: String = "Convite Jarvis") {
+    fun copyToClipboard(context: Context, text: String, label: String = "Convite Radar") {
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         val clip = ClipData.newPlainText(label, text)
         clipboard.setPrimaryClip(clip)
@@ -153,7 +153,7 @@ Liberaram 7 dias grátis pra testar: $link
         prefs.edit().putInt(KEY_BONUS_DAYS_EARNED, totalDays).apply()
 
         SubscriptionManager.addBonusTrialDays(days)
-        Toast.makeText(context, "🎁 Bônus de Indicação: +$days dias de Jarvis Pro adicionados!", Toast.LENGTH_LONG).show()
+        Toast.makeText(context, "🎁 Bônus de Indicação: +$days dias de Radar Pro adicionados!", Toast.LENGTH_LONG).show()
     }
 
     fun getSharedCount(context: Context): Int {

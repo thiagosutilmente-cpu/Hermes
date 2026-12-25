@@ -376,7 +376,7 @@ private fun OnboardingIntroSlide(pulseScale: Float) {
             textAlign = TextAlign.Center
         )
         Text(
-            text = "Jarvis Neural Cockpit para Entregadores",
+            text = "Radar Coordinator para Entregadores",
             color = NeonGreen,
             fontSize = 13.sp,
             fontWeight = FontWeight.Bold,
@@ -386,7 +386,7 @@ private fun OnboardingIntroSlide(pulseScale: Float) {
         Spacer(modifier = Modifier.height(16.dp))
 
         Text(
-            text = "O aplicativo definitivo para quem roda de moto ou bike em São Paulo e capitais. O Jarvis monitora chamadas de múltiplos apps ao mesmo tempo e filtra apenas as corridas que dão lucro real.",
+            text = "O aplicativo definitivo para quem roda de moto ou bike em São Paulo e capitais. O Radar monitora chamadas de múltiplos apps ao mesmo tempo e filtra apenas as corridas que dão lucro real.",
             color = TextLight.copy(alpha = 0.85f),
             fontSize = 13.sp,
             lineHeight = 19.sp,
@@ -452,7 +452,7 @@ private fun OnboardingFiltersSlide(onOpenFilterSettings: (() -> Unit)?) {
         }
 
         Text(
-            text = "O segredo para não rodar no prejuízo é configurar seus limites. Ofertas que não batem seus critérios são recusadas automaticamente pelo Jarvis.",
+            text = "O segredo para não rodar no prejuízo é configurar seus limites. Ofertas que não batem seus critérios são recusadas automaticamente pelo Radar.",
             color = TextLight.copy(alpha = 0.85f),
             fontSize = 13.sp,
             lineHeight = 18.sp,

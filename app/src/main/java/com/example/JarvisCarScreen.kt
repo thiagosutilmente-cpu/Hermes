@@ -204,16 +204,16 @@ class JarvisCarScreen(carContext: CarContext) : Screen(carContext) {
         val actionStrip = ActionStrip.Builder()
             .addAction(
                 Action.Builder()
-                    .setTitle("🎙️ JARVIS VOZ")
+                    .setTitle("🎙️ RADAR VOZ")
                     .setOnClickListener {
-                        NeuralVoiceManager.speak(carContext, "Jarvis pronto no painel do Android Auto. Velocidade atual $speedDisplay quilômetros por hora.")
+                        NeuralVoiceManager.speak(carContext, "Radar pronto no painel do Android Auto. Velocidade atual $speedDisplay quilômetros por hora.")
                     }
                     .build()
             )
             .build()
 
         return PaneTemplate.Builder(paneBuilder.build())
-            .setTitle("Radar Coordinator — Jarvis Cockpit")
+            .setTitle("Radar Coordinator")
             .setHeaderAction(Action.APP_ICON)
             .setActionStrip(actionStrip)
             .build()

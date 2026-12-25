@@ -1244,7 +1244,7 @@ fun RadarDeliveryDashboard(
                     HapticFeedbackHelper.vibrateTap(context)
                     filterCriteria = filterCriteria.copy(onlyAcceptedNeural = true)
                     FilterPreferencesManager.saveCriteria(context, filterCriteria)
-                    voiceManager?.speak("Filtro ativado: somente recomendações aprovadas pelo Jarvis.")
+                    voiceManager?.speak("Filtro ativado: somente recomendações aprovadas pelo Radar.")
                 }
                 VoiceActionCommand.FILTER_MIN_15 -> {
                     HapticFeedbackHelper.vibrateTap(context)
@@ -1754,7 +1754,7 @@ fun RadarDeliveryDashboard(
                                 letterSpacing = 1.2.sp
                             )
                             Text(
-                                text = if (isNightMode) "Jarvis Neural Cockpit • Noite" else "Jarvis Neural Cockpit • Sol",
+                                text = if (isNightMode) "Radar Coordinator • Noite" else "Radar Coordinator • Sol",
                                 color = if (isNightMode) NeonGreen else SunlightEmeraldGreen,
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.SemiBold
@@ -1987,10 +1987,10 @@ fun RadarDeliveryDashboard(
                                 val overlay = OverlayWindowManager.getInstance(context)
                                 if (overlay.isShowing()) {
                                     overlay.hide()
-                                    Toast.makeText(context, "Bolha do Jarvis ocultada", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, "Bolha do Radar ocultada", Toast.LENGTH_SHORT).show()
                                 } else {
                                     overlay.show()
-                                    Toast.makeText(context, "Bolha do Jarvis ativa sobre outros apps!", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, "Bolha do Radar ativa sobre outros apps!", Toast.LENGTH_SHORT).show()
                                 }
                             }
                         },
@@ -3169,7 +3169,7 @@ fun RadarDeliveryDashboard(
                         if (filterCriteria.maxDistanceKm < 8.0) add("Distância <= ${filterCriteria.maxDistanceKm} km")
                         if (filterCriteria.minGainPerKm > 0.0) add("Ganho >= $formattedGain")
                         if (filterCriteria.minDeliveryBonus > 0.0) add("Bônus >= $formattedBonus")
-                        if (filterCriteria.onlyAcceptedNeural) add("Somente Jarvis")
+                        if (filterCriteria.onlyAcceptedNeural) add("Somente Radar")
                     }.joinToString(" • ")
 
                     Column(
@@ -3302,7 +3302,7 @@ fun RadarDeliveryDashboard(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(
-                            text = "Radar Coordinator v2.4.0 (Build 142) • Jarvis Cockpit",
+                            text = "Radar Coordinator v2.4.0 (Build 142) • Radar",
                             color = TextMuted,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Medium,
@@ -4707,7 +4707,7 @@ fun OfferCard(
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                text = if (isDecisionAccept) "🧠 JARVIS: ACEITAR CORRIDA" else "⚠️ JARVIS: DESVANTAGEM DETECTADA",
+                                text = if (isDecisionAccept) "🧠 RADAR: ACEITAR CORRIDA" else "⚠️ RADAR: DESVANTAGEM DETECTADA",
                                 color = decisionBorderColor,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Black,

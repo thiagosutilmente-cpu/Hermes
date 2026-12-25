@@ -589,7 +589,7 @@ fun TopFilterSlidersPanel(
                         FilterSummaryChip(label = "Bônus: $formattedMinBonus", isActive = true)
                     }
                     if (criteria.onlyAcceptedNeural) {
-                        FilterSummaryChip(label = "🧠 Só Jarvis", isActive = true)
+                        FilterSummaryChip(label = "🧠 Só Radar", isActive = true)
                     }
                     FilterSummaryChip(label = "Trava: ${criteria.safetySpeedThresholdKm.toInt()}km/h", isActive = criteria.safetySpeedThresholdKm != 15.0)
                 }
@@ -1098,7 +1098,7 @@ fun TopFilterSlidersPanel(
                             Spacer(modifier = Modifier.width(6.dp))
                             Column {
                                 Text(
-                                    text = "Somente Jarvis Aceitar",
+                                    text = "Somente Radar Aceitar",
                                     color = TextLight,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold
@@ -1835,7 +1835,7 @@ fun FilterSettingsDialog(
                 ) {
                     Column {
                         Text(
-                            text = "🧠 Somente Jarvis Aceitar",
+                            text = "🧠 Somente Radar Aceitar",
                             color = TextLight,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold
