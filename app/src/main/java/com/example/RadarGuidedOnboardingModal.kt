@@ -220,6 +220,11 @@ fun RadarGuidedOnboardingModal(
             // Sem isto, a janela do Dialog consome os insets e o
             // navigationBarsPadding() da coluna principal vale zero:
             // o rodape (botao Proximo passo) fica sob a barra de navegacao.
+            // Em campo (Galaxy S25 FE, 25/12/2026) os insets DESTA janela
+            // vieram zerados mesmo com decorFits=false; por isso a coluna
+            // usa rememberEffectiveNavigationBarBottomPadding(), que cruza
+            // o inset desta janela com o da janela da Activity (ver
+            // SystemBarInsets.kt).
             decorFitsSystemWindows = false
         )
     ) {
@@ -403,7 +408,7 @@ fun RadarGuidedOnboardingModal(
                 modifier = Modifier
                     .fillMaxSize()
                     .statusBarsPadding()
-                    .navigationBarsPadding()
+                    .padding(bottom = rememberEffectiveNavigationBarBottomPadding())
                     .padding(horizontal = 20.dp, vertical = 14.dp),
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
