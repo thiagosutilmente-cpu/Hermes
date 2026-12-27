@@ -392,7 +392,7 @@ fun DeepOrderPoolCockpitCard(
                             textAlign = TextAlign.Center
                         )
                         Text(
-                            text = "Deixe iFood, 99, Uber ou Rappi abertos. Assim que duas entregas combinarem, o card de decisão aparece aqui e no áudio.",
+                            text = "Fique online nos seus apps de entrega — iFood, 99, Uber, Rappi, Keeta e os demais que você usa. Pode deixar em segundo plano: o Radar acompanha as ofertas que chegarem e avisa aqui e por áudio.",
                             fontFamily = PlusJakartaFontFamily,
                             color = palette.textSecondary,
                             fontSize = 12.sp,
