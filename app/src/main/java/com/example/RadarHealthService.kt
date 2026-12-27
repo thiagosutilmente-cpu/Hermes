@@ -98,6 +98,12 @@ object RadarDailyStats {
         if (changed) persistAsync()
     }
 
+    /** Tela de lista identificada (com ou sem cartões): o estado vazio conta como leitura. */
+    fun recordListScreenSeen(packageName: String) {
+        core.recordListScreenSeen(packageName)
+        persistAsync()
+    }
+
     /** Oferta individual detectada na tela (a impressão digital já deduplica a rajada). */
     fun recordIndividualOffer(packageName: String, fingerprint: String) {
         if (core.recordOffer("I|$fingerprint", packageName, mergeable = false, tsMs = System.currentTimeMillis())) {
@@ -152,7 +158,12 @@ fun buildRadarHealthSummary(context: Context): RadarHealthSummary {
         AppHealthInput(
             label = MonitoredApps.familyOf(pkg)?.label ?: pkg.substringAfterLast('.'),
             counters = counters[pkg] ?: AppDayCounters(),
-            listObservedToday = observedByPkg[pkg] ?: 0
+            listObservedToday = observedByPkg[pkg] ?: 0,
+            emptyListText = when (NonOfferScreenFilter.appFor(pkg)) {
+                NonOfferScreenFilter.App.IFOOD -> "Rotas Disponíveis aberta, nenhuma rota no momento"
+                NonOfferScreenFilter.App.NOVE_NOVE -> "Solicitações aberta, nenhuma oferta no momento"
+                else -> "lista aberta, nenhuma oferta no momento"
+            }
         )
     }
     val status = try { readPermissionsChecklistStatus(context) } catch (_: Throwable) { null }

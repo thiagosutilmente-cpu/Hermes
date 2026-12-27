@@ -166,4 +166,41 @@ class RadarHealthTest {
         assertEquals(1, c.mergeable)
         assertEquals(1, c.discardsByReason[TechDiaryCodes.REASON_DROPOFF_NOT_FULL])
     }
+
+    @Test
+    fun emptyListScreenCountsAsHealthyReading() {
+        // Calibração iFood (27/12): a lista abriu VAZIA — leitura saudável,
+        // com a frase do estado vazio; sem "0 ofertas" seco e sem "dificuldade".
+        val counters = AppDayCounters(listScreensSeen = 2)
+        val summary = RadarHealthBuilder.build(
+            apps = listOf(
+                AppHealthInput(
+                    "iFood", counters, listObservedToday = 0,
+                    emptyListText = "Rotas Disponíveis aberta, nenhuma rota no momento"
+                )
+            ),
+            permissions = permsOk
+        )
+        assertTrue(summary.hasAnyData)
+        val line = summary.lines.single()
+        assertTrue(line.contains("iFood: Rotas Disponíveis aberta, nenhuma rota no momento"))
+        assertTrue(line.contains("leitura normal"))
+        assertFalse(line.contains("0 ofertas apareceram"))
+        assertFalse(line.contains("dificuldade"))
+    }
+
+    @Test
+    fun statsCoreCountsListScreensSeenAndRoundTrips() {
+        val core = RadarDailyStatsCore()
+        core.recordListScreenSeen(pkg99)
+        core.recordListScreenSeen(pkg99)
+        val restored = RadarDailyStatsCore()
+        restored.loadFrom(core.serialize())
+        assertEquals(2, restored.snapshot()[pkg99]?.listScreensSeen)
+        // Blob antigo (sem o 6º campo) carrega com zero, sem perder o resto.
+        val legacy = RadarDailyStatsCore()
+        legacy.loadFrom("$pkg99\t3\t1\t0\t")
+        assertEquals(0, legacy.snapshot()[pkg99]?.listScreensSeen)
+        assertEquals(3, legacy.snapshot()[pkg99]?.offersSeen)
+    }
 }

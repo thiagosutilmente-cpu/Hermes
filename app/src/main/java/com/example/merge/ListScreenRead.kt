@@ -250,6 +250,15 @@ class ListScreenReader(val rules: ListReadRules) {
             return ListScreenGate(variantKind(), variantAnchor)
         }
 
+        // Estado vazio da lista (calibração de campo — prints reais do iFood,
+        // 27/12/2026): a tela certa aberta com ZERO cartões é leitura VÁLIDA.
+        // A frase do estado vazio identifica a tela sozinha, sem âncora de
+        // cartão (que não existe quando não há rotas) — nunca "não identificada".
+        val emptyHit = rules.gateEmptyStateMarkers.firstOrNull { m -> norm.any { it.contains(m) } }
+        if (emptyHit != null) {
+            return ListScreenGate(classicKind(), emptyHit)
+        }
+
         // Lista clássica: cabeçalho + marcador secundário (99: aba "Entregas";
         // iFood: o próprio título "Rotas Disponíveis" como nó exato) +
         // (âncora do cartão ou marcador positivo do app).

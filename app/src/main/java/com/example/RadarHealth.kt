@@ -22,7 +22,9 @@ data class AppDayCounters(
     var offersSeen: Int = 0,
     var mergeable: Int = 0,
     var screensNotIdentified: Int = 0,
-    val discardsByReason: MutableMap<String, Int> = mutableMapOf()
+    val discardsByReason: MutableMap<String, Int> = mutableMapOf(),
+    /** Listas identificadas no dia (com ou sem cartões) — o estado vazio conta. */
+    var listScreensSeen: Int = 0
 ) {
     val totalDiscards: Int get() = discardsByReason.values.sum()
 
@@ -31,7 +33,7 @@ data class AppDayCounters(
         discardsByReason.entries.maxByOrNull { it.value }?.key
 
     fun copyCounters(): AppDayCounters =
-        AppDayCounters(offersSeen, mergeable, screensNotIdentified, discardsByReason.toMutableMap())
+        AppDayCounters(offersSeen, mergeable, screensNotIdentified, discardsByReason.toMutableMap(), listScreensSeen)
 }
 
 class RadarDailyStatsCore(
@@ -64,6 +66,11 @@ class RadarDailyStatsCore(
     }
 
     @Synchronized
+    fun recordListScreenSeen(packageName: String) {
+        byApp.getOrPut(packageName) { AppDayCounters() }.listScreensSeen++
+    }
+
+    @Synchronized
     fun snapshot(): Map<String, AppDayCounters> =
         byApp.mapValues { it.value.copyCounters() }
 
@@ -77,7 +84,7 @@ class RadarDailyStatsCore(
     @Synchronized
     fun serialize(): String = byApp.entries.joinToString("\n") { (pkg, c) ->
         val reasons = c.discardsByReason.entries.joinToString(",") { "${it.key}:${it.value}" }
-        "$pkg\t${c.offersSeen}\t${c.mergeable}\t${c.screensNotIdentified}\t$reasons"
+        "$pkg\t${c.offersSeen}\t${c.mergeable}\t${c.screensNotIdentified}\t$reasons\t${c.listScreensSeen}"
     }
 
     @Synchronized
@@ -91,7 +98,9 @@ class RadarDailyStatsCore(
             val c = AppDayCounters(
                 offersSeen = parts[1].toIntOrNull() ?: 0,
                 mergeable = parts[2].toIntOrNull() ?: 0,
-                screensNotIdentified = parts[3].toIntOrNull() ?: 0
+                screensNotIdentified = parts[3].toIntOrNull() ?: 0,
+                // 6º campo (calibração iFood, 27/12): blob antigo não tem = 0.
+                listScreensSeen = parts.getOrNull(5)?.toIntOrNull() ?: 0
             )
             val reasonsRaw = parts[4].trim()
             if (reasonsRaw.isNotEmpty()) {
@@ -132,7 +141,9 @@ data class AppHealthInput(
     val label: String,
     val counters: AppDayCounters,
     /** Ofertas observadas na lista hoje (pool de observação do Nível V). */
-    val listObservedToday: Int
+    val listObservedToday: Int,
+    /** Frase do estado vazio da lista deste app (sem o rótulo do app). */
+    val emptyListText: String = "lista aberta, nenhuma oferta no momento"
 )
 
 data class PermissionsLineInput(
@@ -157,7 +168,7 @@ object RadarHealthBuilder {
         for (app in apps) {
             val c = app.counters
             val has = c.offersSeen > 0 || c.totalDiscards > 0 || c.screensNotIdentified > 0 ||
-                app.listObservedToday > 0
+                app.listObservedToday > 0 || c.listScreensSeen > 0
             if (!has) continue
             anyData = true
             lines.add(buildAppLine(app))
@@ -181,9 +192,16 @@ object RadarHealthBuilder {
         val c = app.counters
         val parts = ArrayList<String>()
         val seen = c.offersSeen
-        parts.add(
-            "${app.label}: $seen ${if (seen == 1) "oferta apareceu" else "ofertas apareceram"} na tela hoje"
-        )
+        if (c.listScreensSeen > 0 && seen == 0) {
+            // A lista abriu e estava VAZIA (ex.: Rotas Disponíveis sem rotas):
+            // leitura saudável, dita com a frase do estado vazio — não é
+            // silêncio nem "0 ofertas" seco.
+            parts.add("${app.label}: ${app.emptyListText}")
+        } else {
+            parts.add(
+                "${app.label}: $seen ${if (seen == 1) "oferta apareceu" else "ofertas apareceram"} na tela hoje"
+            )
+        }
         if (app.listObservedToday > 0) {
             parts.add("${app.listObservedToday} ${if (app.listObservedToday == 1) "vista" else "vistas"} na lista")
         }

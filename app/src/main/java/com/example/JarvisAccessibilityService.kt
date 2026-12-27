@@ -374,6 +374,7 @@ class JarvisAccessibilityService : AccessibilityService() {
     ) {
         try {
             TechDiary.recordListScreen(packageName, gate.kind!!.name, rulesVersion)
+            try { RadarDailyStats.recordListScreenSeen(packageName) } catch (_: Throwable) {}
             val listResult = extract(buildTextTree(rootNode), gate.kind!!)
             // R1 (3.2.5): registra QUAL modo de extração casou (filhos x mesclado).
             listResult.cardModes.distinct().forEach { mode ->
@@ -381,6 +382,11 @@ class JarvisAccessibilityService : AccessibilityService() {
             }
             // Saúde do Radar: ofertas de lista que apareceram na tela.
             try { RadarDailyStats.recordListOffers(packageName, listResult.mergeable, listResult.observed) } catch (_: Throwable) {}
+            if (listResult.mergeable.isEmpty() && listResult.observed.isEmpty()) {
+                // Lista identificada com ZERO cartões (estado vazio): leitura
+                // válida — nunca "tela não identificada".
+                try { TechDiary.recordListScreenEmpty(packageName, gate.kind!!.name, rulesVersion) } catch (_: Throwable) {}
+            }
             if (listResult.mergeable.isNotEmpty()) {
                 DeepOrderPoolMergingEngine.getInstance(applicationContext).ingestPoolOffers(appName, listResult.mergeable)
             }

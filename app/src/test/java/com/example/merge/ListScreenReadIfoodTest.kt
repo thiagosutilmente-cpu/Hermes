@@ -108,6 +108,70 @@ class ListScreenReadIfoodTest {
     }
 
     // ------------------------------------------------------------------
+    // Calibração de campo (27/12/2026): prints REAIS do aparelho do dono
+    // ------------------------------------------------------------------
+
+    @Test
+    fun gateMatchesUppercaseTitleFromRealDevice() {
+        // Print real: o título da barra é "ROTAS DISPONÍVEIS" em CAIXA ALTA.
+        // O casamento passa pelo norm() (minúsculas + sem acento) dos dois
+        // lados — a v1 já casaria; este teste PINA o comportamento provado.
+        val tree = node(
+            null,
+            node("ROTAS DISPONÍVEIS"),
+            cardTypical()
+        )
+        val gate = ListScreenReadIfood.classifyScreen(pkgIfood, flatten(tree))
+        assertTrue(gate.isList)
+        assertEquals(ListScreenKind.LIST_IFOOD, gate.kind)
+        val result = ListScreenReadIfood.extract(tree, gate.kind!!, pkgIfood, appName)
+        assertEquals(1, result.observed.size)
+    }
+
+    @Test
+    fun emptyStateIdentifiesScreenWithZeroCards() {
+        // Print real do estado vazio: título em caixa alta + a frase
+        // "Não há rotas disponíveis para você no momento" + o contador de
+        // atualização. Tela certa com ZERO cartões: leitura válida
+        // (ifoodlist-v2), nunca "tela não identificada".
+        val texts = listOf(
+            "ROTAS DISPONÍVEIS",
+            "Não há rotas disponíveis para você no momento",
+            "As rotas serão atualizadas em 00:25"
+        )
+        val gate = ListScreenReadIfood.classifyScreen(pkgIfood, texts)
+        assertTrue(gate.isList)
+        assertEquals(ListScreenKind.LIST_IFOOD, gate.kind)
+        val tree = node(null, *texts.map { node(it) }.toTypedArray())
+        val result = ListScreenReadIfood.extract(tree, gate.kind!!, pkgIfood, appName)
+        assertTrue(result.mergeable.isEmpty())
+        assertTrue(result.observed.isEmpty())
+        assertTrue(result.cardModes.isEmpty())
+    }
+
+    @Test
+    fun emptyStatePhraseAloneIdentifiesScreen() {
+        // A frase do estado vazio identifica a tela mesmo sem o nó do título.
+        val texts = listOf(
+            "Não há rotas disponíveis para você no momento",
+            "As rotas serão atualizadas em 00:25"
+        )
+        assertTrue(ListScreenReadIfood.classifyScreen(pkgIfood, texts).isList)
+    }
+
+    @Test
+    fun homeInviteIsNotAList() {
+        // Print real da home: "Vem conferir as Rotas Disponíveis" é CONVITE,
+        // não a tela — sem nó exato do título, sem âncora, sem estado vazio.
+        val texts = listOf(
+            "Rotas pra entregar agora",
+            "Vem conferir as Rotas Disponíveis",
+            "R$ 0,00"
+        )
+        assertFalse(ListScreenReadIfood.classifyScreen(pkgIfood, texts).isList)
+    }
+
+    // ------------------------------------------------------------------
     // Telas vizinhas do iFood: o portão NÃO pode casar
     // ------------------------------------------------------------------
 
@@ -282,6 +346,7 @@ class ListScreenReadIfoodTest {
             rotasScreen(cardTypical(), cardFull()),
             node(null, node("Rotas Disponíveis"), node("R$ 18,50 3,2 km Pizzaria do Bairro Rua das Flores, 123, Centro Escolher rota")),
             node(null, node("Resumo de hoje"), node("R$ 320,40")),
+            node(null, node("ROTAS DISPONÍVEIS"), node("Não há rotas disponíveis para você no momento"), node("As rotas serão atualizadas em 00:25")),
             node(null, node("Coleta 1"), node("Rua das Flores, 123, Centro"), node("Entrega 1"), node("Rua do Comércio, 45, Centro"))
         )
         // Projeções sem id/timestamp (únicos por instância), padrão da casa.

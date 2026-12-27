@@ -132,6 +132,16 @@ object TechDiary {
         )
     }
 
+    /** Lista identificada com ZERO cartões (estado vazio): leitura válida. */
+    fun recordListScreenEmpty(packageName: String, kindName: String, rulesVersion: String) {
+        throttled(
+            TechDiaryEvent(
+                newId(), now(), TechDiaryCodes.LIST_SCREEN_EMPTY,
+                app = packageName, marker = "$kindName $rulesVersion"
+            )
+        )
+    }
+
     /** R1: qual modo de extração casou nesta leitura (filhos separados x nó mesclado). */
     fun recordListCardMode(packageName: String, modeMarker: String) {
         throttled(

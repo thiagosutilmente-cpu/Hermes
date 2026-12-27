@@ -32,6 +32,10 @@ data class ListReadRules(
     val gateTabMarker: String,
     val gateClassicAnchor: String,
     val gateVariantAnchors: List<String>,
+    // Marcadores do ESTADO VAZIO da lista (ex.: "Não há rotas disponíveis…"
+    // do iFood). Opcionais no documento remoto: ausência = lista vazia
+    // (documentos v1 seguem válidos). Calibração de campo, 27/12/2026.
+    val gateEmptyStateMarkers: List<String> = emptyList(),
     val anchors: List<String>,
     val variantMinFullAddresses: Int,
     // Cartão S4
@@ -244,7 +248,17 @@ object ReaderRulesCodec {
         val revoked = doc["revoked"] as? Boolean ?: return null
 
         val gate = doc["gate"] as? Map<*, *> ?: return null
-        if (!exactKeys(gate, setOf("header_marker", "tab_marker", "classic_anchor", "variant_anchors", "anchors", "variant_min_full_addresses"))) return null
+        // "empty_state_markers" é OPCIONAL (ifoodlist-v2): documento sem a
+        // chave vale como lista vazia — list99-v1/ifoodlist-v1 seguem válidos,
+        // sem bump forçado. Qualquer outra chave fora do contrato: rejeita.
+        val gateRequired = setOf("header_marker", "tab_marker", "classic_anchor", "variant_anchors", "anchors", "variant_min_full_addresses")
+        val gateKeys = gate.keys.map { it as? String ?: return null }.toSet()
+        if (!gateKeys.containsAll(gateRequired) || (gateKeys - gateRequired).any { it != "empty_state_markers" }) return null
+        val emptyStateMarkers = if ("empty_state_markers" in gateKeys) {
+            strList(gate, "empty_state_markers", 0, 4, 60) ?: return null
+        } else {
+            emptyList()
+        }
         val header = str(gate, "header_marker", 1, 60) ?: return null
         val tab = str(gate, "tab_marker", 1, 60) ?: return null
         val classicAnchor = str(gate, "classic_anchor", 1, 60) ?: return null
@@ -285,6 +299,7 @@ object ReaderRulesCodec {
             gateTabMarker = tab,
             gateClassicAnchor = classicAnchor,
             gateVariantAnchors = variantAnchors,
+            gateEmptyStateMarkers = emptyStateMarkers,
             anchors = anchors,
             variantMinFullAddresses = variantMin,
             maxCardTexts = maxTexts,
@@ -431,7 +446,7 @@ object ReaderRules {
     // iFood — "Rotas Disponíveis" (build 3.2.6, regras ifoodlist-v1)
     // ------------------------------------------------------------------
 
-    const val BUILTIN_VERSION_IFOOD = "ifoodlist-v1"
+    const val BUILTIN_VERSION_IFOOD = "ifoodlist-v2"
 
     /**
      * Documento-semente do iFood: EXATAMENTE o que o servidor publica como
@@ -445,13 +460,14 @@ object ReaderRules {
      */
     const val SEED_JSON_IFOOD = """{
   "app": "ifood",
-  "version": "ifoodlist-v1",
+  "version": "ifoodlist-v2",
   "revoked": false,
   "gate": {
     "header_marker": "rotas disponiveis",
     "tab_marker": "rotas disponiveis",
     "classic_anchor": "escolher rota",
     "variant_anchors": ["escolher rota"],
+    "empty_state_markers": ["nao ha rotas disponiveis"],
     "anchors": ["escolher rota"],
     "variant_min_full_addresses": 2
   },
@@ -479,7 +495,7 @@ object ReaderRules {
   }
 }"""
 
-    /** Regra embutida do iFood no APK — os mesmos valores da ifoodlist-v1, campo a campo. */
+    /** Regra embutida do iFood no APK — os mesmos valores da ifoodlist-v2, campo a campo. */
     fun builtinIfood(): ListReadRules = ListReadRules(
         app = "ifood",
         version = BUILTIN_VERSION_IFOOD,
@@ -488,6 +504,7 @@ object ReaderRules {
         gateTabMarker = "rotas disponiveis",
         gateClassicAnchor = "escolher rota",
         gateVariantAnchors = listOf("escolher rota"),
+        gateEmptyStateMarkers = listOf("nao ha rotas disponiveis"),
         anchors = listOf("escolher rota"),
         variantMinFullAddresses = 2,
         maxCardTexts = 30,

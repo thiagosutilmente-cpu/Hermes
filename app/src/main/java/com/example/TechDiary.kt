@@ -22,6 +22,7 @@ object TechDiaryCodes {
     const val SCREEN_NOT_IDENTIFIED = "screen_not_identified"
     const val SCREEN_EXCLUDED = "screen_excluded"
     const val LIST_SCREEN_IDENTIFIED = "list_screen_identified"
+    const val LIST_SCREEN_EMPTY = "list_screen_empty"
     const val LIST_OFFER_OBSERVED = "list_offer_observed"
     const val OFFER_DISCARDED = "offer_discarded"
     const val APP_ERROR = "app_error"

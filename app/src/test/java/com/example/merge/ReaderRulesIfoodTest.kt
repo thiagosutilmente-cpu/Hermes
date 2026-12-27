@@ -7,7 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Regras remotas do iFood (build 3.2.6): a seed ifoodlist-v1 parseia para
+ * Regras remotas do iFood (build 3.2.6): a seed ifoodlist-v2 parseia para
  * EXATAMENTE a regra embutida; o codec rejeita documento do iFood com
  * carimbo de outro app (e vice-versa); a fachada do iFood nunca instala
  * regra da 99, e o kill switch devolve a embutida. Mesmo padrão do
@@ -21,7 +21,8 @@ class ReaderRulesIfoodTest {
         assertEquals(ReaderRules.builtinIfood(), parsed)
         assertEquals("ifood", parsed!!.app)
         assertEquals(ReaderRules.BUILTIN_VERSION_IFOOD, parsed.version)
-        assertEquals("ifoodlist-v1", parsed.version)
+        assertEquals("ifoodlist-v2", parsed.version)
+        assertEquals(listOf("nao ha rotas disponiveis"), parsed.gateEmptyStateMarkers)
         assertFalse(parsed.revoked)
     }
 
@@ -44,7 +45,7 @@ class ReaderRulesIfoodTest {
     @Test
     fun versionFormatOfAnotherAppIsRejected() {
         // Versão no formato da 99 dentro do documento do iFood: rejeitada.
-        val wrongVersion = ReaderRules.SEED_JSON_IFOOD.replace("ifoodlist-v1", "list99-v1")
+        val wrongVersion = ReaderRules.SEED_JSON_IFOOD.replace("ifoodlist-v2", "list99-v1")
         assertNull(ReaderRulesCodec.parse(wrongVersion, expectedApp = "ifood"))
         // E o contrário: formato do iFood no documento da 99.
         val wrongVersion99 = ReaderRules.SEED_JSON.replace("list99-v1", "ifoodlist-v1")
@@ -69,11 +70,11 @@ class ReaderRulesIfoodTest {
     fun facadeRefusesOtherAppAndRevokedRules() {
         ListScreenReadIfood.useBuiltin()
         try {
-            assertEquals("ifoodlist-v1", ListScreenReadIfood.activeRulesVersion())
+            assertEquals("ifoodlist-v2", ListScreenReadIfood.activeRulesVersion())
             assertEquals(ListScreenFacade.Source.BUILTIN, ListScreenReadIfood.source)
             // Regra da 99 na fachada do iFood: recusa.
             assertFalse(ListScreenReadIfood.installRemote(ReaderRules.builtin99()))
-            assertEquals("ifoodlist-v1", ListScreenReadIfood.activeRulesVersion())
+            assertEquals("ifoodlist-v2", ListScreenReadIfood.activeRulesVersion())
             assertEquals(ListScreenFacade.Source.BUILTIN, ListScreenReadIfood.source)
             // Regra do iFood revogada: recusa (kill switch é do servidor, não da fachada).
             val revoked = ReaderRulesCodec.parse(
@@ -93,15 +94,15 @@ class ReaderRulesIfoodTest {
         ListScreenReadIfood.useBuiltin()
         try {
             val remote = ReaderRulesCodec.parse(
-                ReaderRules.SEED_JSON_IFOOD.replace("ifoodlist-v1", "ifoodlist-v2")
+                ReaderRules.SEED_JSON_IFOOD.replace("ifoodlist-v2", "ifoodlist-v3")
                     .replace("escolher rota", "pegar rota"),
                 expectedApp = "ifood"
             )!!
             assertTrue(ListScreenReadIfood.installRemote(remote))
-            assertEquals("ifoodlist-v2", ListScreenReadIfood.activeRulesVersion())
+            assertEquals("ifoodlist-v3", ListScreenReadIfood.activeRulesVersion())
             assertEquals(ListScreenFacade.Source.REMOTE, ListScreenReadIfood.source)
             ListScreenReadIfood.useBuiltin()
-            assertEquals("ifoodlist-v1", ListScreenReadIfood.activeRulesVersion())
+            assertEquals("ifoodlist-v2", ListScreenReadIfood.activeRulesVersion())
             assertEquals(ListScreenFacade.Source.BUILTIN, ListScreenReadIfood.source)
         } finally {
             ListScreenReadIfood.useBuiltin()
@@ -114,5 +115,35 @@ class ReaderRulesIfoodTest {
             "escolher rota", "escolher rota " + "x".repeat(ReaderRulesCodec.MAX_DOC_CHARS)
         )
         assertNull(ReaderRulesCodec.parse(huge, expectedApp = "ifood"))
+    }
+
+    @Test
+    fun v1DocWithoutEmptyStateMarkersStillParses() {
+        // Documento ifoodlist-v1 (sem a chave nova) segue válido: a chave é
+        // OPCIONAL no codec e vale como lista vazia — sem bump forçado.
+        val v1 = ReaderRules.SEED_JSON_IFOOD
+            .replace("\"version\": \"ifoodlist-v2\"", "\"version\": \"ifoodlist-v1\"")
+            .replace("    \"empty_state_markers\": [\"nao ha rotas disponiveis\"],\n", "")
+        val parsed = ReaderRulesCodec.parse(v1, expectedApp = "ifood")
+        assertEquals("ifoodlist-v1", parsed!!.version)
+        assertTrue(parsed.gateEmptyStateMarkers.isEmpty())
+    }
+
+    @Test
+    fun emptyStateMarkersWithWrongTypeAreRejected() {
+        val wrong = ReaderRules.SEED_JSON_IFOOD.replace(
+            "\"empty_state_markers\": [\"nao ha rotas disponiveis\"]",
+            "\"empty_state_markers\": \"nao ha rotas disponiveis\""
+        )
+        assertNull(ReaderRulesCodec.parse(wrong, expectedApp = "ifood"))
+    }
+
+    @Test
+    fun unknownGateKeyIsStillRejected() {
+        val extra = ReaderRules.SEED_JSON_IFOOD.replace(
+            "\"header_marker\": \"rotas disponiveis\"",
+            "\"header_marker\": \"rotas disponiveis\", \"surpresa\": 1"
+        )
+        assertNull(ReaderRulesCodec.parse(extra, expectedApp = "ifood"))
     }
 }
