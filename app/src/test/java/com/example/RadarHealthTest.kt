@@ -34,6 +34,24 @@ class RadarHealthTest {
     }
 
     @Test
+    fun ifoodAppearsBeside99WithSameHonestWording() {
+        // Pacote iFood (3.2.6): a Saúde mostra o iFood ao lado da 99, com a
+        // mesma linguagem honesta ("apareceram na tela", "vistas na lista").
+        val summary = RadarHealthBuilder.build(
+            apps = listOf(
+                AppHealthInput("99", AppDayCounters(offersSeen = 10, mergeable = 1), listObservedToday = 2),
+                AppHealthInput("iFood", AppDayCounters(offersSeen = 6, mergeable = 0), listObservedToday = 4)
+            ),
+            permissions = permsOk
+        )
+        assertEquals(2, summary.lines.size)
+        assertTrue(summary.lines[0].startsWith("99:"))
+        assertTrue(summary.lines[1].startsWith("iFood: 6 ofertas apareceram na tela hoje"))
+        assertTrue(summary.lines[1].contains("4 vistas na lista"))
+        assertTrue(summary.lines[1].contains("leitura normal"))
+    }
+
+    @Test
     fun dominantDiscardDayExplainsTheMainReason() {
         val counters = AppDayCounters(
             offersSeen = 9,

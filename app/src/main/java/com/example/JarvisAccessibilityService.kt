@@ -8,9 +8,12 @@ import android.text.TextUtils
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import com.example.merge.ListExtractionResult
 import com.example.merge.ListObservationPool
 import com.example.merge.ListScreenGate
+import com.example.merge.ListScreenKind
 import com.example.merge.ListScreenRead99
+import com.example.merge.ListScreenReadIfood
 import com.example.merge.TextTreeNode
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -165,35 +168,23 @@ class JarvisAccessibilityService : AccessibilityService() {
             return
         }
 
-        // S2/S4/S5 (spec das listas, pacote 1 — 99): portão POSITIVO de tela de lista.
-        // Tela de lista identificada => extração ancorada por cartão (S4); ofertas sem
+        // S2/S4/S5 (spec das listas): portão POSITIVO de tela de lista, por app
+        // (99 desde a 3.2.4; iFood "Rotas Disponíveis" na 3.2.6). Tela de lista
+        // identificada => extração ancorada por cartão (S4); ofertas sem
         // endereço completo ficam no Nível V (observação, sem mesclar); e a via
         // individual é SUPRIMIDA nesta janela (S5 — mata a "oferta Frankenstein":
         // valor de um cartão com distância de outro).
-        val listGate = try { ListScreenRead99.classifyScreen(packageName, textNodes) } catch (_: Throwable) { ListScreenGate.NOT_LIST }
-        if (listGate.isList) {
-            try {
-                TechDiary.recordListScreen(packageName, listGate.kind!!.name)
-                val listResult = ListScreenRead99.extract(buildTextTree(rootNode), listGate.kind!!, packageName, appName)
-                // R1 (3.2.5): registra QUAL modo de extração casou (filhos x mesclado).
-                listResult.cardModes.distinct().forEach { mode ->
-                    try { TechDiary.recordListCardMode(packageName, mode.diaryMarker) } catch (_: Throwable) {}
-                }
-                // Saúde do Radar: ofertas de lista que apareceram na tela.
-                try { RadarDailyStats.recordListOffers(packageName, listResult.mergeable, listResult.observed) } catch (_: Throwable) {}
-                if (listResult.mergeable.isNotEmpty()) {
-                    DeepOrderPoolMergingEngine.getInstance(applicationContext).ingestPoolOffers(appName, listResult.mergeable)
-                }
-                if (listResult.observed.isNotEmpty()) {
-                    val addedObs = ListObservationPool.record(listResult.observed)
-                    if (addedObs > 0) {
-                        Log.i("JarvisAccessibility", "Lista 99: $addedObs oferta(s) em Nível V (observação, sem mesclar). Total: ${ListObservationPool.totalRecorded}")
-                    }
-                    listResult.observed.forEach { obs -> try { TechDiary.recordListObserved(obs) } catch (_: Throwable) {} }
-                }
-            } catch (e: Exception) {
-                try { TechDiary.recordError("list_screen_read", e) } catch (_: Throwable) {}
-                e.printStackTrace()
+        val gate99 = try { ListScreenRead99.classifyScreen(packageName, textNodes) } catch (_: Throwable) { ListScreenGate.NOT_LIST }
+        if (gate99.isList) {
+            processListScreen(packageName, appName, rootNode, gate99, ListScreenRead99.activeRulesVersion()) { tree, kind ->
+                ListScreenRead99.extract(tree, kind, packageName, appName)
+            }
+            return
+        }
+        val gateIfood = try { ListScreenReadIfood.classifyScreen(packageName, textNodes) } catch (_: Throwable) { ListScreenGate.NOT_LIST }
+        if (gateIfood.isList) {
+            processListScreen(packageName, appName, rootNode, gateIfood, ListScreenReadIfood.activeRulesVersion()) { tree, kind ->
+                ListScreenReadIfood.extract(tree, kind, packageName, appName)
             }
             return
         }
@@ -363,6 +354,46 @@ class JarvisAccessibilityService : AccessibilityService() {
                     android.speech.tts.TextToSpeech.QUEUE_FLUSH
                 )
             } catch (_: Exception) {}
+        }
+    }
+
+    /**
+     * Processa uma tela de LISTA já identificada pelo portão positivo (S2) de
+     * um app: extração ancorada (S4) via fachada daquele app, diário técnico
+     * (tela, modo do cartão R1, ofertas observadas — sempre com a versão da
+     * regra em uso), Saúde do Radar, Nível M pro pool de mesclagem e Nível V
+     * pro pool de observação. Somente leitura.
+     */
+    private fun processListScreen(
+        packageName: String,
+        appName: String,
+        rootNode: AccessibilityNodeInfo,
+        gate: ListScreenGate,
+        rulesVersion: String,
+        extract: (TextTreeNode, ListScreenKind) -> ListExtractionResult
+    ) {
+        try {
+            TechDiary.recordListScreen(packageName, gate.kind!!.name, rulesVersion)
+            val listResult = extract(buildTextTree(rootNode), gate.kind!!)
+            // R1 (3.2.5): registra QUAL modo de extração casou (filhos x mesclado).
+            listResult.cardModes.distinct().forEach { mode ->
+                try { TechDiary.recordListCardMode(packageName, mode.diaryMarker) } catch (_: Throwable) {}
+            }
+            // Saúde do Radar: ofertas de lista que apareceram na tela.
+            try { RadarDailyStats.recordListOffers(packageName, listResult.mergeable, listResult.observed) } catch (_: Throwable) {}
+            if (listResult.mergeable.isNotEmpty()) {
+                DeepOrderPoolMergingEngine.getInstance(applicationContext).ingestPoolOffers(appName, listResult.mergeable)
+            }
+            if (listResult.observed.isNotEmpty()) {
+                val addedObs = ListObservationPool.record(listResult.observed)
+                if (addedObs > 0) {
+                    Log.i("JarvisAccessibility", "Lista $appName: $addedObs oferta(s) em Nível V (observação, sem mesclar). Total: ${ListObservationPool.totalRecorded}")
+                }
+                listResult.observed.forEach { obs -> try { TechDiary.recordListObserved(obs) } catch (_: Throwable) {} }
+            }
+        } catch (e: Exception) {
+            try { TechDiary.recordError("list_screen_read", e) } catch (_: Throwable) {}
+            e.printStackTrace()
         }
     }
 

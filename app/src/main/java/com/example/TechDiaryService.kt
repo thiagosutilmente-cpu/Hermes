@@ -28,7 +28,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.merge.ListObservation
-import com.example.merge.ListScreenRead99
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -121,13 +120,14 @@ object TechDiary {
         )
     }
 
-    fun recordListScreen(packageName: String, kindName: String) {
+    fun recordListScreen(packageName: String, kindName: String, rulesVersion: String) {
         // O marcador carrega TAMBÉM a versão da regra em uso nesta leitura
         // (3.2.5): é assim que o campo diz qual regra leu cada tela.
+        // A versão vem da fachada do app lido (99 ou iFood, build 3.2.6).
         throttled(
             TechDiaryEvent(
                 newId(), now(), TechDiaryCodes.LIST_SCREEN_IDENTIFIED,
-                app = packageName, marker = "$kindName ${ListScreenRead99.activeRulesVersion()}"
+                app = packageName, marker = "$kindName $rulesVersion"
             )
         )
     }

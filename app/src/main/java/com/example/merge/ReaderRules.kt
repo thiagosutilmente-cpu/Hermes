@@ -217,6 +217,14 @@ object ReaderRulesCodec {
     const val MAX_DOC_CHARS = 32_768
     private val VERSION_RE = Regex("""^list99-v[0-9]{1,4}$""")
 
+    // Formato de versão por app: cada app tem seu prefixo de regra
+    // (99 = list99-vN; iFood = ifoodlist-vN). App sem formato conhecido
+    // => documento rejeitado (nunca "meio aplica").
+    private val VERSION_RE_BY_APP: Map<String, Regex> = mapOf(
+        "99" to VERSION_RE,
+        "ifood" to Regex("""^ifoodlist-v[0-9]{1,4}$""")
+    )
+
     /** Ponto de entrada por texto cru (cache local / testes). */
     fun parse(raw: String, expectedApp: String = "99"): ListReadRules? {
         if (raw.length > MAX_DOC_CHARS) return null
@@ -231,7 +239,8 @@ object ReaderRulesCodec {
         val app = doc["app"] as? String ?: return null
         if (app != expectedApp) return null
         val version = doc["version"] as? String ?: return null
-        if (!VERSION_RE.matches(version)) return null
+        val versionRe = VERSION_RE_BY_APP[expectedApp] ?: return null
+        if (!versionRe.matches(version)) return null
         val revoked = doc["revoked"] as? Boolean ?: return null
 
         val gate = doc["gate"] as? Map<*, *> ?: return null
@@ -407,6 +416,96 @@ object ReaderRules {
             "Raia", "Lalamove", "Flash", "Encomenda", "Passageiro", "Outback", "Madero", "Habib"
         ),
         nonNameMarkers = listOf("solicitacoes", "corridas", "entregas", "entrega food", "99food"),
+        streetTypes = listOf(
+            "rua", "r.", "avenida", "av.", "av", "alameda", "al.", "travessa", "tv.",
+            "praça", "praca", "rodovia", "estrada", "largo", "viela"
+        ),
+        addressMinLength = 8,
+        addressMaxLength = 140,
+        numberAfterCommaPattern = """,\s*\d{1,6}\b""",
+        numberAtEndPattern = """\s\d{1,6}\s*$""",
+        notAddressPattern = """(r\$|\bkm\b|\bmin\b|%)"""
+    )
+
+    // ------------------------------------------------------------------
+    // iFood — "Rotas Disponíveis" (build 3.2.6, regras ifoodlist-v1)
+    // ------------------------------------------------------------------
+
+    const val BUILTIN_VERSION_IFOOD = "ifoodlist-v1"
+
+    /**
+     * Documento-semente do iFood: EXATAMENTE o que o servidor publica como
+     * primeira regra remota do iFood (seed via endpoint admin) e o que
+     * [builtinIfood] carrega. Desenho (estudo das telas de lista, Parte 1.2):
+     * - portão = título "Rotas Disponíveis" (nó exato: header e tab são o
+     *   mesmo marcador — a tela não tem abas; o título É a identidade dela)
+     *   + âncora do cartão "escolher rota" (ou marcador positivo do iFood);
+     * - padrões de valor/km/bônus e o juiz de endereço são os mesmos da 99
+     *   (formatos brasileiros universais); o que muda é o portão e os selos.
+     */
+    const val SEED_JSON_IFOOD = """{
+  "app": "ifood",
+  "version": "ifoodlist-v1",
+  "revoked": false,
+  "gate": {
+    "header_marker": "rotas disponiveis",
+    "tab_marker": "rotas disponiveis",
+    "classic_anchor": "escolher rota",
+    "variant_anchors": ["escolher rota"],
+    "anchors": ["escolher rota"],
+    "variant_min_full_addresses": 2
+  },
+  "card": {
+    "max_texts": 30,
+    "value_pattern": "(?:r\\$|brl)\\s*([0-9]{1,3}(?:\\.[0-9]{3})*(?:,[0-9]{1,2})?|[0-9]+(?:[.,][0-9]{1,2})?)",
+    "km_pattern": "([0-9]+[.,]?[0-9]*)\\s*(?:km|quilometros)",
+    "meters_pattern": "([0-9]+)\\s*(?:m|metros)(?!\\w)",
+    "bonus_patterns": [
+      "inclui\\s+r\\$\\s*([0-9]{1,3}(?:\\.[0-9]{3})*(?:,[0-9]{1,2})?|[0-9]+(?:[.,][0-9]{1,2})?)\\s*de\\s+bonus",
+      "bonus\\s+de\\s+r\\$\\s*([0-9]{1,3}(?:\\.[0-9]{3})*(?:,[0-9]{1,2})?|[0-9]+(?:[.,][0-9]{1,2})?)"
+    ],
+    "value_pick": "max_non_bonus",
+    "distance_total_label": "total",
+    "name_keywords": ["Restaurante", "Lanches", "Burger", "Shopping", "Pizzaria", "Mercado", "Pão de Açúcar", "Carrefour", "Farmácia", "Farmacia", "Drogaria", "Drogasil", "Raia", "Lalamove", "Flash", "Encomenda", "Passageiro", "Outback", "Madero", "Habib"],
+    "non_name_markers": ["rotas disponiveis", "escolher rota"]
+  },
+  "address": {
+    "street_types": ["rua", "r.", "avenida", "av.", "av", "alameda", "al.", "travessa", "tv.", "praça", "praca", "rodovia", "estrada", "largo", "viela"],
+    "min_length": 8,
+    "max_length": 140,
+    "number_after_comma_pattern": ",\\s*\\d{1,6}\\b",
+    "number_at_end_pattern": "\\s\\d{1,6}\\s*$",
+    "not_address_pattern": "(r\\$|\\bkm\\b|\\bmin\\b|%)"
+  }
+}"""
+
+    /** Regra embutida do iFood no APK — os mesmos valores da ifoodlist-v1, campo a campo. */
+    fun builtinIfood(): ListReadRules = ListReadRules(
+        app = "ifood",
+        version = BUILTIN_VERSION_IFOOD,
+        revoked = false,
+        gateHeaderMarker = "rotas disponiveis",
+        gateTabMarker = "rotas disponiveis",
+        gateClassicAnchor = "escolher rota",
+        gateVariantAnchors = listOf("escolher rota"),
+        anchors = listOf("escolher rota"),
+        variantMinFullAddresses = 2,
+        maxCardTexts = 30,
+        valuePattern = """(?:r\$|brl)\s*([0-9]{1,3}(?:\.[0-9]{3})*(?:,[0-9]{1,2})?|[0-9]+(?:[.,][0-9]{1,2})?)""",
+        kmPattern = """([0-9]+[.,]?[0-9]*)\s*(?:km|quilometros)""",
+        metersPattern = """([0-9]+)\s*(?:m|metros)(?!\w)""",
+        bonusPatterns = listOf(
+            """inclui\s+r\$\s*([0-9]{1,3}(?:\.[0-9]{3})*(?:,[0-9]{1,2})?|[0-9]+(?:[.,][0-9]{1,2})?)\s*de\s+bonus""",
+            """bonus\s+de\s+r\$\s*([0-9]{1,3}(?:\.[0-9]{3})*(?:,[0-9]{1,2})?|[0-9]+(?:[.,][0-9]{1,2})?)"""
+        ),
+        valuePick = ListReadRules.VALUE_PICK_MAX_NON_BONUS,
+        distanceTotalLabel = "total",
+        nameKeywords = listOf(
+            "Restaurante", "Lanches", "Burger", "Shopping", "Pizzaria", "Mercado",
+            "Pão de Açúcar", "Carrefour", "Farmácia", "Farmacia", "Drogaria", "Drogasil",
+            "Raia", "Lalamove", "Flash", "Encomenda", "Passageiro", "Outback", "Madero", "Habib"
+        ),
+        nonNameMarkers = listOf("rotas disponiveis", "escolher rota"),
         streetTypes = listOf(
             "rua", "r.", "avenida", "av.", "av", "alameda", "al.", "travessa", "tv.",
             "praça", "praca", "rodovia", "estrada", "largo", "viela"

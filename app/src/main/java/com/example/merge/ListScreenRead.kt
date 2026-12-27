@@ -24,6 +24,12 @@ import java.util.Locale
  *   Com coleta E entrega completas no cartão (variante 99), nasce Nível M e segue o
  *   caminho normal do pool (geocodificação da Fase 1 julga no fim).
  *
+ * Build 3.2.6 — pacote iFood (S10.4): o MESMO desenho chega às
+ * "Rotas Disponíveis" do iFood (regras ifoodlist-v1, portão pelo título +
+ * âncora "escolher rota", modo duplo, Nível V/M). O leitor é dirigido pelo
+ * app das regras ([ListReadRules.app]): 99 e iFood têm fachadas separadas
+ * ([ListScreenRead99] / [ListScreenReadIfood]) sobre a [ListScreenFacade].
+ *
  * Build 3.2.5 — duas evoluções:
  * - REGRAS COMO DADOS: o leitor é parametrizado por [ListReadRules] (embutidas
  *   list99-v1 ou remotas validadas pelo [ReaderRulesCodec]); corrigir layout da
@@ -63,7 +69,7 @@ data class TextTreeNode(
     }
 }
 
-enum class ListScreenKind { CLASSIC_99, VARIANT_99 }
+enum class ListScreenKind { CLASSIC_99, VARIANT_99, LIST_IFOOD }
 
 enum class ListOfferLevel { V, M }
 
@@ -197,11 +203,31 @@ class ListScreenReader(val rules: ListReadRules) {
         return numberAfterCommaRegex.containsMatchIn(t) || numberAtEndRegex.containsMatchIn(t)
     }
 
+    /**
+     * App de entrega que estas regras servem ("99" -> NOVE_NOVE,
+     * "ifood" -> IFOOD). Regra de app desconhecido => o portão nunca casa
+     * (o leitor fica em silêncio, como em qualquer tela não identificada).
+     */
+    private val expectedApp: NonOfferScreenFilter.App? = when (rules.app) {
+        "99" -> NonOfferScreenFilter.App.NOVE_NOVE
+        "ifood" -> NonOfferScreenFilter.App.IFOOD
+        else -> null
+    }
+
+    /** Rótulo da tela de lista clássica deste app. */
+    private fun classicKind(): ListScreenKind =
+        if (rules.app == "ifood") ListScreenKind.LIST_IFOOD else ListScreenKind.CLASSIC_99
+
+    /** Rótulo da variante (coleta+entrega no cartão) deste app. */
+    private fun variantKind(): ListScreenKind =
+        if (rules.app == "ifood") ListScreenKind.LIST_IFOOD else ListScreenKind.VARIANT_99
+
     // ------------------------------------------------------------------
-    // S2 — Portão positivo de tela (99)
+    // S2 — Portão positivo de tela (por app, dirigido pelas regras)
     // ------------------------------------------------------------------
     fun classifyScreen(packageName: String, texts: List<String>): ListScreenGate {
-        if (NonOfferScreenFilter.appFor(packageName) != NonOfferScreenFilter.App.NOVE_NOVE) {
+        val expected = expectedApp ?: return ListScreenGate.NOT_LIST
+        if (NonOfferScreenFilter.appFor(packageName) != expected) {
             return ListScreenGate.NOT_LIST
         }
         // Tela de não-oferta (ganhos, resumo, saldo, rota em andamento...) nunca é lista.
@@ -221,15 +247,17 @@ class ListScreenReader(val rules: ListReadRules) {
             if (isFullAddress(t)) 1 else extractAddressSpans(t).size
         }
         if (variantAnchor != null && fullAddresses >= rules.variantMinFullAddresses) {
-            return ListScreenGate(ListScreenKind.VARIANT_99, variantAnchor)
+            return ListScreenGate(variantKind(), variantAnchor)
         }
 
-        // Lista clássica "Solicitações": cabeçalho + aba Entregas + (âncora do cartão ou selo).
+        // Lista clássica: cabeçalho + marcador secundário (99: aba "Entregas";
+        // iFood: o próprio título "Rotas Disponíveis" como nó exato) +
+        // (âncora do cartão ou marcador positivo do app).
         val hasHeader = blob.contains(rules.gateHeaderMarker) && norm.any { it == rules.gateTabMarker }
         val hasClassicAnchor = norm.any { it.contains(rules.gateClassicAnchor) }
         if (hasHeader && (hasClassicAnchor || offerHit != null)) {
             return ListScreenGate(
-                ListScreenKind.CLASSIC_99,
+                classicKind(),
                 if (hasClassicAnchor) rules.gateClassicAnchor else offerHit
             )
         }
@@ -628,19 +656,20 @@ class ListScreenReader(val rules: ListReadRules) {
 }
 
 /**
- * Fachada estável do leitor da 99 (assinaturas da v1 preservadas).
- * Segura o [ListScreenReader] ATIVO: começa na regra embutida e pode ser
- * trocado a quente por uma regra remota validada (ou de volta à embutida,
- * no kill switch). Qualquer falha no caminho remoto = embutida, sempre.
+ * Fachada de UM app sobre o leitor de listas: segura o [ListScreenReader]
+ * ATIVO daquele app — começa na regra embutida e pode ser trocado a quente
+ * por uma regra remota validada do MESMO app (ou de volta à embutida, no
+ * kill switch). Qualquer falha no caminho remoto = embutida, sempre.
+ * Um app nunca instala a regra do outro.
  */
-object ListScreenRead99 {
-
-    const val RULES_VERSION = ReaderRules.BUILTIN_VERSION
-
+class ListScreenFacade(
+    val appKey: String,
+    private val builtinProvider: () -> ListReadRules
+) {
     enum class Source { BUILTIN, REMOTE }
 
     @Volatile
-    private var reader: ListScreenReader = ListScreenReader(ReaderRules.builtin99())
+    private var reader: ListScreenReader = ListScreenReader(builtinProvider())
 
     @Volatile
     var source: Source = Source.BUILTIN
@@ -650,7 +679,7 @@ object ListScreenRead99 {
 
     /** Instala uma regra remota JÁ validada pelo codec. Revogada ou de outro app: recusa. */
     fun installRemote(rules: ListReadRules): Boolean {
-        if (rules.app != "99" || rules.revoked) return false
+        if (rules.app != appKey || rules.revoked) return false
         reader = ListScreenReader(rules)
         source = Source.REMOTE
         return true
@@ -658,7 +687,7 @@ object ListScreenRead99 {
 
     /** Kill switch / fallback: volta à regra embutida no APK. */
     fun useBuiltin() {
-        reader = ListScreenReader(ReaderRules.builtin99())
+        reader = ListScreenReader(builtinProvider())
         source = Source.BUILTIN
     }
 
@@ -671,4 +700,73 @@ object ListScreenRead99 {
         packageName: String,
         appName: String
     ): ListExtractionResult = reader.extract(root, kind, packageName, appName)
+}
+
+/**
+ * Fachada estável do leitor da 99 (assinaturas da v1 preservadas).
+ * Delega para a [ListScreenFacade] da 99 — ver a classe para o desenho.
+ */
+object ListScreenRead99 {
+
+    const val RULES_VERSION = ReaderRules.BUILTIN_VERSION
+
+    enum class Source { BUILTIN, REMOTE }
+
+    val facade = ListScreenFacade("99") { ReaderRules.builtin99() }
+
+    val source: Source
+        get() = when (facade.source) {
+            ListScreenFacade.Source.REMOTE -> Source.REMOTE
+            ListScreenFacade.Source.BUILTIN -> Source.BUILTIN
+        }
+
+    fun activeRulesVersion(): String = facade.activeRulesVersion()
+
+    /** Instala uma regra remota JÁ validada pelo codec. Revogada ou de outro app: recusa. */
+    fun installRemote(rules: ListReadRules): Boolean = facade.installRemote(rules)
+
+    /** Kill switch / fallback: volta à regra embutida no APK. */
+    fun useBuiltin() = facade.useBuiltin()
+
+    fun classifyScreen(packageName: String, texts: List<String>): ListScreenGate =
+        facade.classifyScreen(packageName, texts)
+
+    fun extract(
+        root: TextTreeNode,
+        kind: ListScreenKind,
+        packageName: String,
+        appName: String
+    ): ListExtractionResult = facade.extract(root, kind, packageName, appName)
+}
+
+/**
+ * Fachada do leitor de listas do iFood ("Rotas Disponíveis", build 3.2.6).
+ * Mesmo desenho da 99: regra embutida ifoodlist-v1, remota validada pelo
+ * codec, kill switch de volta à embutida. Ver [ListScreenFacade].
+ */
+object ListScreenReadIfood {
+
+    const val RULES_VERSION = ReaderRules.BUILTIN_VERSION_IFOOD
+
+    val facade = ListScreenFacade("ifood") { ReaderRules.builtinIfood() }
+
+    val source: ListScreenFacade.Source get() = facade.source
+
+    fun activeRulesVersion(): String = facade.activeRulesVersion()
+
+    /** Instala uma regra remota JÁ validada pelo codec. Revogada ou de outro app: recusa. */
+    fun installRemote(rules: ListReadRules): Boolean = facade.installRemote(rules)
+
+    /** Kill switch / fallback: volta à regra embutida no APK. */
+    fun useBuiltin() = facade.useBuiltin()
+
+    fun classifyScreen(packageName: String, texts: List<String>): ListScreenGate =
+        facade.classifyScreen(packageName, texts)
+
+    fun extract(
+        root: TextTreeNode,
+        kind: ListScreenKind,
+        packageName: String,
+        appName: String
+    ): ListExtractionResult = facade.extract(root, kind, packageName, appName)
 }
