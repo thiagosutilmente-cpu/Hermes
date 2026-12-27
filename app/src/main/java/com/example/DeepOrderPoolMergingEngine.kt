@@ -294,6 +294,12 @@ class DeepOrderPoolMergingEngine private constructor(private val context: Contex
 
     fun dismissCombo(comboId: String) {
         dismissedComboIds.add(comboId)
+        // Diário (§6.1): dispensar um conselho exibido é o desfecho "ignorado".
+        try {
+            TechDiary.recordVerdictOutcome(
+                DiaryLinkId.forCombo(comboId), TechDiaryCodes.OUTCOME_IGNORED
+            )
+        } catch (_: Throwable) {}
         if (dismissedComboIds.size > 200) {
             val toRemove = dismissedComboIds.take(50).toSet()
             dismissedComboIds.removeAll(toRemove)
@@ -384,10 +390,20 @@ class DeepOrderPoolMergingEngine private constructor(private val context: Contex
         // Se a Trava de Retenção estiver ativa, mantém por até 45 minutos. Senão, 8 minutos.
         val retentionMillis = if (_isHoldModeEnabled.value) (45 * 60 * 1000L) else (8 * 60 * 1000L)
         val cutoff = System.currentTimeMillis() - retentionMillis
+        // Diário (§6.1): oferta que sai pela retenção EXPIRA com registro —
+        // o rastro das leituras inclui as que nunca viraram combo.
+        val expiredOffers = currentList.filter { it.timestamp < cutoff }
         currentList.removeAll { it.timestamp < cutoff }
+        for (offer in expiredOffers) {
+            try { TechDiary.recordOfferExpired(offer) } catch (_: Throwable) {}
+        }
 
         currentList.addAll(validOffers)
         _scannedPoolOffers.value = currentList.distinctBy { "${it.appName}_${it.restaurantName}_${it.category.id}_${it.value}" }
+        // Diário (§6.1): toda leitura admitida sobe com timestamp + zonas.
+        for (offer in validOffers) {
+            try { TechDiary.recordOfferObserved(offer) } catch (_: Throwable) {}
+        }
         _lastScanTimestamp.value = System.currentTimeMillis()
         _scannedAppsCount.value = _scannedPoolOffers.value.map { it.appName }.distinct().size
 
@@ -523,6 +539,9 @@ class DeepOrderPoolMergingEngine private constructor(private val context: Contex
                     try {
                         LocalNotificationManager(context).showMergeAlertNotification(top)
                     } catch (_: Exception) {}
+                    // Diário (§6.1): conselho EXIBIDO com a propensity da
+                    // decisão — o desfecho chega depois, ligado pelo ref_id.
+                    try { TechDiary.recordVerdictShown(top) } catch (_: Throwable) {}
                 }
             } catch (_: Exception) {}
 

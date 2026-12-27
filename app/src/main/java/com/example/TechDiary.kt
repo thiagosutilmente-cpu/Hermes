@@ -2,6 +2,7 @@ package com.example
 
 import com.example.merge.BrazilianStreetAddress
 import java.util.Locale
+import kotlin.math.floor
 
 /**
  * Diário técnico do Radar (Fase 2 do build 3.2.4) — PRIVACIDADE POR DESENHO.
@@ -35,6 +36,23 @@ object TechDiaryCodes {
     const val READER_RULES_APPLIED = "reader_rules_applied"
     const val READER_RULES_REJECTED = "reader_rules_rejected"
 
+    // Schema propensity (27/12/2026, estudo do motor §6.1/F4.6): rastro completo
+    // das leituras de oferta (admitida, expirada), veredito exibido com a
+    // propensity da decisão e o desfecho ligado pelo mesmo ref_id. Sem estes
+    // três, nenhuma calibração previsto x realizado se reconstrói depois.
+    const val OFFER_OBSERVED = "offer_observed"
+    const val OFFER_EXPIRED = "offer_expired"
+    const val VERDICT_SHOWN = "verdict_shown"
+    const val VERDICT_OUTCOME = "verdict_outcome"
+
+    // Desfechos observáveis do conselho exibido (campo reason de verdict_outcome).
+    const val OUTCOME_ACCEPTED = "aceite_confirmado"
+    const val OUTCOME_IGNORED = "ignorado"
+    const val OUTCOME_EXPIRED = "expirou"
+    const val OUTCOME_OFFER_ENDED = "oferta_encerrada"
+    const val OUTCOME_SUPERSEDED = "substituido"
+    const val OUTCOME_CANCELLED = "cancelado"
+
     // Motivos de descarte de oferta (códigos, nunca texto livre).
     const val REASON_PICKUP_NOT_FULL = "coleta_sem_endereco_completo"
     const val REASON_DROPOFF_NOT_FULL = "entrega_sem_endereco_completo"
@@ -57,7 +75,15 @@ data class TechDiaryEvent(
     val marker: String? = null,
     val detail: String? = null,
     val valueBrl: Double? = null,
-    val km: Double? = null
+    val km: Double? = null,
+    // Schema propensity (§6.1): célula grosseira de coleta/entrega da leitura,
+    // propensity e margem do veredito, e o elo exibido -> desfecho (refId).
+    // Todos opcionais: eventos antigos seguem válidos sem eles (aditivo).
+    val zonePickup: String? = null,
+    val zoneDropoff: String? = null,
+    val propensity: Double? = null,
+    val marginBrl: Double? = null,
+    val refId: String? = null
 ) {
     companion object {
         private val ID = Regex("^[A-Za-z0-9][A-Za-z0-9\\-]{0,63}$")
@@ -67,6 +93,7 @@ data class TechDiaryEvent(
         private val MARKER_CHARS = Regex("^[A-Za-zÀ-ÿ0-9][A-Za-zÀ-ÿ0-9 _\\-]{0,47}$")
         private val LONG_DIGITS = Regex("\\d{3,}")
         private val DETAIL = Regex("^[A-Za-z0-9_.$:]{1,120}$")
+        private val ZONE = Regex("^z\\d{1,5}x\\d{1,5}$")
 
         /** Marcador só é código/frase conhecida: sem vírgula, sem R$, sem sequência longa de dígitos, sem cara de endereço. */
         fun isSafeMarker(m: String): Boolean {
@@ -102,6 +129,13 @@ data class TechDiaryEvent(
         if (valueBrl != null && v == null) return null
         val k = km?.takeIf { it.isFinite() && it in 0.0..500.0 }
         if (km != null && k == null) return null
+        if (zonePickup != null && !ZONE.matches(zonePickup)) return null
+        if (zoneDropoff != null && !ZONE.matches(zoneDropoff)) return null
+        val p = propensity?.takeIf { it.isFinite() && it in 0.0..1.0 }
+        if (propensity != null && p == null) return null
+        val m = marginBrl?.takeIf { it.isFinite() && it in -5000.0..5000.0 }
+        if (marginBrl != null && m == null) return null
+        if (refId != null && !ID.matches(refId)) return null
         val parts = mutableListOf(
             "\"id\":\"${esc(id)}\"",
             "\"ts_ms\":$tsMs",
@@ -113,8 +147,65 @@ data class TechDiaryEvent(
         detail?.let { parts += "\"detail\":\"${esc(it)}\"" }
         v?.let { parts += "\"value_brl\":${String.format(Locale.US, "%.2f", it)}" }
         k?.let { parts += "\"km\":${String.format(Locale.US, "%.1f", it)}" }
+        zonePickup?.let { parts += "\"zone_pickup\":\"${esc(it)}\"" }
+        zoneDropoff?.let { parts += "\"zone_dropoff\":\"${esc(it)}\"" }
+        p?.let { parts += "\"propensity\":${String.format(Locale.US, "%.4f", it)}" }
+        m?.let { parts += "\"margin_brl\":${String.format(Locale.US, "%.2f", it)}" }
+        refId?.let { parts += "\"ref_id\":\"${esc(it)}\"" }
         return "{" + parts.joinToString(",") + "}"
     }
+}
+
+/**
+ * Célula grosseira de zona (~1,1 km) a partir de coordenadas REAIS.
+ * É o máximo de localização que o diário carrega: célula, nunca endereço nem
+ * coordenada fina. Coordenada ausente/inválida/(0,0) => null (a leitura fica
+ * sem zona; zona nunca é inventada).
+ */
+object ZoneCell {
+    fun encode(lat: Double, lng: Double): String? {
+        if (!lat.isFinite() || !lng.isFinite()) return null
+        if (lat !in -90.0..90.0 || lng !in -180.0..180.0) return null
+        if (lat == 0.0 && lng == 0.0) return null
+        val ix = floor((lat + 90.0) * 100.0).toInt().coerceIn(0, 17999)
+        val iy = floor((lng + 180.0) * 100.0).toInt().coerceIn(0, 35999)
+        return "z${ix}x${iy}"
+    }
+}
+
+/**
+ * Elo exibido -> desfecho: hash estável do id do combo. O id do combo carrega
+ * nome de restaurante (não pode ir ao diário); o hash liga os dois eventos sem
+ * expor nada e sobrevive ao processo morrer (recomputável dos dois lados).
+ */
+object DiaryLinkId {
+    fun forCombo(comboId: String): String {
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(comboId.toByteArray(Charsets.UTF_8))
+        return digest.joinToString("") { "%02x".format(it) }.substring(0, 24)
+    }
+
+    /** Id determinístico do evento verdict_shown (dedupe do servidor por id). */
+    fun shownEventId(linkId: String): String = "adv-$linkId"
+}
+
+/**
+ * Propensity do juiz vigente nesta base (score legado do motor de pool):
+ * a recomendação nasce quando slaSafetyScore >= [SLA_MIN] e desvio <=
+ * [DEV_MAX_M]; a propensity registrada é o score de otimização (0..100)
+ * normalizado — é o "com que força" a recomendação foi emitida, junto dos
+ * limiares em vigor, para a avaliação off-policy futura (F4.6).
+ */
+object JudgePropensity {
+    const val JUDGE_VERSION = "score_legado_v1"
+    const val SLA_MIN = 70
+    const val DEV_MAX_M = 2200
+
+    fun propensityFromScore(optimizationScore: Double): Double =
+        (optimizationScore / 100.0).coerceIn(0.0, 1.0)
+
+    fun detail(slaSafetyScore: Int): String =
+        "jv:$JUDGE_VERSION.sla_min:$SLA_MIN.dev_max_m:$DEV_MAX_M.sla:$slaSafetyScore"
 }
 
 /**
@@ -138,8 +229,8 @@ class TechDiaryCore(
 
     /** Igual ao [add], mas suprime repetições da mesma chave (código+app+motivo+marcador) dentro da janela. */
     @Synchronized
-    fun recordThrottled(e: TechDiaryEvent, windowMs: Long): Boolean {
-        val key = "${e.code}|${e.app}|${e.reason}|${e.marker}"
+    fun recordThrottled(e: TechDiaryEvent, windowMs: Long, keyOverride: String? = null): Boolean {
+        val key = keyOverride ?: "${e.code}|${e.app}|${e.reason}|${e.marker}"
         val last = throttleLast[key]
         if (last != null && e.tsMs - last < windowMs) return false
         if (!add(e)) return false
@@ -193,6 +284,8 @@ class TechDiaryCore(
             Regex("\"$name\"\\s*:\\s*\"([^\"]*)\"").find(line)?.groupValues?.get(1)
         fun numField(name: String): String? =
             Regex("\"$name\"\\s*:\\s*([0-9]+(?:\\.[0-9]+)?)").find(line)?.groupValues?.get(1)
+        fun numFieldSigned(name: String): String? =
+            Regex("\"$name\"\\s*:\\s*(-?[0-9]+(?:\\.[0-9]+)?)").find(line)?.groupValues?.get(1)
         val id = strField("id") ?: return null
         val ts = numField("ts_ms")?.toLongOrNull() ?: return null
         val code = strField("code") ?: return null
@@ -205,7 +298,12 @@ class TechDiaryCore(
             marker = strField("marker"),
             detail = strField("detail"),
             valueBrl = numField("value_brl")?.toDoubleOrNull(),
-            km = numField("km")?.toDoubleOrNull()
+            km = numField("km")?.toDoubleOrNull(),
+            zonePickup = strField("zone_pickup"),
+            zoneDropoff = strField("zone_dropoff"),
+            propensity = numField("propensity")?.toDoubleOrNull(),
+            marginBrl = numFieldSigned("margin_brl")?.toDoubleOrNull(),
+            refId = strField("ref_id")
         )
     }
 }

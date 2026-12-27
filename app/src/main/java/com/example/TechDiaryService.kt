@@ -232,7 +232,106 @@ object TechDiary {
             TechDiaryEvent(
                 newId(), now(), TechDiaryCodes.OFFER_DISCARDED,
                 app = offer.packageName, reason = reasonCode,
-                valueBrl = offer.value, km = offer.distanceKm
+                valueBrl = offer.value, km = offer.distanceKm,
+                zonePickup = ZoneCell.encode(offer.pickupLat, offer.pickupLng),
+                zoneDropoff = ZoneCell.encode(offer.dropoffLat, offer.dropoffLng)
+            )
+        )
+    }
+
+    // ------------- schema propensity (§6.1): leituras, vereditos, desfechos -------------
+
+    /** Elos de veredito já exibidos / já com desfecho nesta vida do processo. */
+    private val shownVerdictLinks = HashSet<String>()
+    private val outcomeVerdictLinks = HashSet<String>()
+
+    /**
+     * Leitura de oferta ADMITIDA no pool, com timestamp e células de coleta e
+     * entrega (§6.1 item 1): junto das descartadas e expiradas, fecha o rastro
+     * completo das leituras — inclusive as que o juiz nunca promoveu a combo.
+     * A chave de throttle é local (nunca sai do aparelho) e segura repetições
+     * da mesma leitura por 10 min.
+     */
+    fun recordOfferObserved(offer: ScreenPoolOffer) {
+        val e = TechDiaryEvent(
+            newId(), now(), TechDiaryCodes.OFFER_OBSERVED,
+            app = offer.packageName,
+            valueBrl = offer.value, km = offer.distanceKm,
+            zonePickup = ZoneCell.encode(offer.pickupLat, offer.pickupLng),
+            zoneDropoff = ZoneCell.encode(offer.dropoffLat, offer.dropoffLng)
+        )
+        if (core.recordThrottled(
+                e, 10 * 60_000L,
+                keyOverride = "offer_observed|${offer.packageName}|${offer.restaurantName}|${offer.value}|${e.zonePickup}|${e.zoneDropoff}"
+            )
+        ) afterRecord()
+    }
+
+    /** Oferta que saiu do pool pela retenção (expirou sem virar combo nem aceite). */
+    fun recordOfferExpired(offer: ScreenPoolOffer) {
+        val e = TechDiaryEvent(
+            newId(), now(), TechDiaryCodes.OFFER_EXPIRED,
+            app = offer.packageName,
+            valueBrl = offer.value, km = offer.distanceKm,
+            zonePickup = ZoneCell.encode(offer.pickupLat, offer.pickupLng),
+            zoneDropoff = ZoneCell.encode(offer.dropoffLat, offer.dropoffLng)
+        )
+        if (core.recordThrottled(
+                e, 10 * 60_000L,
+                keyOverride = "offer_expired|${offer.packageName}|${offer.restaurantName}|${offer.value}|${e.zonePickup}|${e.zoneDropoff}"
+            )
+        ) afterRecord()
+    }
+
+    /**
+     * Conselho EXIBIDO (§6.1 itens 2 e 3): o alerta proativo de mesclagem saiu
+     * (voz + notificação). O evento carrega a propensity da decisão (score do
+     * juiz normalizado), a margem calculada (lucro líquido previsto), os
+     * limiares em vigor (detail) e o valor/km PREVISTOS — a metade "previsto"
+     * do par previsto x realizado. Id determinístico: um exibido por combo,
+     * com dedupe do servidor por id mesmo se o lote for reenviado.
+     */
+    fun recordVerdictShown(combo: MergedDeliveryCombo) {
+        val link = DiaryLinkId.forCombo(combo.id)
+        synchronized(shownVerdictLinks) { if (!shownVerdictLinks.add(link)) return }
+        add(
+            TechDiaryEvent(
+                id = DiaryLinkId.shownEventId(link),
+                tsMs = now(),
+                code = TechDiaryCodes.VERDICT_SHOWN,
+                app = combo.primaryOffer.packageName,
+                valueBrl = combo.totalGrossRevenue,
+                km = combo.combinedDistanceKm,
+                zonePickup = ZoneCell.encode(combo.secondaryOffer.pickupLat, combo.secondaryOffer.pickupLng),
+                zoneDropoff = ZoneCell.encode(combo.secondaryOffer.dropoffLat, combo.secondaryOffer.dropoffLng),
+                propensity = JudgePropensity.propensityFromScore(combo.optimizationScore.toDouble()),
+                marginBrl = combo.netProfit,
+                detail = JudgePropensity.detail(combo.slaSafetyScore),
+                refId = link
+            )
+        )
+    }
+
+    /** O conselho [link] chegou a ser exibido? (memória do processo ou fila persistida). */
+    fun wasVerdictShown(link: String): Boolean {
+        synchronized(shownVerdictLinks) { if (link in shownVerdictLinks) return true }
+        val shownId = DiaryLinkId.shownEventId(link)
+        return core.snapshot().any { it.id == shownId }
+    }
+
+    /**
+     * Desfecho observável do conselho exibido (§6.1 item 3): aceite confirmado
+     * pela coreografia, ignorado, expirado, oferta encerrada, substituído ou
+     * cancelado — ligado ao exibido pelo mesmo ref_id. Sem exibido, não há
+     * desfecho (conselho que nunca foi exibido fica fora deste rastro).
+     */
+    fun recordVerdictOutcome(link: String, outcomeCode: String) {
+        if (!wasVerdictShown(link)) return
+        synchronized(outcomeVerdictLinks) { if (!outcomeVerdictLinks.add(link)) return }
+        add(
+            TechDiaryEvent(
+                newId(), now(), TechDiaryCodes.VERDICT_OUTCOME,
+                reason = outcomeCode, refId = link
             )
         )
     }

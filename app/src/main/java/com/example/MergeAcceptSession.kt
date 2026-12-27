@@ -80,12 +80,25 @@ object MergeAcceptSession {
         openRouteOnConfirm: Boolean,
         nowMs: Long = System.currentTimeMillis()
     ): MergeBeginDecision {
+        val previous = readPending(context)
         val decision = MergeAcceptRules.beginDecision(
             hasActiveConfirmedMerge = hasActiveConfirmedMerge(context, nowMs),
-            current = readPending(context),
+            current = previous,
             nowMs = nowMs
         )
         if (decision == MergeBeginDecision.BLOCKED_TWO_ROUTES) return decision
+        if (decision == MergeBeginDecision.SUPERSEDE) {
+            // Diário (§6.1): a espera substituída morre sem desfecho de UI, mas
+            // o conselho exibido dela ganha o desfecho "substituido" no rastro.
+            val old = previous
+            if (old != null && old.comboId.isNotBlank() && old.comboId != combo.id) {
+                try {
+                    TechDiary.recordVerdictOutcome(
+                        DiaryLinkId.forCombo(old.comboId), TechDiaryCodes.OUTCOME_SUPERSEDED
+                    )
+                } catch (_: Throwable) {}
+            }
+        }
         val targetPkg = combo.secondaryOffer.packageName
         val baseline = synchronized(lastRouteStopsByPackage) {
             lastRouteStopsByPackage[targetPkg] ?: emptySet()
@@ -162,6 +175,13 @@ object MergeAcceptSession {
     fun cancelPending(context: Context, comboId: String) {
         val current = readPending(context) ?: return
         if (current.comboId != comboId) return
+        // Diário (§6.1): na UI a espera morre em silêncio; no rastro, é o
+        // desfecho "ignorado" do conselho exibido.
+        try {
+            TechDiary.recordVerdictOutcome(
+                DiaryLinkId.forCombo(comboId), TechDiaryCodes.OUTCOME_IGNORED
+            )
+        } catch (_: Throwable) {}
         clearPending(context)
     }
 
@@ -257,6 +277,22 @@ object MergeAcceptSession {
             .putString(KEY_OUTCOME_REASON, reason?.name ?: "")
             .putBoolean(KEY_OUTCOME_CONSUMED, false)
             .apply()
+        // Diário (§6.1): o desfecho da coreografia é o "resultado" do conselho
+        // exibido — aceite confirmado, expiração, oferta encerrada etc. ligados
+        // ao evento verdict_shown pelo ref_id derivado do id do combo.
+        try {
+            val comboId = prefs(context).getString(KEY_COMBO_ID, "") ?: ""
+            if (comboId.isNotBlank()) {
+                val outcomeCode = when {
+                    confirmed -> TechDiaryCodes.OUTCOME_ACCEPTED
+                    reason == MergeAcceptFailReason.TIMEOUT -> TechDiaryCodes.OUTCOME_EXPIRED
+                    reason == MergeAcceptFailReason.TARGET_ROUTE_ENDED -> TechDiaryCodes.OUTCOME_OFFER_ENDED
+                    reason == MergeAcceptFailReason.SUPERSEDED -> TechDiaryCodes.OUTCOME_SUPERSEDED
+                    else -> TechDiaryCodes.OUTCOME_CANCELLED
+                }
+                TechDiary.recordVerdictOutcome(DiaryLinkId.forCombo(comboId), outcomeCode)
+            }
+        } catch (_: Throwable) {}
     }
 
     private fun clearPending(context: Context) {
