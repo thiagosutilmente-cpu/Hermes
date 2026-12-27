@@ -175,6 +175,12 @@ class JarvisAccessibilityService : AccessibilityService() {
             try {
                 TechDiary.recordListScreen(packageName, listGate.kind!!.name)
                 val listResult = ListScreenRead99.extract(buildTextTree(rootNode), listGate.kind!!, packageName, appName)
+                // R1 (3.2.5): registra QUAL modo de extração casou (filhos x mesclado).
+                listResult.cardModes.distinct().forEach { mode ->
+                    try { TechDiary.recordListCardMode(packageName, mode.diaryMarker) } catch (_: Throwable) {}
+                }
+                // Saúde do Radar: ofertas de lista que apareceram na tela.
+                try { RadarDailyStats.recordListOffers(packageName, listResult.mergeable, listResult.observed) } catch (_: Throwable) {}
                 if (listResult.mergeable.isNotEmpty()) {
                     DeepOrderPoolMergingEngine.getInstance(applicationContext).ingestPoolOffers(appName, listResult.mergeable)
                 }
@@ -201,6 +207,7 @@ class JarvisAccessibilityService : AccessibilityService() {
                     // Havia cartões candidatos na 99, mas o portão positivo de lista NÃO casou:
                     // tela não identificada (diário técnico, só código do motivo).
                     try { TechDiary.recordScreenNotIdentified(packageName, TechDiaryCodes.REASON_CARDS_WITHOUT_GATE) } catch (_: Throwable) {}
+                    try { RadarDailyStats.recordScreenNotIdentified(packageName) } catch (_: Throwable) {}
                 }
             }
         } catch (e: Exception) {
@@ -248,11 +255,14 @@ class JarvisAccessibilityService : AccessibilityService() {
             val realDistance = if (extractedDistanceKm > 0.0) extractedDistanceKm else 0.0
             val fingerprint = "${packageName}_${(extractedValue * 100).toInt()}_${(realDistance * 10).toInt()}"
             if (isDuplicateScreenOffer(fingerprint)) return
+            // Saúde do Radar: oferta individual que apareceu na tela.
+            try { RadarDailyStats.recordIndividualOffer(packageName, fingerprint) } catch (_: Throwable) {}
             try { CalibrationTelemetry.record(CalibrationEvent("offer_detected", packageName, extractedValue, realDistance, null)) } catch (_: Throwable) {}
             try {
                 if (NonOfferScreenFilter.offerMarker(packageName, textNodes) == null) {
                     // Oferta anunciada sem marcador positivo conhecido: tela não identificada.
                     TechDiary.recordScreenNotIdentified(packageName, TechDiaryCodes.REASON_NO_POSITIVE_MARKER)
+                    try { RadarDailyStats.recordScreenNotIdentified(packageName) } catch (_: Throwable) {}
                 }
             } catch (_: Throwable) {}
 

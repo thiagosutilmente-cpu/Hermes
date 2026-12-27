@@ -26,6 +26,10 @@ object TechDiaryCodes {
     const val OFFER_DISCARDED = "offer_discarded"
     const val APP_ERROR = "app_error"
     const val APP_STARTED = "app_started"
+    // Build 3.2.5: modo do cartão de lista (R1) e ciclo de vida das regras remotas.
+    const val LIST_CARD_MODE = "list_card_mode"
+    const val READER_RULES_APPLIED = "reader_rules_applied"
+    const val READER_RULES_REJECTED = "reader_rules_rejected"
 
     // Motivos de descarte de oferta (códigos, nunca texto livre).
     const val REASON_PICKUP_NOT_FULL = "coleta_sem_endereco_completo"
@@ -35,6 +39,9 @@ object TechDiaryCodes {
     const val REASON_INVALID_COORDS = "coordenada_resolvida_invalida"
     const val REASON_NO_POSITIVE_MARKER = "sem_marcador_positivo"
     const val REASON_CARDS_WITHOUT_GATE = "cartoes_sem_portao"
+    // Motivos de rejeição de regra remota (3.2.5).
+    const val REASON_RULES_SCHEMA = "esquema_invalido"
+    const val REASON_RULES_RESPONSE = "resposta_invalida"
 }
 
 data class TechDiaryEvent(

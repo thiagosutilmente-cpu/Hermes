@@ -28,6 +28,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.merge.ListObservation
+import com.example.merge.ListScreenRead99
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -121,8 +122,34 @@ object TechDiary {
     }
 
     fun recordListScreen(packageName: String, kindName: String) {
+        // O marcador carrega TAMBÉM a versão da regra em uso nesta leitura
+        // (3.2.5): é assim que o campo diz qual regra leu cada tela.
         throttled(
-            TechDiaryEvent(newId(), now(), TechDiaryCodes.LIST_SCREEN_IDENTIFIED, app = packageName, marker = kindName)
+            TechDiaryEvent(
+                newId(), now(), TechDiaryCodes.LIST_SCREEN_IDENTIFIED,
+                app = packageName, marker = "$kindName ${ListScreenRead99.activeRulesVersion()}"
+            )
+        )
+    }
+
+    /** R1: qual modo de extração casou nesta leitura (filhos separados x nó mesclado). */
+    fun recordListCardMode(packageName: String, modeMarker: String) {
+        throttled(
+            TechDiaryEvent(newId(), now(), TechDiaryCodes.LIST_CARD_MODE, app = packageName, marker = modeMarker),
+            windowMs = 5_000
+        )
+    }
+
+    /** Regra remota aplicada (ou "embutida", no kill switch/fallback). */
+    fun recordRulesApplied(versionMarker: String) {
+        add(TechDiaryEvent(newId(), now(), TechDiaryCodes.READER_RULES_APPLIED, marker = versionMarker))
+    }
+
+    /** Documento de regra remota rejeitado (só o motivo em código). */
+    fun recordRulesRejected(reasonCode: String) {
+        throttled(
+            TechDiaryEvent(newId(), now(), TechDiaryCodes.READER_RULES_REJECTED, reason = reasonCode),
+            windowMs = 60_000
         )
     }
 

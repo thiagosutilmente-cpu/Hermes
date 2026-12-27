@@ -24,6 +24,18 @@ import java.util.Locale
  *   Com coleta E entrega completas no cartão (variante 99), nasce Nível M e segue o
  *   caminho normal do pool (geocodificação da Fase 1 julga no fim).
  *
+ * Build 3.2.5 — duas evoluções:
+ * - REGRAS COMO DADOS: o leitor é parametrizado por [ListReadRules] (embutidas
+ *   list99-v1 ou remotas validadas pelo [ReaderRulesCodec]); corrigir layout da
+ *   99 não exige mais APK novo. Ver ReaderRules.kt.
+ * - MODO DUPLO de extração (pesquisa de certeza, risco R1): ninguém fora da DiDi
+ *   sabe o framework da tela "Solicitações" — o cartão pode chegar como
+ *   contêiner com filhos por campo (modo FILHOS_SEPARADOS) OU como um nó único
+ *   de texto mesclado (modo NO_MESCLADO, padrão Flutter/RN/Compose com
+ *   MergeSemantics). O extrator suporta os dois e registra QUAL casou
+ *   ([ListExtractionResult.cardModes] -> diário técnico). Nenhum dos dois =>
+ *   silêncio, como hoje.
+ *
  * Funções puras sobre textos/árvore de textos: sem Android, sem toque, sem gesto.
  * Leitura passiva apenas — `canPerformGestures=false` intocado.
  */
@@ -55,6 +67,16 @@ enum class ListScreenKind { CLASSIC_99, VARIANT_99 }
 
 enum class ListOfferLevel { V, M }
 
+/**
+ * Como o cartão chegou na árvore (R1): filhos separados por campo ou um nó
+ * único com o texto do cartão inteiro mesclado. [diaryMarker] é o código que
+ * vai ao diário técnico — é o primeiro fato de calibração do campo.
+ */
+enum class CardMode(val diaryMarker: String) {
+    SEPARATE_CHILDREN("filhos_separados"),
+    MERGED_NODE("no_mesclado")
+}
+
 /** Resultado do portão S2. kind == null => NÃO é tela de lista (via de lista em silêncio). */
 data class ListScreenGate(
     val kind: ListScreenKind?,
@@ -75,6 +97,7 @@ data class ListObservation(
     val distanceKm: Double,
     val dropoffAddress: String?,
     val screenKind: ListScreenKind,
+    val mode: CardMode = CardMode.SEPARATE_CHILDREN,
     val label: String = LABEL,
     val timestamp: Long = System.currentTimeMillis()
 ) {
@@ -87,7 +110,9 @@ data class ListObservation(
 
 data class ListExtractionResult(
     val mergeable: List<ScreenPoolOffer>,
-    val observed: List<ListObservation>
+    val observed: List<ListObservation>,
+    /** Modo de leitura de cada cartão parseado (mesma ordem de processamento). */
+    val cardModes: List<CardMode> = emptyList()
 )
 
 /**
@@ -137,38 +162,40 @@ object ListObservationPool {
 }
 
 /**
- * Regras da 99 para telas de lista — versionadas (padrão da E2/Rappi):
- * qualquer mudança de layout do app pede revisão desta versão, nunca chute silencioso.
+ * O leitor de listas propriamente dito, dirigido por [rules] (dados).
+ * Instâncias são imutáveis e trocáveis a quente pela fachada [ListScreenRead99].
  */
-object ListScreenRead99 {
+class ListScreenReader(val rules: ListReadRules) {
 
-    const val RULES_VERSION = "list99-v1"
+    private val valueRegex = Regex(rules.valuePattern)
+    private val kmRegex = Regex(rules.kmPattern)
+    private val metersRegex = Regex(rules.metersPattern)
+    private val bonusRegexes = rules.bonusPatterns.map { Regex(it) }
 
-    /** Teto de textos por cartão: acima disso o "cartão" provavelmente engoliu a lista inteira. */
-    private const val MAX_CARD_TEXTS = 30
-
-    private val ANCHORS = listOf("aceitar este pedido", "pegar pedido", "aceitar pedido")
-    private const val CLASSIC_ANCHOR = "aceitar este pedido"
-
-    private val VALUE_REGEX = Regex(
-        """(?:r\$|brl)\s*([0-9]{1,3}(?:\.[0-9]{3})*(?:,[0-9]{1,2})?|[0-9]+(?:[.,][0-9]{1,2})?)"""
+    private val streetStartRegex = Regex(
+        "^(" + rules.streetTypes.joinToString("|") { Regex.escape(it) } + ")\\b",
+        RegexOption.IGNORE_CASE
     )
-    private val KM_REGEX = Regex("""([0-9]+[.,]?[0-9]*)\s*(?:km|quilometros)""")
-    private val METERS_REGEX = Regex("""([0-9]+)\s*(?:m|metros)(?!\w)""")
-
-    // Bônus discriminado no cartão: "inclui R$ 3,00 de bônus" / "bônus de R$ 20".
-    private val BONUS_REGEXES = listOf(
-        Regex("""inclui\s+r\$\s*([0-9]{1,3}(?:\.[0-9]{3})*(?:,[0-9]{1,2})?|[0-9]+(?:[.,][0-9]{1,2})?)\s*de\s+bonus"""),
-        Regex("""bonus\s+de\s+r\$\s*([0-9]{1,3}(?:\.[0-9]{3})*(?:,[0-9]{1,2})?|[0-9]+(?:[.,][0-9]{1,2})?)""")
+    private val streetSpanRegex = Regex(
+        "(" + rules.streetTypes.joinToString("|") { Regex.escape(it) } + ")\\b",
+        RegexOption.IGNORE_CASE
     )
+    private val numberAfterCommaRegex = Regex(rules.numberAfterCommaPattern)
+    private val numberAtEndRegex = Regex(rules.numberAtEndPattern)
+    private val notAddressRegex = Regex(rules.notAddressPattern, RegexOption.IGNORE_CASE)
 
-    private val NAME_KEYWORDS = listOf(
-        "Restaurante", "Lanches", "Burger", "Shopping", "Pizzaria", "Mercado",
-        "Pão de Açúcar", "Carrefour", "Farmácia", "Farmacia", "Drogaria", "Drogasil",
-        "Raia", "Lalamove", "Flash", "Encomenda", "Passageiro", "Outback", "Madero", "Habib"
-    )
-
-    private val NON_NAME_NORM = setOf("solicitacoes", "corridas", "entregas", "entrega food", "99food")
+    /**
+     * Juiz de endereço completo parametrizado pelas regras — réplica fiel de
+     * [BrazilianStreetAddress.isFullAddress] quando as regras são a list99-v1
+     * (a equivalência é provada por teste, incluindo cada tipo de logradouro).
+     */
+    fun isFullAddress(raw: String): Boolean {
+        val t = raw.trim()
+        if (t.length !in rules.addressMinLength..rules.addressMaxLength) return false
+        if (notAddressRegex.containsMatchIn(t)) return false
+        if (!streetStartRegex.containsMatchIn(t)) return false
+        return numberAfterCommaRegex.containsMatchIn(t) || numberAtEndRegex.containsMatchIn(t)
+    }
 
     // ------------------------------------------------------------------
     // S2 — Portão positivo de tela (99)
@@ -184,22 +211,26 @@ object ListScreenRead99 {
         val blob = norm.joinToString(" ")
         val offerHit = NonOfferScreenFilter.offerMarker(packageName, texts)
 
-        // Variante em teste (adendo da spec): âncora "Pegar pedido"/"Aceitar pedido" +
+        // Variante em teste (adendo da spec): âncora da variante +
         // coleta e entrega endereçadas visíveis na mesma janela (o recorte por cartão
         // confirma na extração S4; sem cartão confirmado, nada nasce).
-        val variantAnchor = norm.firstOrNull { it.contains("pegar pedido") || it.contains("aceitar pedido") }
-        val fullAddresses = texts.count { BrazilianStreetAddress.isFullAddress(it) }
-        if (variantAnchor != null && fullAddresses >= 2) {
+        // No modo mesclado (R1), os endereços moram DENTRO do texto do cartão:
+        // a contagem soma os trechos endereçados recortáveis de cada texto.
+        val variantAnchor = norm.firstOrNull { t -> rules.gateVariantAnchors.any { t.contains(it) } }
+        val fullAddresses = texts.sumOf { t ->
+            if (isFullAddress(t)) 1 else extractAddressSpans(t).size
+        }
+        if (variantAnchor != null && fullAddresses >= rules.variantMinFullAddresses) {
             return ListScreenGate(ListScreenKind.VARIANT_99, variantAnchor)
         }
 
         // Lista clássica "Solicitações": cabeçalho + aba Entregas + (âncora do cartão ou selo).
-        val hasHeader = blob.contains("solicitacoes") && norm.any { it == "entregas" }
-        val hasClassicAnchor = norm.any { it.contains(CLASSIC_ANCHOR) }
+        val hasHeader = blob.contains(rules.gateHeaderMarker) && norm.any { it == rules.gateTabMarker }
+        val hasClassicAnchor = norm.any { it.contains(rules.gateClassicAnchor) }
         if (hasHeader && (hasClassicAnchor || offerHit != null)) {
             return ListScreenGate(
                 ListScreenKind.CLASSIC_99,
-                if (hasClassicAnchor) CLASSIC_ANCHOR else offerHit
+                if (hasClassicAnchor) rules.gateClassicAnchor else offerHit
             )
         }
 
@@ -207,7 +238,7 @@ object ListScreenRead99 {
     }
 
     // ------------------------------------------------------------------
-    // S4 — Extração ancorada por cartão
+    // S4 — Extração ancorada por cartão, em MODO DUPLO (R1)
     // ------------------------------------------------------------------
     fun extract(
         root: TextTreeNode,
@@ -215,28 +246,60 @@ object ListScreenRead99 {
         packageName: String,
         appName: String
     ): ListExtractionResult {
+        // ---- Modo B (NO_MESCLADO): nó único com o texto do cartão inteiro. ----
+        // É terminal: se o nó é um cartão mesclado, seus filhos (se houver) são
+        // parte dele — não viram cartões separados nem alimentam o modo A.
+        val mergedNodes = ArrayList<TextTreeNode>()
+        val mergedSet = IdentityHashMap<TextTreeNode, Boolean>()
+        val mergedAncestors = IdentityHashMap<TextTreeNode, Boolean>()
+
+        fun isMergedCard(node: TextTreeNode): Boolean {
+            val t = node.text ?: return false
+            val n = norm(t)
+            if (rules.anchors.none { n.contains(it) }) return false
+            if (!valueRegex.containsMatchIn(n)) return false
+            if (!kmRegex.containsMatchIn(n) && !metersRegex.containsMatchIn(n)) return false
+            return true
+        }
+
+        fun walkMerged(node: TextTreeNode, ancestors: List<TextTreeNode>) {
+            if (isMergedCard(node)) {
+                mergedNodes.add(node)
+                mergedSet[node] = true
+                ancestors.forEach { mergedAncestors[it] = true }
+                return
+            }
+            for (ch in node.children) walkMerged(ch, ancestors + node)
+        }
+        walkMerged(root, emptyList())
+
+        // ---- Modo A (FILHOS_SEPARADOS): contêiner por cartão, como na v1. ----
         val containers = ArrayList<TextTreeNode>()
         val seenContainers = IdentityHashMap<TextTreeNode, Boolean>()
 
         fun isAnchor(node: TextTreeNode): Boolean {
             val t = node.text?.let { norm(it) } ?: return false
-            return ANCHORS.any { t.contains(it) }
+            return rules.anchors.any { t.contains(it) }
         }
 
         fun countAnchors(node: TextTreeNode): Int {
+            if (mergedSet.containsKey(node)) return 0
             var c = if (isAnchor(node)) 1 else 0
             for (ch in node.children) c += countAnchors(ch)
             return c
         }
 
         fun walk(node: TextTreeNode, ancestors: List<TextTreeNode>) {
+            if (mergedSet.containsKey(node)) return
             if (isAnchor(node)) {
                 // Sobe do nó-âncora até o maior ancestral que ainda é SÓ deste cartão:
-                // para ao encontrar outro cartão (2ª âncora) ou ao estourar o teto de textos.
+                // para ao encontrar outro cartão (2ª âncora), ao estourar o teto de
+                // textos ou ao encostar num ancestral que contém cartão mesclado.
                 var container = node
                 for (anc in ancestors.asReversed()) {
+                    if (mergedAncestors.containsKey(anc)) break
                     if (countAnchors(anc) > 1) break
-                    if (anc.countTexts() > MAX_CARD_TEXTS) break
+                    if (anc.countTexts() > rules.maxCardTexts) break
                     container = anc
                 }
                 if (!seenContainers.containsKey(container)) {
@@ -250,8 +313,18 @@ object ListScreenRead99 {
 
         val mergeable = ArrayList<ScreenPoolOffer>()
         val observed = ArrayList<ListObservation>()
+        val modes = ArrayList<CardMode>()
         for (card in containers) {
             val parsed = parseCard(card.flattenTexts(), kind, packageName, appName) ?: continue
+            modes.add(CardMode.SEPARATE_CHILDREN)
+            when (parsed.level) {
+                ListOfferLevel.M -> mergeable.add(parsed.offer!!)
+                ListOfferLevel.V -> observed.add(parsed.observation!!)
+            }
+        }
+        for (node in mergedNodes) {
+            val parsed = parseMergedCard(node.text ?: continue, kind, packageName, appName) ?: continue
+            modes.add(CardMode.MERGED_NODE)
             when (parsed.level) {
                 ListOfferLevel.M -> mergeable.add(parsed.offer!!)
                 ListOfferLevel.V -> observed.add(parsed.observation!!)
@@ -259,7 +332,8 @@ object ListScreenRead99 {
         }
         return ListExtractionResult(
             mergeable = mergeable.distinctBy { "${it.restaurantName}_${it.value}_${it.distanceKm}_${it.category.id}" },
-            observed = observed.distinctBy { it.key }
+            observed = observed.distinctBy { it.key },
+            cardModes = modes
         )
     }
 
@@ -269,6 +343,84 @@ object ListScreenRead99 {
         val observation: ListObservation?
     )
 
+    // ---- Valor: TODOS os R$ do cartão, menos os de bônus discriminado. ----
+    // Regra list99-v1 (value_pick = max_non_bonus): o valor da oferta é o MAIOR
+    // R$ que não seja bônus discriminado (nos prints reais da 99 o total é o
+    // primeiro e maior R$ do cartão; o bônus nunca pode virar valor).
+    private fun pickValueCents(normTexts: List<String>): Long? {
+        val bonusCents = HashSet<Long>()
+        for (t in normTexts) {
+            for (rx in bonusRegexes) {
+                for (m in rx.findAll(t)) parseAmount(m.groupValues[1])?.let { bonusCents.add(toCents(it)) }
+            }
+        }
+        val candidateCents = ArrayList<Long>()
+        for (t in normTexts) {
+            for (m in valueRegex.findAll(t)) {
+                parseAmount(m.groupValues[1])?.let { candidateCents.add(toCents(it)) }
+            }
+        }
+        val valueCents = candidateCents.filter { it !in bonusCents }.maxOrNull() ?: return null
+        return if (valueCents > 0) valueCents else null
+    }
+
+    // ---- Distância: a do MESMO cartão; ambígua sem rótulo "total" => inválida. ----
+    private fun pickDistanceKm(normTexts: List<String>): Double? {
+        val kmValues = ArrayList<Pair<Double, String>>()
+        for (t in normTexts) {
+            for (m in kmRegex.findAll(t)) {
+                m.groupValues[1].replace(',', '.').toDoubleOrNull()?.let { kmValues.add(it to t) }
+            }
+        }
+        val distanceKm: Double = if (kmValues.isNotEmpty()) {
+            val distinct = kmValues.map { round2(it.first) }.distinct()
+            when {
+                distinct.size == 1 -> distinct[0]
+                else -> {
+                    val labeled = kmValues.filter { it.second.contains(rules.distanceTotalLabel) }
+                        .map { round2(it.first) }.distinct()
+                    if (labeled.size == 1) labeled[0] else return null
+                }
+            }
+        } else {
+            val meterValues = ArrayList<Double>()
+            for (t in normTexts) {
+                for (m in metersRegex.findAll(t)) {
+                    m.groupValues[1].toDoubleOrNull()?.let { meterValues.add(it / 1000.0) }
+                }
+            }
+            val distinct = meterValues.map { round2(it) }.distinct()
+            if (distinct.size == 1) distinct[0] else return null
+        }
+        return if (distanceKm > 0.0) distanceKm else null
+    }
+
+    /** Monta o Nível V (observação rotulada) — o Nível M é montado por cada modo. */
+    private fun observedParsed(
+        name: String,
+        addresses: List<String>,
+        value: Double,
+        distanceKm: Double,
+        kind: ListScreenKind,
+        packageName: String,
+        appName: String,
+        mode: CardMode
+    ): ParsedCard = ParsedCard(
+        level = ListOfferLevel.V,
+        offer = null,
+        observation = ListObservation(
+            appName = appName,
+            packageName = packageName,
+            restaurantName = name,
+            value = value,
+            distanceKm = distanceKm,
+            dropoffAddress = addresses.firstOrNull(),
+            screenKind = kind,
+            mode = mode
+        )
+    )
+
+    /** Modo A: cartão = contêiner com textos por campo (flatten já feito pelo chamador interno). */
     private fun parseCard(
         cardTexts: List<String>,
         kind: ListScreenKind,
@@ -278,66 +430,21 @@ object ListScreenRead99 {
         if (cardTexts.isEmpty()) return null
         val normTexts = cardTexts.map { norm(it) }
 
-        // ---- Valor: TODOS os R$ do cartão, menos os de bônus discriminado. ----
-        val bonusCents = HashSet<Long>()
-        for (t in normTexts) {
-            for (rx in BONUS_REGEXES) {
-                for (m in rx.findAll(t)) parseAmount(m.groupValues[1])?.let { bonusCents.add(toCents(it)) }
-            }
-        }
-        val candidateCents = ArrayList<Long>()
-        for (t in normTexts) {
-            for (m in VALUE_REGEX.findAll(t)) {
-                parseAmount(m.groupValues[1])?.let { candidateCents.add(toCents(it)) }
-            }
-        }
-        // Regra list99-v1: o valor da oferta é o MAIOR R$ do cartão que não seja bônus
-        // discriminado (nos prints reais da 99 o total é o primeiro e maior R$ do cartão;
-        // o bônus vem discriminado à parte e nunca pode virar valor).
-        val valueCents = candidateCents.filter { it !in bonusCents }.maxOrNull() ?: return null
+        val valueCents = pickValueCents(normTexts) ?: return null
         val value = valueCents / 100.0
-        if (value <= 0.0) return null
+        val distanceKm = pickDistanceKm(normTexts) ?: return null
 
-        // ---- Distância: a do MESMO cartão; ambígua sem rótulo "total" => cartão inválido. ----
-        val kmValues = ArrayList<Pair<Double, String>>()
-        for (t in normTexts) {
-            for (m in KM_REGEX.findAll(t)) {
-                m.groupValues[1].replace(',', '.').toDoubleOrNull()?.let { kmValues.add(it to t) }
-            }
-        }
-        val distanceKm: Double = if (kmValues.isNotEmpty()) {
-            val distinct = kmValues.map { round2(it.first) }.distinct()
-            when {
-                distinct.size == 1 -> distinct[0]
-                else -> {
-                    val labeled = kmValues.filter { it.second.contains("total") }
-                        .map { round2(it.first) }.distinct()
-                    if (labeled.size == 1) labeled[0] else return null
-                }
-            }
-        } else {
-            val meterValues = ArrayList<Double>()
-            for (t in normTexts) {
-                for (m in METERS_REGEX.findAll(t)) {
-                    m.groupValues[1].toDoubleOrNull()?.let { meterValues.add(it / 1000.0) }
-                }
-            }
-            val distinct = meterValues.map { round2(it) }.distinct()
-            if (distinct.size == 1) distinct[0] else return null
-        }
-        if (distanceKm <= 0.0) return null
-
-        // ---- Endereços: o juiz final é o BrazilianStreetAddress.isFullAddress. ----
-        val addresses = cardTexts.filter { BrazilianStreetAddress.isFullAddress(it) }.distinct()
+        // Endereços: o juiz final é o isFullAddress (das regras ativas).
+        val addresses = cardTexts.filter { isFullAddress(it) }.distinct()
         val name = extractName(cardTexts, normTexts)
         val anchorText = cardTexts.firstOrNull { raw ->
             val n = norm(raw)
-            ANCHORS.any { n.contains(it) }
+            rules.anchors.any { n.contains(it) }
         } ?: "Aceitar"
 
         return if (addresses.size >= 2) {
-            // Coleta endereçada no cartão (variante "Pegar pedido" ou cartão rico):
-            // convenção 99 já usada no InRouteAddressExtractor — coleta antes da entrega.
+            // Mantém o contexto completo do cartão na classificação de categoria,
+            // como na v1 (extraContext = textos do cartão).
             val category = OfferCategoryClassifier.classify(
                 packageName = packageName,
                 appName = appName,
@@ -361,32 +468,145 @@ object ListScreenRead99 {
                 observation = null
             )
         } else {
-            ParsedCard(
-                level = ListOfferLevel.V,
-                offer = null,
-                observation = ListObservation(
-                    appName = appName,
-                    packageName = packageName,
-                    restaurantName = name,
-                    value = value,
-                    distanceKm = distanceKm,
-                    dropoffAddress = addresses.firstOrNull(),
-                    screenKind = kind
-                )
+            observedParsed(
+                name = name,
+                addresses = addresses,
+                value = value,
+                distanceKm = distanceKm,
+                kind = kind,
+                packageName = packageName,
+                appName = appName,
+                mode = CardMode.SEPARATE_CHILDREN
             )
         }
     }
 
+    /** Modo B: cartão = UM nó com o texto inteiro mesclado (Flutter/RN/Compose). */
+    private fun parseMergedCard(
+        rawText: String,
+        kind: ListScreenKind,
+        packageName: String,
+        appName: String
+    ): ParsedCard? {
+        val normBlob = norm(rawText)
+        val valueCents = pickValueCents(listOf(normBlob)) ?: return null
+        val value = valueCents / 100.0
+        val distanceKm = pickDistanceKm(listOf(normBlob)) ?: return null
+
+        val addresses = extractAddressSpans(rawText)
+        val name = extractNameFromBlob(rawText)
+        val anchorText = findAnchorText(rawText) ?: "Aceitar"
+
+        return if (addresses.size >= 2) {
+            val category = OfferCategoryClassifier.classify(
+                packageName = packageName,
+                appName = appName,
+                restaurantOrTitle = name,
+                pickupAddress = addresses[0],
+                extraContext = rawText
+            )
+            ParsedCard(
+                level = ListOfferLevel.M,
+                offer = ScreenPoolOffer(
+                    appName = appName,
+                    packageName = packageName,
+                    restaurantName = name,
+                    pickupAddress = addresses[0],
+                    dropoffAddress = addresses[1],
+                    value = value,
+                    distanceKm = distanceKm,
+                    actionText = anchorText,
+                    category = category
+                ),
+                observation = null
+            )
+        } else {
+            observedParsed(
+                name = name,
+                addresses = addresses,
+                value = value,
+                distanceKm = distanceKm,
+                kind = kind,
+                packageName = packageName,
+                appName = appName,
+                mode = CardMode.MERGED_NODE
+            )
+        }
+    }
+
+    /**
+     * Recorta os endereços de dentro do texto mesclado: cada ocorrência de tipo
+     * de logradouro abre um trecho que vai até o próximo logradouro, até uma
+     * âncora ou até o fim — e o juiz [isFullAddress] decide o que presta.
+     */
+    private fun extractAddressSpans(rawBlob: String): List<String> {
+        val starts = streetSpanRegex.findAll(rawBlob).map { it.range.first }.toList()
+        if (starts.isEmpty()) return emptyList()
+        val anchorPositions = ArrayList<Int>()
+        for (a in rules.anchors) {
+            val rx = Regex(Regex.escape(a), RegexOption.IGNORE_CASE)
+            for (m in rx.findAll(rawBlob)) anchorPositions.add(m.range.first)
+        }
+        val spans = ArrayList<String>()
+        for ((idx, start) in starts.withIndex()) {
+            var end = rawBlob.length
+            if (idx + 1 < starts.size) end = minOf(end, starts[idx + 1])
+            for (ap in anchorPositions) if (ap > start) end = minOf(end, ap)
+            end = minOf(end, start + rules.addressMaxLength + 60)
+            if (end <= start) continue
+            val span = rawBlob.substring(start, end).trim().trim(',', ';', '•', '|').trim()
+            if (isFullAddress(span)) spans.add(span)
+        }
+        return spans.distinct()
+    }
+
+    /**
+     * Nome do estabelecimento no texto mesclado: heurística v1 — o trecho entre
+     * a distância e o primeiro endereço (é onde o nome mora nos cartões reais).
+     * Sem trecho aproveitável, cai no genérico: o nome alimenta exibição/dedup,
+     * NUNCA coordenada — errar o nome não inventa mesclagem.
+     */
+    private fun extractNameFromBlob(rawBlob: String): String {
+        val kmMatch = Regex(rules.kmPattern, RegexOption.IGNORE_CASE).find(rawBlob)
+            ?: Regex(rules.metersPattern, RegexOption.IGNORE_CASE).find(rawBlob)
+        val streetMatch = streetSpanRegex.find(rawBlob)
+        if (kmMatch != null && streetMatch != null && streetMatch.range.first > kmMatch.range.last) {
+            var segment = rawBlob.substring(kmMatch.range.last + 1, streetMatch.range.first)
+                .replace(Regex("[•|·;]"), " ")
+                .replace(Regex("\\s+"), " ")
+                .trim()
+                .trim('-', '—', ',')
+                .trim()
+            // Remove selos/cabeçalhos conhecidos do segmento.
+            for (marker in rules.nonNameMarkers) {
+                segment = segment.replace(marker, "", ignoreCase = true)
+                    .replace(Regex("\\s+"), " ").trim()
+            }
+            if (segment.length in 3..60 && !segment.contains("R$", ignoreCase = true)) {
+                return segment
+            }
+        }
+        return "Estabelecimento Parceiro"
+    }
+
+    private fun findAnchorText(rawText: String): String? {
+        for (a in rules.anchors) {
+            val m = Regex(Regex.escape(a), RegexOption.IGNORE_CASE).find(rawText)
+            if (m != null) return m.value
+        }
+        return null
+    }
+
     private fun extractName(cardTexts: List<String>, normTexts: List<String>): String {
-        cardTexts.firstOrNull { raw -> NAME_KEYWORDS.any { raw.contains(it, ignoreCase = true) } }
+        cardTexts.firstOrNull { raw -> rules.nameKeywords.any { raw.contains(it, ignoreCase = true) } }
             ?.let { return it }
         // Fallback: primeiro texto que não é valor/km/endereço/âncora/selo/cabeçalho.
         for ((raw, n) in cardTexts.zip(normTexts)) {
             if (raw.length !in 3..60) continue
-            if (n in NON_NAME_NORM) continue
+            if (n in rules.nonNameMarkers) continue
             if (n.contains("r$") || n.contains("km") || n.contains("bonus")) continue
-            if (ANCHORS.any { n.contains(it) }) continue
-            if (BrazilianStreetAddress.isFullAddress(raw)) continue
+            if (rules.anchors.any { n.contains(it) }) continue
+            if (isFullAddress(raw)) continue
             return raw
         }
         return "Estabelecimento Parceiro"
@@ -405,4 +625,50 @@ object ListScreenRead99 {
             .lowercase(Locale.ROOT)
             .replace(Regex("\\s+"), " ")
             .trim()
+}
+
+/**
+ * Fachada estável do leitor da 99 (assinaturas da v1 preservadas).
+ * Segura o [ListScreenReader] ATIVO: começa na regra embutida e pode ser
+ * trocado a quente por uma regra remota validada (ou de volta à embutida,
+ * no kill switch). Qualquer falha no caminho remoto = embutida, sempre.
+ */
+object ListScreenRead99 {
+
+    const val RULES_VERSION = ReaderRules.BUILTIN_VERSION
+
+    enum class Source { BUILTIN, REMOTE }
+
+    @Volatile
+    private var reader: ListScreenReader = ListScreenReader(ReaderRules.builtin99())
+
+    @Volatile
+    var source: Source = Source.BUILTIN
+        private set
+
+    fun activeRulesVersion(): String = reader.rules.version
+
+    /** Instala uma regra remota JÁ validada pelo codec. Revogada ou de outro app: recusa. */
+    fun installRemote(rules: ListReadRules): Boolean {
+        if (rules.app != "99" || rules.revoked) return false
+        reader = ListScreenReader(rules)
+        source = Source.REMOTE
+        return true
+    }
+
+    /** Kill switch / fallback: volta à regra embutida no APK. */
+    fun useBuiltin() {
+        reader = ListScreenReader(ReaderRules.builtin99())
+        source = Source.BUILTIN
+    }
+
+    fun classifyScreen(packageName: String, texts: List<String>): ListScreenGate =
+        reader.classifyScreen(packageName, texts)
+
+    fun extract(
+        root: TextTreeNode,
+        kind: ListScreenKind,
+        packageName: String,
+        appName: String
+    ): ListExtractionResult = reader.extract(root, kind, packageName, appName)
 }
