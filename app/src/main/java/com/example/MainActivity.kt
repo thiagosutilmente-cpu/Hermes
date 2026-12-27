@@ -153,6 +153,7 @@ class MainActivity : ComponentActivity() {
         // Ativação prioritária da caixa-preta de telemetria de crashes para a VPS
         GlobalCrashReporter.initialize(this)
         try { CalibrationTelemetry.start(this) } catch (_: Throwable) {}
+        try { TechDiary.start(this) } catch (_: Throwable) {}
 
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()

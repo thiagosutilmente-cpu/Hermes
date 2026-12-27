@@ -241,6 +241,11 @@ fun DeliveryProfileScreen(
                 }
             }
 
+            // 1.B SUPORTE: reportar problema com o retrato técnico do momento (só sob ação do usuário)
+            item {
+                ProblemReportButton()
+            }
+
             // 2. MÉTRICAS AGREGADAS DO HISTÓRICO DE DECISÕES
             item {
                 DecisionStatsDashboardCard(

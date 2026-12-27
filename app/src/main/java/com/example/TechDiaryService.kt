@@ -1,0 +1,442 @@
+package com.example
+
+import android.content.Context
+import android.content.Intent
+import android.content.SharedPreferences
+import android.net.Uri
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.widget.Toast
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.merge.ListObservation
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import java.io.File
+import java.util.UUID
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+
+/** Última tela lida: só memória, teto de textos/tamanho; nunca vai para disco. */
+object LastScreenReadHolder {
+    @Volatile
+    var current: LastScreenRead? = null
+        private set
+
+    fun update(packageName: String, appName: String, texts: List<String>) {
+        val capped = texts.take(120).map { it.take(200) }
+        current = LastScreenRead(packageName, appName, capped, System.currentTimeMillis())
+    }
+
+    fun clear() {
+        current = null
+    }
+}
+
+/**
+ * Diário técnico em operação: persiste o [TechDiaryCore] em arquivo privado do app
+ * (sobrevive a reinício, com rotação) e envia lotes ao backend quando há conta logada.
+ * Falha de rede NUNCA apaga evento local: o lote fica e tenta de novo depois.
+ * Todos os métodos de registro são seguros antes do [start] (ficam em memória).
+ */
+object TechDiary {
+    private const val BASE = "https://radar.coreclube333.com"
+    private const val FILE_NAME = "tech_diary.jsonl"
+    private const val PREFS = "tech_diary_prefs"
+    private const val K_LAST_SENT_ID = "last_sent_event_id"
+    private const val THROTTLE_MS = 30_000L
+
+    val core = TechDiaryCore()
+
+    private val executor = Executors.newSingleThreadScheduledExecutor { r ->
+        Thread(r, "tech-diary").apply { isDaemon = true }
+    }
+    private val http = OkHttpClient.Builder()
+        .connectTimeout(8, TimeUnit.SECONDS)
+        .readTimeout(8, TimeUnit.SECONDS)
+        .writeTimeout(8, TimeUnit.SECONDS)
+        .build()
+
+    @Volatile private var started = false
+    @Volatile private var flushScheduled = false
+    private lateinit var appCtx: Context
+    private lateinit var prefs: SharedPreferences
+    @Volatile private var appVersion: String = ""
+
+    fun start(context: Context) {
+        if (started) return
+        started = true
+        appCtx = context.applicationContext
+        prefs = appCtx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        appVersion = try {
+            appCtx.packageManager.getPackageInfo(appCtx.packageName, 0).versionName ?: ""
+        } catch (_: Exception) { "" }
+        try {
+            val f = File(appCtx.filesDir, FILE_NAME)
+            if (f.exists()) core.loadFrom(f.readText())
+        } catch (_: Exception) {}
+        installUncaughtHandler()
+        recordAppStarted()
+        scheduleFlush(2_000)
+    }
+
+    fun snapshot(limit: Int): List<TechDiaryEvent> = core.snapshot(limit)
+
+    // ------------------------- registros (hooks) -------------------------
+
+    fun recordAppStarted() {
+        add(TechDiaryEvent(newId(), now(), TechDiaryCodes.APP_STARTED, detail = appVersion.ifBlank { null }))
+    }
+
+    fun recordScreenExcluded(packageName: String, marker: String?) {
+        throttled(
+            TechDiaryEvent(newId(), now(), TechDiaryCodes.SCREEN_EXCLUDED, app = packageName, marker = marker)
+        )
+    }
+
+    fun recordScreenNotIdentified(packageName: String, reason: String) {
+        throttled(
+            TechDiaryEvent(newId(), now(), TechDiaryCodes.SCREEN_NOT_IDENTIFIED, app = packageName, reason = reason)
+        )
+    }
+
+    fun recordListScreen(packageName: String, kindName: String) {
+        throttled(
+            TechDiaryEvent(newId(), now(), TechDiaryCodes.LIST_SCREEN_IDENTIFIED, app = packageName, marker = kindName)
+        )
+    }
+
+    fun recordListObserved(obs: ListObservation) {
+        throttled(
+            TechDiaryEvent(
+                newId(), now(), TechDiaryCodes.LIST_OFFER_OBSERVED,
+                app = obs.packageName, marker = obs.screenKind.name,
+                valueBrl = obs.value, km = obs.distanceKm
+            ),
+            windowMs = 5_000
+        )
+    }
+
+    fun recordOfferDiscarded(offer: ScreenPoolOffer, reasonCode: String) {
+        throttled(
+            TechDiaryEvent(
+                newId(), now(), TechDiaryCodes.OFFER_DISCARDED,
+                app = offer.packageName, reason = reasonCode,
+                valueBrl = offer.value, km = offer.distanceKm
+            )
+        )
+    }
+
+    fun recordError(component: String, throwable: Throwable) {
+        try {
+            throttled(
+                TechDiaryEvent(
+                    newId(), now(), TechDiaryCodes.APP_ERROR,
+                    marker = component, detail = throwable.javaClass.name
+                ),
+                windowMs = 10_000
+            )
+        } catch (_: Throwable) {}
+    }
+
+    // ------------------------- núcleo -------------------------
+
+    private fun newId(): String = UUID.randomUUID().toString()
+    private fun now(): Long = System.currentTimeMillis()
+
+    private fun add(e: TechDiaryEvent) {
+        if (core.add(e)) afterRecord()
+    }
+
+    private fun throttled(e: TechDiaryEvent, windowMs: Long = THROTTLE_MS) {
+        if (core.recordThrottled(e, windowMs)) afterRecord()
+    }
+
+    private fun afterRecord() {
+        if (!started) return
+        persistAsync()
+        scheduleFlush(20_000)
+    }
+
+    private fun persistAsync() {
+        executor.execute { persistNow() }
+    }
+
+    private fun persistNow() {
+        if (!started) return
+        try {
+            val dir = appCtx.filesDir
+            val tmp = File(dir, "$FILE_NAME.tmp")
+            tmp.writeText(core.serialize())
+            tmp.renameTo(File(dir, FILE_NAME))
+        } catch (_: Exception) {}
+    }
+
+    private fun installUncaughtHandler() {
+        try {
+            val previous = Thread.getDefaultUncaughtExceptionHandler()
+            Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+                try {
+                    core.add(
+                        TechDiaryEvent(
+                            newId(), now(), TechDiaryCodes.APP_ERROR,
+                            marker = "uncaught", detail = error.javaClass.name
+                        )
+                    )
+                    persistNow()
+                } catch (_: Throwable) {}
+                previous?.uncaughtException(thread, error)
+            }
+        } catch (_: Throwable) {}
+    }
+
+    private fun scheduleFlush(delayMs: Long) {
+        if (!started || flushScheduled) return
+        flushScheduled = true
+        executor.schedule({ flushScheduled = false; flushNow() }, delayMs, TimeUnit.MILLISECONDS)
+    }
+
+    /** Envia os eventos ainda não confirmados pelo servidor. Sem token ou sem rede: ficam locais. */
+    private fun flushNow() {
+        if (!started) return
+        val token = try {
+            SubscriptionManager.getAuthToken()?.trim()?.takeIf { it.isNotEmpty() }
+        } catch (_: Throwable) { null } ?: return
+        val all = core.snapshot()
+        if (all.isEmpty()) return
+        val lastSentId = prefs.getString(K_LAST_SENT_ID, null)
+        val idx = if (lastSentId == null) -1 else all.indexOfFirst { it.id == lastSentId }
+        val pending = if (idx >= 0) all.drop(idx + 1) else all
+        if (pending.isEmpty()) return
+        val eventsJson = pending.mapNotNull { it.toJsonOrNull() }
+        if (eventsJson.isEmpty()) return
+        val body = "{" +
+            "\"app_version\":\"${TechDiaryEvent.esc(appVersion)}\"," +
+            "\"android_sdk\":${Build.VERSION.SDK_INT}," +
+            "\"android_release\":\"${TechDiaryEvent.esc(Build.VERSION.RELEASE ?: "")}\"," +
+            "\"events\":[${eventsJson.joinToString(",")}]" +
+            "}"
+        val code = try {
+            val req = Request.Builder()
+                .url("$BASE/api/v1/tech-diary/events")
+                .header("Authorization", "Bearer $token")
+                .post(body.toRequestBody("application/json; charset=utf-8".toMediaType()))
+                .build()
+            http.newCall(req).execute().use { it.code }
+        } catch (_: Exception) { null }
+        if (code != null && code in 200..299) {
+            prefs.edit().putString(K_LAST_SENT_ID, pending.last().id).apply()
+        }
+        // Qualquer falha: watermark não anda e o lote é tentado de novo — nada se perde.
+    }
+}
+
+/** Envio do relatório do usuário ao backend; devolve o ID criado no servidor. */
+object ProblemReportSender {
+    private const val BASE = "https://radar.coreclube333.com"
+    private val executor = Executors.newSingleThreadExecutor { r ->
+        Thread(r, "problem-report").apply { isDaemon = true }
+    }
+    private val http = OkHttpClient.Builder()
+        .connectTimeout(10, TimeUnit.SECONDS)
+        .readTimeout(10, TimeUnit.SECONDS)
+        .writeTimeout(10, TimeUnit.SECONDS)
+        .build()
+    private val mainHandler = Handler(Looper.getMainLooper())
+
+    fun send(packageJson: String, callback: (Result<Int>) -> Unit) {
+        executor.execute {
+            val result: Result<Int> = try {
+                val token = SubscriptionManager.getAuthToken()?.trim()?.takeIf { it.isNotEmpty() }
+                    ?: throw IllegalStateException("sem sessao")
+                val req = Request.Builder()
+                    .url("$BASE/api/v1/problem-reports")
+                    .header("Authorization", "Bearer $token")
+                    .post(packageJson.toRequestBody("application/json; charset=utf-8".toMediaType()))
+                    .build()
+                http.newCall(req).execute().use { resp ->
+                    val bodyText = resp.body?.string() ?: ""
+                    if (resp.code !in 200..299) throw IllegalStateException("http_${resp.code}")
+                    val id = Regex("\"id\"\\s*:\\s*(\\d+)").find(bodyText)?.groupValues?.get(1)?.toIntOrNull()
+                        ?: throw IllegalStateException("sem_id")
+                    Result.success(id)
+                }
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
+            mainHandler.post { callback(result) }
+        }
+    }
+}
+
+private fun buildProblemReportPackage(context: Context): ProblemReportPackage {
+    val status = try { readPermissionsChecklistStatus(context) } catch (_: Throwable) { null }
+    val titles = mapOf(
+        ChecklistPermissionId.LOCATION to "Localização",
+        ChecklistPermissionId.POST_NOTIFICATIONS to "Notificações",
+        ChecklistPermissionId.MICROPHONE to "Microfone",
+        ChecklistPermissionId.NEARBY_DEVICES to "Dispositivos por perto",
+        ChecklistPermissionId.ACCESSIBILITY to "Leitura de telas",
+        ChecklistPermissionId.NOTIFICATION_LISTENER to "Acesso às notificações",
+        ChecklistPermissionId.OVERLAY to "Bolha sobre outros apps"
+    )
+    val items: Map<String, Boolean> = status?.states
+        ?.mapKeys { (id, _) -> titles[id] ?: id.name }
+        ?.mapValues { (_, state) -> state == ChecklistItemState.GRANTED }
+        ?: emptyMap()
+    return ProblemReportBuilder.build(
+        diaryEvents = TechDiary.snapshot(100),
+        lastRead = LastScreenReadHolder.current,
+        permissions = PermissionsSnapshot(items, status?.essentialsReady ?: false),
+        appVersion = BuildConfig.VERSION_NAME,
+        androidRelease = Build.VERSION.RELEASE ?: "",
+        androidSdk = Build.VERSION.SDK_INT,
+        generatedAtMs = System.currentTimeMillis()
+    )
+}
+
+/**
+ * Botão "Reportar um problema": monta o retrato do momento SÓ sob o toque do usuário,
+ * mostra ANTES o que será enviado e, se o servidor falhar, oferece o mesmo pacote
+ * pelo e-mail de suporte.
+ */
+@Composable
+fun ProblemReportButton(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val palette = LocalCockpitPalette.current
+    var showPreview by remember { mutableStateOf(false) }
+    var sending by remember { mutableStateOf(false) }
+    var resultId by remember { mutableStateOf<Int?>(null) }
+    var sendFailed by remember { mutableStateOf(false) }
+    var pendingPackage by remember { mutableStateOf<ProblemReportPackage?>(null) }
+
+    OutlinedButton(
+        onClick = {
+            resultId = null
+            sendFailed = false
+            pendingPackage = buildProblemReportPackage(context)
+            showPreview = true
+        },
+        modifier = modifier
+            .fillMaxWidth()
+            .height(48.dp)
+            .testTag("report_problem_button")
+    ) {
+        Text(
+            text = "Reportar um problema",
+            fontFamily = PlusJakartaFontFamily,
+            color = palette.textPrimary,
+            fontWeight = FontWeight.Bold,
+            fontSize = 13.5.sp
+        )
+    }
+
+    if (showPreview) {
+        val pkg = pendingPackage
+        AlertDialog(
+            onDismissRequest = { if (!sending) showPreview = false },
+            title = {
+                Text(
+                    text = when {
+                        resultId != null -> "Relatório enviado"
+                        sendFailed -> "Não consegui enviar pelo servidor"
+                        else -> "Reportar um problema"
+                    },
+                    fontFamily = PlusJakartaFontFamily,
+                    fontWeight = FontWeight.ExtraBold
+                )
+            },
+            text = {
+                Text(
+                    text = when {
+                        resultId != null ->
+                            "Recebido. Código do relatório: #$resultId\n\nCite esse código ao falar com o suporte — é com ele que a equipe encontra o seu caso."
+                        sendFailed ->
+                            "A conexão com o servidor falhou e nada foi enviado. Você pode mandar o mesmo pacote pelo seu e-mail para coreclube333@gmail.com."
+                        sending -> "Enviando o relatório..."
+                        else -> "Isto é o que será enviado, vinculado à sua conta:\n\n" +
+                            (pkg?.summaryLines?.joinToString("\n") { "• $it" } ?: "")
+                    },
+                    fontFamily = PlusJakartaFontFamily,
+                    fontSize = 13.sp,
+                    lineHeight = 19.sp
+                )
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { showPreview = false },
+                    enabled = !sending
+                ) { Text(if (resultId != null || sendFailed) "Fechar" else "Cancelar") }
+            },
+            confirmButton = {
+                when {
+                    resultId != null -> {}
+                    sendFailed -> {
+                        Button(
+                            onClick = {
+                                val p = pendingPackage
+                                if (p != null) {
+                                    val intent = Intent(Intent.ACTION_SENDTO).apply {
+                                        data = Uri.parse("mailto:coreclube333@gmail.com")
+                                        putExtra(Intent.EXTRA_SUBJECT, "Radar Coordinator — relatório de problema")
+                                        putExtra(Intent.EXTRA_TEXT, p.plainText.take(30_000))
+                                    }
+                                    try {
+                                        context.startActivity(intent)
+                                        showPreview = false
+                                    } catch (_: Exception) {
+                                        Toast.makeText(context, "Nenhum app de e-mail encontrado.", Toast.LENGTH_LONG).show()
+                                    }
+                                }
+                            },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = palette.emerald,
+                                contentColor = palette.onPrimaryAction
+                            )
+                        ) { Text("Enviar por e-mail", fontFamily = PlusJakartaFontFamily, fontWeight = FontWeight.ExtraBold) }
+                    }
+                    else -> {
+                        Button(
+                            onClick = {
+                                val p = pendingPackage ?: return@Button
+                                sending = true
+                                ProblemReportSender.send(p.json) { result ->
+                                    sending = false
+                                    result.fold(
+                                        onSuccess = { id -> resultId = id },
+                                        onFailure = { sendFailed = true }
+                                    )
+                                }
+                            },
+                            enabled = !sending && pkg != null,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = palette.emerald,
+                                contentColor = palette.onPrimaryAction
+                            )
+                        ) { Text("Enviar relatório", fontFamily = PlusJakartaFontFamily, fontWeight = FontWeight.ExtraBold) }
+                    }
+                }
+            }
+        )
+    }
+}

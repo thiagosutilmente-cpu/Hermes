@@ -751,6 +751,7 @@ fun RadarGuidedOnboardingModal(
                                 )
                             }
                         }
+                        ProblemReportButton()
                     }
                 } else {
                 Row(
