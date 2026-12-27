@@ -246,6 +246,11 @@ fun DeliveryProfileScreen(
                 ProblemReportButton()
             }
 
+            // 1.C SAÚDE DO RADAR: o que o Radar conseguiu fazer hoje, em linguagem simples
+            item {
+                RadarHealthCard(onOpenGuide = onOpenOnboardingTour)
+            }
+
             // 2. MÉTRICAS AGREGADAS DO HISTÓRICO DE DECISÕES
             item {
                 DecisionStatsDashboardCard(

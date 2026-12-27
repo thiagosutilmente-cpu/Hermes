@@ -154,6 +154,8 @@ class MainActivity : ComponentActivity() {
         GlobalCrashReporter.initialize(this)
         try { CalibrationTelemetry.start(this) } catch (_: Throwable) {}
         try { TechDiary.start(this) } catch (_: Throwable) {}
+        try { RadarDailyStats.start(this) } catch (_: Throwable) {}
+        try { ReaderRulesService.start(this) } catch (_: Throwable) {}
 
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()

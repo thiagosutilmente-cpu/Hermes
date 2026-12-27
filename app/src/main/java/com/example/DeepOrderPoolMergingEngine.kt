@@ -407,6 +407,7 @@ class DeepOrderPoolMergingEngine private constructor(private val context: Contex
                     is PoolOfferCoordinateResolver.ResolveOutcome.Discarded -> {
                         // Diário técnico (Fase 2): registra só o MOTIVO em código.
                         try { TechDiary.recordOfferDiscarded(candidate, outcome.reasonCode) } catch (_: Throwable) {}
+                        try { RadarDailyStats.recordDiscard(candidate.packageName, outcome.reasonCode) } catch (_: Throwable) {}
                     }
                 }
             }
