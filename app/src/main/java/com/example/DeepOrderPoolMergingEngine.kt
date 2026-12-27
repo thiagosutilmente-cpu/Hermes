@@ -68,19 +68,43 @@ data class ScreenPoolOffer(
  * - Falha de resolução devolve null (silêncio): coordenada nunca é inventada.
  */
 object PoolOfferCoordinateResolver {
-    fun resolve(offer: ScreenPoolOffer, resolver: AddressResolver): ScreenPoolOffer? {
-        if (offer.hasValidCoordinates()) return offer
+
+    /** Resultado com o MOTIVO do descarte em código (diário técnico — nunca o endereço). */
+    sealed class ResolveOutcome {
+        data class Resolved(val offer: ScreenPoolOffer) : ResolveOutcome()
+        data class Discarded(val reasonCode: String) : ResolveOutcome()
+    }
+
+    fun resolveDiagnosed(offer: ScreenPoolOffer, resolver: AddressResolver): ResolveOutcome {
+        if (offer.hasValidCoordinates()) return ResolveOutcome.Resolved(offer)
         val pickup = offer.pickupAddress.trim()
         val dropoff = offer.dropoffAddress.trim()
-        if (!BrazilianStreetAddress.isFullAddress(pickup)) return null
-        if (!BrazilianStreetAddress.isFullAddress(dropoff)) return null
-        val pickupPoint = try { resolver.resolve(pickup) } catch (_: Exception) { null } ?: return null
-        val dropoffPoint = try { resolver.resolve(dropoff) } catch (_: Exception) { null } ?: return null
+        if (!BrazilianStreetAddress.isFullAddress(pickup)) {
+            return ResolveOutcome.Discarded(TechDiaryCodes.REASON_PICKUP_NOT_FULL)
+        }
+        if (!BrazilianStreetAddress.isFullAddress(dropoff)) {
+            return ResolveOutcome.Discarded(TechDiaryCodes.REASON_DROPOFF_NOT_FULL)
+        }
+        val pickupPoint = try { resolver.resolve(pickup) } catch (_: Exception) { null }
+            ?: return ResolveOutcome.Discarded(TechDiaryCodes.REASON_GEOCODE_PICKUP)
+        val dropoffPoint = try { resolver.resolve(dropoff) } catch (_: Exception) { null }
+            ?: return ResolveOutcome.Discarded(TechDiaryCodes.REASON_GEOCODE_DROPOFF)
         val resolved = offer.copy(
             pickupLat = pickupPoint.lat, pickupLng = pickupPoint.lng,
             dropoffLat = dropoffPoint.lat, dropoffLng = dropoffPoint.lng
         )
-        return if (resolved.hasValidCoordinates()) resolved else null
+        return if (resolved.hasValidCoordinates()) {
+            ResolveOutcome.Resolved(resolved)
+        } else {
+            ResolveOutcome.Discarded(TechDiaryCodes.REASON_INVALID_COORDS)
+        }
+    }
+
+    fun resolve(offer: ScreenPoolOffer, resolver: AddressResolver): ScreenPoolOffer? {
+        return when (val outcome = resolveDiagnosed(offer, resolver)) {
+            is ResolveOutcome.Resolved -> outcome.offer
+            is ResolveOutcome.Discarded -> null
+        }
     }
 }
 
@@ -376,7 +400,16 @@ class DeepOrderPoolMergingEngine private constructor(private val context: Contex
     private fun resolveAddressesAndAdmit(appName: String, candidates: List<ScreenPoolOffer>) {
         val resolver = try { poolAddressResolver() } catch (_: Exception) { return }
         engineScope.launch {
-            val resolved = candidates.mapNotNull { PoolOfferCoordinateResolver.resolve(it, resolver) }
+            val resolved = ArrayList<ScreenPoolOffer>()
+            for (candidate in candidates) {
+                when (val outcome = PoolOfferCoordinateResolver.resolveDiagnosed(candidate, resolver)) {
+                    is PoolOfferCoordinateResolver.ResolveOutcome.Resolved -> resolved.add(outcome.offer)
+                    is PoolOfferCoordinateResolver.ResolveOutcome.Discarded -> {
+                        // Diário técnico (Fase 2): registra só o MOTIVO em código.
+                        try { TechDiary.recordOfferDiscarded(candidate, outcome.reasonCode) } catch (_: Throwable) {}
+                    }
+                }
+            }
             if (resolved.isNotEmpty()) {
                 Log.i(TAG, "📍 ${resolved.size} oferta(s) de $appName entraram no pool com coordenadas resolvidas dos endereços lidos da tela.")
                 admitOffers(appName, resolved)

@@ -5,8 +5,13 @@ import android.content.Context
 import android.content.Intent
 import android.provider.Settings
 import android.text.TextUtils
+import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import com.example.merge.ListObservationPool
+import com.example.merge.ListScreenGate
+import com.example.merge.ListScreenRead99
+import com.example.merge.TextTreeNode
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -77,6 +82,7 @@ class JarvisAccessibilityService : AccessibilityService() {
 
             processDeliveryScreen(packageName, rootNode)
         } catch (e: Exception) {
+            try { TechDiary.recordError("accessibility_event", e) } catch (_: Throwable) {}
             e.printStackTrace()
         } finally {
             @Suppress("DEPRECATION")
@@ -94,6 +100,10 @@ class JarvisAccessibilityService : AccessibilityService() {
         extractNodesRecursively(rootNode, textNodes)
 
         if (textNodes.isEmpty()) return
+
+        // Fase 2: retrato em memória da última tela lida (só sai do aparelho dentro
+        // do relatório que o próprio usuário decide enviar).
+        try { LastScreenReadHolder.update(packageName, appName, textNodes) } catch (_: Throwable) {}
 
         // Fase 2 - observacao passiva do fluxo "Pausar outros apps": usa SOMENTE os textos
         // ja extraidos acima; nao clica, nao escreve, nao muda a leitura. Erro = silencio.
@@ -151,6 +161,34 @@ class JarvisAccessibilityService : AccessibilityService() {
 
         if (isNonOfferScreen) {
             try { CalibrationTelemetry.recordScreenIgnored(packageName, NonOfferScreenFilter.matchedMarker(packageName, textNodes)) } catch (_: Throwable) {}
+            try { TechDiary.recordScreenExcluded(packageName, NonOfferScreenFilter.matchedMarker(packageName, textNodes)) } catch (_: Throwable) {}
+            return
+        }
+
+        // S2/S4/S5 (spec das listas, pacote 1 — 99): portão POSITIVO de tela de lista.
+        // Tela de lista identificada => extração ancorada por cartão (S4); ofertas sem
+        // endereço completo ficam no Nível V (observação, sem mesclar); e a via
+        // individual é SUPRIMIDA nesta janela (S5 — mata a "oferta Frankenstein":
+        // valor de um cartão com distância de outro).
+        val listGate = try { ListScreenRead99.classifyScreen(packageName, textNodes) } catch (_: Throwable) { ListScreenGate.NOT_LIST }
+        if (listGate.isList) {
+            try {
+                TechDiary.recordListScreen(packageName, listGate.kind!!.name)
+                val listResult = ListScreenRead99.extract(buildTextTree(rootNode), listGate.kind!!, packageName, appName)
+                if (listResult.mergeable.isNotEmpty()) {
+                    DeepOrderPoolMergingEngine.getInstance(applicationContext).ingestPoolOffers(appName, listResult.mergeable)
+                }
+                if (listResult.observed.isNotEmpty()) {
+                    val addedObs = ListObservationPool.record(listResult.observed)
+                    if (addedObs > 0) {
+                        Log.i("JarvisAccessibility", "Lista 99: $addedObs oferta(s) em Nível V (observação, sem mesclar). Total: ${ListObservationPool.totalRecorded}")
+                    }
+                    listResult.observed.forEach { obs -> try { TechDiary.recordListObserved(obs) } catch (_: Throwable) {} }
+                }
+            } catch (e: Exception) {
+                try { TechDiary.recordError("list_screen_read", e) } catch (_: Throwable) {}
+                e.printStackTrace()
+            }
             return
         }
 
@@ -159,6 +197,11 @@ class JarvisAccessibilityService : AccessibilityService() {
             val poolOffers = extractMultiplePoolOffers(packageName, appName, rootNode)
             if (poolOffers.isNotEmpty()) {
                 DeepOrderPoolMergingEngine.getInstance(applicationContext).ingestPoolOffers(appName, poolOffers)
+                if (NonOfferScreenFilter.appFor(packageName) == NonOfferScreenFilter.App.NOVE_NOVE) {
+                    // Havia cartões candidatos na 99, mas o portão positivo de lista NÃO casou:
+                    // tela não identificada (diário técnico, só código do motivo).
+                    try { TechDiary.recordScreenNotIdentified(packageName, TechDiaryCodes.REASON_CARDS_WITHOUT_GATE) } catch (_: Throwable) {}
+                }
             }
         } catch (e: Exception) {
             e.printStackTrace()
@@ -206,6 +249,12 @@ class JarvisAccessibilityService : AccessibilityService() {
             val fingerprint = "${packageName}_${(extractedValue * 100).toInt()}_${(realDistance * 10).toInt()}"
             if (isDuplicateScreenOffer(fingerprint)) return
             try { CalibrationTelemetry.record(CalibrationEvent("offer_detected", packageName, extractedValue, realDistance, null)) } catch (_: Throwable) {}
+            try {
+                if (NonOfferScreenFilter.offerMarker(packageName, textNodes) == null) {
+                    // Oferta anunciada sem marcador positivo conhecido: tela não identificada.
+                    TechDiary.recordScreenNotIdentified(packageName, TechDiaryCodes.REASON_NO_POSITIVE_MARKER)
+                }
+            } catch (_: Throwable) {}
 
             val parsedDest = textNodes.firstOrNull {
                 it.contains("Rua", true) ||
@@ -305,6 +354,34 @@ class JarvisAccessibilityService : AccessibilityService() {
                 )
             } catch (_: Exception) {}
         }
+    }
+
+    /**
+     * Espelha a árvore de acessibilidade numa árvore de textos pura (testável), com
+     * teto de profundidade e de nós. Somente leitura; recicla os filhos como o resto
+     * do serviço já faz.
+     */
+    private fun buildTextTree(root: AccessibilityNodeInfo): TextTreeNode {
+        var budget = 600
+        fun build(node: AccessibilityNodeInfo?, depth: Int): TextTreeNode {
+            if (node == null || depth > 16 || budget <= 0) return TextTreeNode(null, emptyList())
+            budget--
+            val ownText = node.text?.toString()?.trim()?.takeIf { it.isNotEmpty() }
+                ?: node.contentDescription?.toString()?.trim()?.takeIf { it.isNotEmpty() }
+            val kids = ArrayList<TextTreeNode>()
+            for (i in 0 until node.childCount) {
+                val child = node.getChild(i)
+                if (child != null) {
+                    kids.add(build(child, depth + 1))
+                    try {
+                        @Suppress("DEPRECATION")
+                        child.recycle()
+                    } catch (_: Exception) {}
+                }
+            }
+            return TextTreeNode(ownText, kids)
+        }
+        return build(root, 0)
     }
 
     /**
@@ -462,6 +539,7 @@ class JarvisAccessibilityService : AccessibilityService() {
         super.onServiceConnected()
         instance = this
         isServiceRunning = true
+        try { TechDiary.start(applicationContext) } catch (_: Throwable) {}
 
         // Semeia o foco atual; a bolha so aparece se for app de entrega selecionado e nao estiver pausado.
         OverlayFocusGate.load(applicationContext)
