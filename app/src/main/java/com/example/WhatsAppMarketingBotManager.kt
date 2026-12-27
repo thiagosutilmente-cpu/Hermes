@@ -71,7 +71,7 @@ Nessa semana de teste, o Jarvis filtrou suas corridas e te ajudou a economizar h
 
 Pra você não ficar na mão e continuar rodando com o copiloto:
 👉 *Semanal (pra testar sem medo):* *R$ 1,41/dia* (cobrança semanal de R$ 9,90 no PIX)
-👉 *Mensal PRO (⭐ mais escolhido):* *R$ 1,00/dia* (R$ 29,90/mês no Pix Automático Asaas — menos que meia corrida por dia)
+👉 *Mensal PRO (⭐ mais escolhido):* *R$ 1,00/dia* (R$ 29,90/mês no Pix (Asaas) — menos que meia corrida por dia)
 👉 *Anual VIP (🔥 economize 83%):* *R$ 0,16/dia* (equivale a R$ 4,99/mês • R$ 59,90 à vista no PIX).
 
 Chave Pix Copia e Cola gerada no app.

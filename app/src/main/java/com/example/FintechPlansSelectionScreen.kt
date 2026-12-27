@@ -110,6 +110,7 @@ import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import com.example.merge.FirstMergeResult
 
 // Paleta Fintech Premium (Dark OLED + Neon Emerald + Gold VIP + Cyan Tech)
 private val FintechDarkBg = Color(0xFF07080B)
@@ -166,7 +167,7 @@ enum class FintechPlanOption(
         priceMain = "R$ 1,00",
         cadence = "/ dia",
         dailyPrice = "Cobrança mensal de R$ 29,90 no PIX • menos que meia corrida por dia",
-        description = "Renovação prática mensal via Pix Automático Asaas sem fidelidade. Cancele quando quiser.",
+        description = "Renovação mensal com nova cobrança Pix a cada ciclo, sem fidelidade. Cancele quando quiser.",
         savingsBadge = "MAIS ESCOLHIDO",
         priceValue = 29.90,
         accentColor = FintechCyan
@@ -601,12 +602,20 @@ fun FintechPlansSelectionScreen(
                                 FintechPlanOption.MONTHLY -> "PRO_MONTHLY"
                                 FintechPlanOption.WEEKLY -> "PRO_WEEKLY"
                             }
+                            val gateState = FirstMergeBilling.statusAwait(context)
+                            if (gateState is FirstMergeResult.Known && gateState.state.trialExpiresAt != null && !gateState.state.chargeDue) {
+                                isGeneratingPix = false
+                                payerFormError = "Você está no período grátis: nada é cobrado agora. A primeira cobrança só nasce na sua primeira mesclagem ou ao fim dos 7 dias — e é paga por você, por Pix."
+                                return@launch
+                            }
                             val res = JarvisVpsApiClient.requestRecurrentPix(
                                 plan = planKey,
                                 value = selectedPlan.priceValue,
                                 phone = cleanPhone,
                                 cpfCnpj = cleanCpf,
-                                name = cleanName
+                                name = cleanName,
+                                deviceId = SubscriptionManager.getStableDeviceFingerprint(context),
+                                userUid = try { com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid.orEmpty() } catch (_: Throwable) { "" }
                             )
                             isGeneratingPix = false
                             pixTransactionId = res.paymentId.ifBlank { res.subscriptionId }
@@ -1104,7 +1113,7 @@ private fun FintechBacenBadge() {
                     )
                 }
                 Text(
-                    text = "Débito automático em conta, com sua autorização. Sem cartão de crédito.",
+                    text = "Cobrança por Pix, paga por você a cada ciclo. Sem cartão de crédito.",
                     color = Color.LightGray,
                     fontSize = 10.5.sp
                 )

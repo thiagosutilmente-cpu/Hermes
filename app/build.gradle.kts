@@ -13,8 +13,8 @@ android {
         applicationId = "com.aistudio.radardelivery.jkxwpa"
         minSdk = 24
         targetSdk = 36
-        versionCode = 39
-        versionName = "3.2.8"
+        versionCode = 40
+        versionName = "3.2.9"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {

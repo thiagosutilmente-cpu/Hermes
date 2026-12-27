@@ -84,7 +84,9 @@ object JarvisVpsApiClient {
         phone: String,
         cpfCnpj: String = "",
         name: String = "Cliente Radar Coordinator",
-        email: String = ""
+        email: String = "",
+        deviceId: String = "",
+        userUid: String = ""
     ): PixResponse = withContext(Dispatchers.IO) {
         val valueFormatted = String.format(java.util.Locale.GERMANY, "R$ %.2f", value)
         val recurrenceType = when (plan) {
@@ -110,6 +112,8 @@ object JarvisVpsApiClient {
                 put("cpfCnpj", cpfCnpj)
                 put("plan", plan)
                 put("recurrent", false)
+                if (deviceId.isNotBlank()) put("deviceId", deviceId)
+                if (userUid.isNotBlank()) put("userUid", userUid)
             }
 
             OutputStreamWriter(conn.outputStream).use { writer ->

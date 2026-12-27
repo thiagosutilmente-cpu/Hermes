@@ -80,7 +80,7 @@ Nessa semana de teste, o Jarvis calculou o R$/km real antes de aceitar e ajudou 
 Uma única corrida ruim evitada na semana já paga o Radar inteiro:
 
 👉 SEMANAL: R$ 1,41/dia (R$ 9,90/semana no PIX).
-👉 MENSAL PRO (⭐ mais escolhido): R$ 1,00/dia (R$ 29,90/mês no Pix Automático Asaas).
+👉 MENSAL PRO (⭐ mais escolhido): R$ 1,00/dia (R$ 29,90/mês no Pix (Asaas)).
 👉 ANUAL VIP (🔥 economize 83%): R$ 0,16/dia (equivale a R$ 4,99/mês • R$ 59,90 à vista no PIX).
 
 Abra o Jarvis agora e toque em 'Ativar Plano no Pix' para manter a Rota Dupla e o Filtro ativos. Boas corridas! 👊

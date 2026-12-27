@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import com.example.merge.FirstMergeResult
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -651,12 +652,20 @@ fun StartupFintechCheckoutScreen(
                                     coroutineScope.launch {
                                         isGeneratingPix = true
                                         checkoutError = null
+                                        val gateState = FirstMergeBilling.statusAwait(context)
+                                        if (gateState is FirstMergeResult.Known && gateState.state.trialExpiresAt != null && !gateState.state.chargeDue) {
+                                            isGeneratingPix = false
+                                            checkoutError = "Você está no período grátis: nada é cobrado agora. A primeira cobrança só nasce na sua primeira mesclagem ou ao fim dos 7 dias — e é paga por você, por Pix."
+                                            return@launch
+                                        }
                                         val res = JarvisVpsApiClient.requestRecurrentPix(
                                             plan = selectedPlan.backendPlanKey,
                                             value = resolvedSelected.priceValue,
                                             phone = cleanPhone,
                                             cpfCnpj = cleanCpf,
-                                            name = cleanName
+                                            name = cleanName,
+                                            deviceId = SubscriptionManager.getStableDeviceFingerprint(context),
+                                            userUid = try { com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid.orEmpty() } catch (_: Throwable) { "" }
                                         )
                                         isGeneratingPix = false
                                         if (res.success && res.pixCopiaECola.isNotBlank()) {

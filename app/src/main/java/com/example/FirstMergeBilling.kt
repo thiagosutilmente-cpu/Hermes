@@ -9,6 +9,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.util.concurrent.Executors
+import kotlin.coroutines.resume
 import java.util.concurrent.TimeUnit
 
 /** Cola Android do gatilho de cobrança (E5). Tudo em thread de fundo; nunca bloqueia nem cobra. */
@@ -39,6 +40,11 @@ object FirstMergeBilling {
             onResult(client.registerAccepted(dev, uid, comboId))
         }
     }
+
+    suspend fun statusAwait(context: Context): FirstMergeResult =
+        kotlinx.coroutines.suspendCancellableCoroutine { cont ->
+            status(context) { r -> if (cont.isActive) cont.resume(r) }
+        }
 
     fun status(context: Context, onResult: (FirstMergeResult) -> Unit) {
         val app = context.applicationContext
