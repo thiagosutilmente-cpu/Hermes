@@ -95,6 +95,10 @@ class JarvisAccessibilityService : AccessibilityService() {
 
         if (textNodes.isEmpty()) return
 
+        // Fase 2 - observacao passiva do fluxo "Pausar outros apps": usa SOMENTE os textos
+        // ja extraidos acima; nao clica, nao escreve, nao muda a leitura. Erro = silencio.
+        PauseOtherAppsSession.onScreenTexts(applicationContext, packageName, textNodes)
+
         // E1 - rota viva: SOMENTE leitura de texto. Nunca clica; qualquer erro/dúvida esvazia a rota.
         try {
             RouteLiveBridge.onScreenTexts(applicationContext, packageName, textNodes)

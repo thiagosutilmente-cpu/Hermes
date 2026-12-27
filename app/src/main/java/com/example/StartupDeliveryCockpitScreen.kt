@@ -502,6 +502,16 @@ fun StartupDeliveryCockpitScreen(
                         combo = combo,
                         isReturnTrip = insights.isReturnToHotZone
                     )
+                    // Fase 2: nasce a sessao "Pausar outros apps" e a voz guia o comeco.
+                    // Quem pausa e o entregador, no app dele; o Radar so abre e confere.
+                    val comboFamilies = setOfNotNull(
+                        familyForAppName(combo.primaryOffer.appName),
+                        familyForAppName(combo.secondaryOffer.appName)
+                    )
+                    val pauseTargets = PauseOtherAppsSession.start(context, comboFamilies)
+                    if (pauseTargets.isNotEmpty() && isVoiceActive) {
+                        voiceManager?.speak("Mesclagem aceita. Pause os outros apps pra proteger sua nota.")
+                    }
                     cloudViewModel?.syncAcceptedDelivery(
                         appSource = "${combo.primaryOffer.appName} + ${combo.secondaryOffer.appName}",
                         restaurant = combo.primaryOffer.restaurantName,
@@ -2019,6 +2029,11 @@ private fun StartupCombosTab(
         contentPadding = PaddingValues(top = 16.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+        item {
+            // Fase 2: fluxo "Pausar outros apps" no topo enquanto houver sessao ativa.
+            PauseOtherAppsSection()
+        }
+
         item {
             DeepOrderPoolCockpitCard(
                 onComboAccepted = onComboAccepted,

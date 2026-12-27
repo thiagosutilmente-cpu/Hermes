@@ -71,22 +71,30 @@ fun RadarGuidedOnboardingModal(
     val lifecycleOwner = LocalLifecycleOwner.current
 
     var status by remember { mutableStateOf(readCockpitPermissionStatus(context)) }
+    var checklistStatus by remember { mutableStateOf(readPermissionsChecklistStatus(context)) }
     var stepIndex by remember { mutableIntStateOf(0) } // 0..4 (5 etapas)
+    var inChecklist by remember { mutableStateOf(false) } // revisao final: checklist vivo
     var showAccessibilityDisclosure by remember { mutableStateOf(false) }
     var showRestrictedGuide by remember { mutableStateOf(false) }
     var guidePhase by remember { mutableStateOf(RestrictedGuidePhase.NEED_ALLOW_RESTRICTED) }
+    var guideTarget by remember { mutableStateOf(RestrictedGuideTarget.ACCESSIBILITY) }
 
     val refreshStatus: () -> Unit = {
         val next = readCockpitPermissionStatus(context)
         status = next
+        checklistStatus = readPermissionsChecklistStatus(context)
         onPermissionsUpdated(next)
         if (showRestrictedGuide) {
             // Retorno das Configuracoes: detecta sozinho o que mudou e continua de onde parou.
             val phase = RestrictedSettingsGuide.currentPhase(context)
             guidePhase = phase
-            if (phase == RestrictedGuidePhase.DONE) {
+            val guideDone = when (guideTarget) {
+                RestrictedGuideTarget.ACCESSIBILITY -> phase == RestrictedGuidePhase.DONE
+                RestrictedGuideTarget.NOTIFICATION_LISTENER -> next.hasNotificationListener
+            }
+            if (guideDone) {
                 showRestrictedGuide = false
-                if (stepIndex == 3) stepIndex = 4
+                if (guideTarget == RestrictedGuideTarget.ACCESSIBILITY && stepIndex == 3) stepIndex = 4
             }
         }
         if (next.hasLocation) {
@@ -114,6 +122,44 @@ fun RadarGuidedOnboardingModal(
     val notificationLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { refreshStatus() }
+
+    // Microfone e dispositivos por perto (checklist): mesmo padrao dos demais launchers.
+    val extraPermsLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) { refreshStatus() }
+
+    // Leitura de notificacoes: se o Android bloqueou (configuracoes restritas), mostra o
+    // cartao do destrave na hora em vez de mandar o usuario para uma chave cinza.
+    val openNotificationListenerStep: () -> Unit = {
+        val phase = RestrictedSettingsGuide.currentPhase(context)
+        if (phase == RestrictedGuidePhase.NEED_ALLOW_RESTRICTED) {
+            guideTarget = RestrictedGuideTarget.NOTIFICATION_LISTENER
+            guidePhase = phase
+            showRestrictedGuide = true
+        } else {
+            try {
+                context.startActivity(
+                    Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                )
+            } catch (_: Exception) {
+                Toast.makeText(context, "Abra Configurações > Acesso a notificações.", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    val openOverlaySettings: () -> Unit = {
+        try {
+            val intent = Intent(
+                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                Uri.parse("package:${context.packageName}")
+            ).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+            context.startActivity(intent)
+        } catch (_: Exception) {
+            Toast.makeText(context, "Abra Configurações > Aparecer sobre outros apps.", Toast.LENGTH_LONG).show()
+        }
+    }
 
     data class OnboardingStepSpec(
         val title: String,
@@ -164,17 +210,7 @@ fun RadarGuidedOnboardingModal(
             privacyGuarantee = "Lê apenas alertas de aplicativos de entrega. Mensagens pessoais nunca são armazenadas.",
             isGranted = status.hasNotificationListener,
             actionLabel = "Ativar Leitura de Notificações",
-            onAction = {
-                try {
-                    context.startActivity(
-                        Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).apply {
-                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        }
-                    )
-                } catch (_: Exception) {
-                    Toast.makeText(context, "Abra Configurações > Acesso a notificações.", Toast.LENGTH_LONG).show()
-                }
-            }
+            onAction = openNotificationListenerStep
         ),
         OnboardingStepSpec(
             title = "Acessibilidade (Somente Leitura)",
@@ -192,17 +228,7 @@ fun RadarGuidedOnboardingModal(
             privacyGuarantee = "Você pode recolher para a borda ou ocultar a bolha com 1 toque.",
             isGranted = status.hasOverlay,
             actionLabel = "Ativar Bolha Flutuante",
-            onAction = {
-                try {
-                    val intent = Intent(
-                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                        Uri.parse("package:${context.packageName}")
-                    ).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
-                    context.startActivity(intent)
-                } catch (_: Exception) {
-                    Toast.makeText(context, "Abra Configurações > Aparecer sobre outros apps.", Toast.LENGTH_LONG).show()
-                }
-            }
+            onAction = openOverlaySettings
         )
     )
 
@@ -229,7 +255,9 @@ fun RadarGuidedOnboardingModal(
         )
     ) {
         BackHandler {
-            if (stepIndex > 0) {
+            if (inChecklist) {
+                inChecklist = false
+            } else if (stepIndex > 0) {
                 stepIndex -= 1
             } else {
                 RadarOnboardingPrefs.markOnboardingSeen(context)
@@ -303,6 +331,7 @@ fun RadarGuidedOnboardingModal(
                     Button(
                         onClick = {
                             showAccessibilityDisclosure = false
+                            guideTarget = RestrictedGuideTarget.ACCESSIBILITY
                             val phase = RestrictedSettingsGuide.currentPhase(context)
                             guidePhase = phase
                             when (phase) {
@@ -332,7 +361,13 @@ fun RadarGuidedOnboardingModal(
                 modifier = Modifier.testTag("restricted_settings_guide"),
                 title = {
                     Text(
-                        text = if (allowStep) "O Android bloqueou a Acessibilidade" else "Agora ligue a Acessibilidade",
+                        text = if (allowStep) {
+                            if (guideTarget == RestrictedGuideTarget.NOTIFICATION_LISTENER) "O Android bloqueou o acesso às notificações"
+                            else "O Android bloqueou a Acessibilidade"
+                        } else {
+                            if (guideTarget == RestrictedGuideTarget.NOTIFICATION_LISTENER) "Agora libere o acesso às notificações"
+                            else "Agora ligue a Acessibilidade"
+                        },
                         fontFamily = PlusJakartaFontFamily,
                         color = palette.textPrimary,
                         fontWeight = FontWeight.ExtraBold,
@@ -348,6 +383,12 @@ fun RadarGuidedOnboardingModal(
                                 "3. Toque em \"Permitir configurações restritas\".\n" +
                                 "4. Confirme com a sua digital (ou PIN).\n" +
                                 "5. Volte para o Radar: eu detecto sozinho e continuo daqui."
+                        } else if (guideTarget == RestrictedGuideTarget.NOTIFICATION_LISTENER) {
+                            "Liberado! Falta só ligar o acesso:\n\n" +
+                                "1. Toque no botão abaixo.\n" +
+                                "2. Toque em Radar Coordinator e ligue a chave.\n" +
+                                "3. Confirme o aviso do Android.\n" +
+                                "4. Volte para o Radar: eu continuo daqui."
                         } else {
                             "Liberado! Falta só ligar o serviço:\n\n" +
                                 "1. Toque no botão abaixo.\n" +
@@ -372,8 +413,15 @@ fun RadarGuidedOnboardingModal(
                 confirmButton = {
                     Button(
                         onClick = {
-                            val opened = if (allowStep) RestrictedSettingsGuide.openAppDetails(context)
-                            else RestrictedSettingsGuide.openAccessibilityService(context)
+                            val opened = when {
+                                allowStep -> RestrictedSettingsGuide.openAppDetails(context)
+                                guideTarget == RestrictedGuideTarget.NOTIFICATION_LISTENER -> {
+                                    showRestrictedGuide = false
+                                    openNotificationListenerStep()
+                                    true
+                                }
+                                else -> RestrictedSettingsGuide.openAccessibilityService(context)
+                            }
                             if (!opened) {
                                 Toast.makeText(
                                     context,
@@ -389,7 +437,9 @@ fun RadarGuidedOnboardingModal(
                         modifier = Modifier.height(48.dp).testTag("restricted_guide_open_button")
                     ) {
                         Text(
-                            text = if (allowStep) "Abrir Info do App" else "Abrir Acessibilidade",
+                            text = if (allowStep) "Abrir Info do App"
+                            else if (guideTarget == RestrictedGuideTarget.NOTIFICATION_LISTENER) "Abrir Acesso a Notificações"
+                            else "Abrir Acessibilidade",
                             fontFamily = PlusJakartaFontFamily,
                             fontWeight = FontWeight.ExtraBold
                         )
@@ -423,7 +473,7 @@ fun RadarGuidedOnboardingModal(
                             RadarBrandLogoBadge(size = 36.dp, isOnline = true)
                             Spacer(modifier = Modifier.width(10.dp))
                             Text(
-                                text = "Passo ${stepIndex + 1} de ${steps.size}",
+                                text = if (inChecklist) "Revisão final" else "Passo ${stepIndex + 1} de ${steps.size}",
                                 fontFamily = JetBrainsMonoFontFamily,
                                 color = palette.emerald,
                                 fontSize = 13.sp,
@@ -455,7 +505,14 @@ fun RadarGuidedOnboardingModal(
                     }
 
                     LinearProgressIndicator(
-                        progress = { (stepIndex + 1).toFloat() / steps.size.toFloat() },
+                        progress = {
+                            if (inChecklist) {
+                                if (checklistStatus.totalCount == 0) 0f
+                                else checklistStatus.grantedCount.toFloat() / checklistStatus.totalCount.toFloat()
+                            } else {
+                                (stepIndex + 1).toFloat() / steps.size.toFloat()
+                            }
+                        },
                         color = palette.emerald,
                         trackColor = palette.cardSurface,
                         modifier = Modifier
@@ -464,7 +521,43 @@ fun RadarGuidedOnboardingModal(
                     )
                 }
 
-                // Corpo central da etapa
+                // Corpo central: etapas do passo a passo ou, no fim, o checklist vivo.
+                if (inChecklist) {
+                    PermissionsChecklistContent(
+                        status = checklistStatus,
+                        onAction = { id ->
+                            when (id) {
+                                ChecklistPermissionId.LOCATION -> locationLauncher.launch(
+                                    arrayOf(
+                                        Manifest.permission.ACCESS_FINE_LOCATION,
+                                        Manifest.permission.ACCESS_COARSE_LOCATION
+                                    )
+                                )
+                                ChecklistPermissionId.POST_NOTIFICATIONS -> {
+                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                        notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                    } else {
+                                        refreshStatus()
+                                    }
+                                }
+                                ChecklistPermissionId.MICROPHONE -> extraPermsLauncher.launch(
+                                    arrayOf(Manifest.permission.RECORD_AUDIO)
+                                )
+                                ChecklistPermissionId.NEARBY_DEVICES -> {
+                                    val perms = nearbyDeclaredPermissions(context)
+                                    if (perms.isNotEmpty()) {
+                                        extraPermsLauncher.launch(perms.toTypedArray())
+                                    }
+                                }
+                                ChecklistPermissionId.ACCESSIBILITY -> showAccessibilityDisclosure = true
+                                ChecklistPermissionId.NOTIFICATION_LISTENER -> openNotificationListenerStep()
+                                ChecklistPermissionId.OVERLAY -> openOverlaySettings()
+                            }
+                        },
+                        onOpenAppDetails = { RestrictedSettingsGuide.openAppDetails(context) },
+                        modifier = Modifier.weight(1f)
+                    )
+                } else {
                 Card(
                     shape = RoundedCornerShape(24.dp),
                     colors = CardDefaults.cardColors(containerColor = palette.surface),
@@ -580,8 +673,86 @@ fun RadarGuidedOnboardingModal(
                         }
                     }
                 }
+                }
 
                 // Rodapé: Anterior / Próximo ou Concluir
+                if (inChecklist) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            OutlinedButton(
+                                onClick = { inChecklist = false },
+                                border = BorderStroke(palette.borderWidth, palette.border),
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(52.dp)
+                            ) {
+                                Text(
+                                    text = "Voltar",
+                                    fontFamily = PlusJakartaFontFamily,
+                                    color = palette.textPrimary,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                            Button(
+                                onClick = {
+                                    RadarOnboardingPrefs.markOnboardingSeen(context)
+                                    onDismiss()
+                                },
+                                enabled = checklistStatus.essentialsReady,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = palette.emerald,
+                                    contentColor = palette.onPrimaryAction
+                                ),
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier
+                                    .weight(1.4f)
+                                    .height(52.dp)
+                                    .testTag("checklist_finish_button")
+                            ) {
+                                Text(
+                                    text = "Concluir e ir pro Radar",
+                                    fontFamily = PlusJakartaFontFamily,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.ExtraBold
+                                )
+                            }
+                        }
+                        if (!checklistStatus.essentialsReady) {
+                            Text(
+                                text = "Faltam os acessos essenciais: leitura de telas, acesso às notificações e bolha.",
+                                fontFamily = PlusJakartaFontFamily,
+                                color = palette.textSecondary,
+                                fontSize = 11.5.sp,
+                                lineHeight = 15.sp,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            OutlinedButton(
+                                onClick = {
+                                    RadarOnboardingPrefs.markOnboardingSeen(context)
+                                    onDismiss()
+                                },
+                                border = BorderStroke(palette.borderWidth, palette.border),
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(46.dp)
+                                    .testTag("checklist_finish_anyway_button")
+                            ) {
+                                Text(
+                                    text = "Concluir mesmo assim",
+                                    fontFamily = PlusJakartaFontFamily,
+                                    color = palette.textPrimary,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+                } else {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -609,8 +780,7 @@ fun RadarGuidedOnboardingModal(
                             if (stepIndex < steps.lastIndex) {
                                 stepIndex += 1
                             } else {
-                                RadarOnboardingPrefs.markOnboardingSeen(context)
-                                onDismiss()
+                                inChecklist = true
                             }
                         },
                         colors = ButtonDefaults.buttonColors(
@@ -628,13 +798,14 @@ fun RadarGuidedOnboardingModal(
                             text = if (stepIndex < steps.lastIndex) {
                                 if (currentStep.isGranted) "Próximo passo" else "Fazer depois"
                             } else {
-                                "Concluir e ir pro Radar"
+                                "Ver revisão final"
                             },
                             fontFamily = PlusJakartaFontFamily,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.ExtraBold
                         )
                     }
+                }
                 }
             }
         }
