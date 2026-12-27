@@ -443,9 +443,12 @@ fun DeepOrderPoolCockpitCard(
                             combo = combo,
                             position = index + 1,
                             onAcceptCombo = {
-                                SmartMergeIntelligenceManager.recordCorridorObservation(context, combo.corridorLabel)
+                                // Só intenção: quem decide o resto é a coreografia de
+                                // aceite (onComboAccepted -> espera + confirmação pela
+                                // leitura). A chamada direta ao MergedRouteLauncher
+                                // saiu daqui: ela registrava a 1ª mesclagem no servidor
+                                // e abria a rota no Maps no TOQUE, antes do aceite real.
                                 onComboAccepted?.invoke(combo)
-                                MergedRouteLauncher.onComboAccepted(context, combo)
                             },
                             onDismissCombo = {
                                 poolEngine.dismissCombo(combo.id)

@@ -41,7 +41,9 @@ import java.util.Locale
 fun MergeQuickDecisionCard(
     combo: MergedDeliveryCombo,
     onAction: (MergeCardAction) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    awaitingAccept: Boolean = false,
+    targetAppName: String = ""
 ) {
     val palette = LocalCockpitPalette.current
     val locationState by LocationService.globalLocationState.collectAsState()
@@ -200,6 +202,39 @@ fun MergeQuickDecisionCard(
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+
+            if (awaitingAccept) {
+                // Coreografia de aceite: a intenção já foi registrada e o app alvo
+                // aberto; falta o aceite do entregador LÁ e a confirmação da leitura.
+                Surface(
+                    color = palette.emeraldTint,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("merge_quick_awaiting")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Schedule,
+                            contentDescription = null,
+                            tint = palette.emerald,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "Aguardando você aceitar no app da $targetAppName — o Radar confirma sozinho pela leitura da tela.",
+                            fontFamily = PlusJakartaFontFamily,
+                            color = palette.textPrimary,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            lineHeight = 16.sp
                         )
                     }
                 }

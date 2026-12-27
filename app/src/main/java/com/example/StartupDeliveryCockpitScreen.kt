@@ -18,6 +18,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.*
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -517,31 +520,154 @@ fun StartupDeliveryCockpitScreen(
                     .fillMaxSize()
                     .padding(paddingValues)
             ) {
-                val handleAcceptCombo: (MergedDeliveryCombo) -> Unit = { combo ->
-                    val insights = SmartMergeIntelligenceManager.analyzeCombo(context, combo)
-                    SmartMergeIntelligenceManager.recordCorridorObservation(context, combo.corridorLabel)
-                    shiftData = StartupShiftStorage.recordMergedCombo(
-                        context = context,
-                        combo = combo,
-                        isReturnTrip = insights.isReturnToHotZone
-                    )
-                    // Fase 2: nasce a sessao "Pausar outros apps" e a voz guia o comeco.
-                    // Quem pausa e o entregador, no app dele; o Radar so abre e confere.
-                    val comboFamilies = setOfNotNull(
-                        familyForAppName(combo.primaryOffer.appName),
-                        familyForAppName(combo.secondaryOffer.appName)
-                    )
-                    val pauseTargets = PauseOtherAppsSession.start(context, comboFamilies)
-                    if (pauseTargets.isNotEmpty() && isVoiceActive) {
-                        voiceManager?.speak("Mesclagem aceita. Pause os outros apps pra proteger sua nota.")
+                // ------------------------------------------------------------------
+                // Coreografia de aceite (auditoria de 27/12/2026): o toque NO RADAR
+                // é só INTENÇÃO. Antes desta frente, tocar em aceitar disparava TUDO
+                // na hora — registro no turno, sessão de pausa, nuvem e o gatilho de
+                // cobrança da 1ª mesclagem no servidor — sem confirmar que o
+                // entregador aceitou a entrega no app de origem. Agora o toque abre
+                // a espera (MergeAcceptSession) e o app alvo; os efeitos abaixo só
+                // rodam quando a leitura passiva CONFIRMA a 2ª rota ativa. Sem
+                // confirmação, nada é registrado (ver MergeAcceptChoreography).
+                // ------------------------------------------------------------------
+
+                /** Efeitos do aceite confirmado — turno, cobrança, pausa, nuvem, rota. */
+                val applyConfirmedMergeEffects: (MergedDeliveryCombo, Boolean) -> Unit =
+                    { combo, openRouteOnConfirm ->
+                        val insights = SmartMergeIntelligenceManager.analyzeCombo(context, combo)
+                        SmartMergeIntelligenceManager.recordCorridorObservation(context, combo.corridorLabel)
+                        shiftData = StartupShiftStorage.recordMergedCombo(
+                            context = context,
+                            combo = combo,
+                            isReturnTrip = insights.isReturnToHotZone
+                        )
+                        // Gatilho da 1ª mesclagem (Jornada 4): só com aceite CONFIRMADO.
+                        try { FirstMergeBilling.registerAccepted(context, combo.id) } catch (_: Throwable) {}
+                        try { CalibrationTelemetry.recordMergeAccepted("merge") } catch (_: Throwable) {}
+                        // Fase 2: nasce a sessao "Pausar outros apps" e a voz guia o comeco.
+                        // Quem pausa e o entregador, no app dele; o Radar so abre e confere.
+                        val comboFamilies = setOfNotNull(
+                            familyForAppName(combo.primaryOffer.appName),
+                            familyForAppName(combo.secondaryOffer.appName)
+                        )
+                        val pauseTargets = PauseOtherAppsSession.start(context, comboFamilies)
+                        if (isVoiceActive) {
+                            voiceManager?.speak(
+                                if (pauseTargets.isNotEmpty()) {
+                                    "Mesclagem confirmada. Pause os outros apps pra proteger sua nota."
+                                } else {
+                                    MergeAcceptText.confirmedVoice()
+                                }
+                            )
+                        }
+                        cloudViewModel?.syncAcceptedDelivery(
+                            appSource = "${combo.primaryOffer.appName} + ${combo.secondaryOffer.appName}",
+                            restaurant = combo.primaryOffer.restaurantName,
+                            payoutBrl = combo.totalGrossRevenue,
+                            distanceKm = combo.combinedDistanceKm,
+                            merged = true
+                        )
+                        if (openRouteOnConfirm) {
+                            // Rota mesclada no Maps só depois do aceite confirmado.
+                            MergedRouteLauncher.launch(context, combo)
+                        }
                     }
-                    cloudViewModel?.syncAcceptedDelivery(
-                        appSource = "${combo.primaryOffer.appName} + ${combo.secondaryOffer.appName}",
-                        restaurant = combo.primaryOffer.restaurantName,
-                        payoutBrl = combo.totalGrossRevenue,
-                        distanceKm = combo.combinedDistanceKm,
-                        merged = true
-                    )
+
+                /** Abre o app da entrega a aceitar (quem aceita é o entregador, lá dentro). */
+                val openComboTargetApp: (MergedDeliveryCombo) -> Unit = { combo ->
+                    val pkg = combo.secondaryOffer.packageName
+                    val launched = try {
+                        val launchIntent = context.packageManager.getLaunchIntentForPackage(pkg)
+                        if (launchIntent != null) {
+                            context.startActivity(
+                                launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            )
+                            true
+                        } else {
+                            false
+                        }
+                    } catch (_: Exception) {
+                        false
+                    }
+                    if (!launched) {
+                        executeComboQuickSwitch(context, combo)
+                    }
+                }
+
+                /**
+                 * Começa a espera de aceite: registra a intenção, abre o app alvo e
+                 * avisa que a confirmação é automática pela leitura. NENHUM efeito
+                 * de aceite acontece aqui.
+                 */
+                val beginMergeAccept: (MergedDeliveryCombo, Boolean) -> Unit =
+                    { combo, openRouteOnConfirm ->
+                        when (MergeAcceptSession.begin(context, combo, openRouteOnConfirm)) {
+                            MergeBeginDecision.BLOCKED_TWO_ROUTES -> {
+                                if (isVoiceActive) {
+                                    voiceManager?.speak(MergeAcceptText.blockedTwoRoutesVoice())
+                                }
+                                Toast.makeText(
+                                    context,
+                                    "Você já está com duas rotas ativas. Uma terceira não entra.",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
+                            else -> {
+                                LocalNotificationManager(context).cancelMergeNotification(combo.id)
+                                focusedComboId = null
+                                openComboTargetApp(combo)
+                                if (isVoiceActive) {
+                                    voiceManager?.speak(
+                                        MergeAcceptText.awaitingVoice(combo.secondaryOffer.appName)
+                                    )
+                                }
+                                Toast.makeText(
+                                    context,
+                                    "Aceite a entrega no app da ${combo.secondaryOffer.appName} — o Radar confirma sozinho pela leitura.",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
+                        }
+                    }
+
+                // Consome o desfecho da coreografia assim que a leitura o grava:
+                // confirmado => efeitos do aceite; falhou => aviso honesto e nada registrado.
+                LaunchedEffect(Unit) {
+                    while (isActive) {
+                        val outcome = MergeAcceptSession.peekOutcome(context)
+                        if (outcome != null) {
+                            MergeAcceptSession.markOutcomeConsumed(context)
+                            if (outcome.confirmed) {
+                                val combo = poolEngine.comboHistory.value
+                                    .firstOrNull { it.id == outcome.comboId }
+                                    ?: poolEngine.rankedCombos.value
+                                        .firstOrNull { it.id == outcome.comboId }
+                                if (combo != null) {
+                                    applyConfirmedMergeEffects(combo, outcome.openRouteOnConfirm)
+                                } else {
+                                    // Sem o objeto do combo (processo reciclado durante o
+                                    // fluxo): ainda valem o gatilho da 1ª mesclagem e a
+                                    // sessão de pausa, pelas famílias gravadas no desfecho.
+                                    try {
+                                        FirstMergeBilling.registerAccepted(context, outcome.comboId)
+                                    } catch (_: Throwable) {}
+                                    val fams = setOfNotNull(outcome.anchorFamily, outcome.targetFamily)
+                                    if (fams.isNotEmpty()) {
+                                        PauseOtherAppsSession.start(context, fams)
+                                    }
+                                    if (isVoiceActive) {
+                                        voiceManager?.speak(MergeAcceptText.confirmedVoice())
+                                    }
+                                }
+                            } else {
+                                val reason = outcome.failReason ?: MergeAcceptFailReason.TIMEOUT
+                                val message = MergeAcceptText.failedVoice(reason, outcome.targetAppName)
+                                if (isVoiceActive) voiceManager?.speak(message)
+                                Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                            }
+                        }
+                        delay(1500)
+                    }
                 }
 
                 val handleDeclineDecision: () -> Unit = {
@@ -553,59 +679,60 @@ fun StartupDeliveryCockpitScreen(
                     { combo, action ->
                         when (action) {
                             MergeCardAction.OPEN_APP -> {
-                                // Mesmo registro do aceite clássico (turno, nuvem e
-                                // sessão de pausa) + gatilho da 1ª mesclagem; em vez
-                                // do Maps, abre direto o app da entrega a aceitar.
-                                handleAcceptCombo(combo)
-                                try {
-                                    FirstMergeBilling.registerAccepted(context, combo.id)
-                                } catch (_: Throwable) {}
-                                try {
-                                    CalibrationTelemetry.recordMergeAccepted("merge")
-                                } catch (_: Throwable) {}
-                                LocalNotificationManager(context).cancelMergeNotification(combo.id)
-                                focusedComboId = null
-                                val pkg = combo.secondaryOffer.packageName
-                                val launched = try {
-                                    val launchIntent =
-                                        context.packageManager.getLaunchIntentForPackage(pkg)
-                                    if (launchIntent != null) {
-                                        context.startActivity(
-                                            launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                        )
-                                        true
-                                    } else {
-                                        false
-                                    }
-                                } catch (_: Exception) {
-                                    false
-                                }
-                                if (!launched) {
-                                    executeComboQuickSwitch(context, combo)
-                                }
+                                // Só intenção: abre a espera e o app da entrega a
+                                // aceitar. Turno, pausa, nuvem e cobrança só depois
+                                // da confirmação pela leitura.
+                                beginMergeAccept(combo, false)
                             }
 
                             MergeCardAction.START_PAUSE_GUIDE -> {
-                                // Inicia a sessão guiada; o cartão do fluxo mora no
-                                // topo desta mesma aba (PauseOtherAppsSection).
-                                val comboFamilies = setOfNotNull(
-                                    familyForAppName(combo.primaryOffer.appName),
-                                    familyForAppName(combo.secondaryOffer.appName)
-                                )
-                                val pauseTargets = PauseOtherAppsSession.start(context, comboFamilies)
-                                if (pauseTargets.isNotEmpty() && isVoiceActive) {
-                                    voiceManager?.speak(
-                                        "Fluxo de pausa aberto. Abra cada app e pause — o Radar confere pela leitura."
-                                    )
+                                val acceptSnap = MergeAcceptSession.snapshot(context)
+                                when {
+                                    acceptSnap.pending?.comboId == combo.id -> {
+                                        // Ainda falta o aceite no app: a pausa só
+                                        // nasce quando a leitura confirmar.
+                                        openComboTargetApp(combo)
+                                        Toast.makeText(
+                                            context,
+                                            "Primeiro aceite a entrega no app da ${combo.secondaryOffer.appName} — a pausa começa sozinha quando o Radar confirmar.",
+                                            Toast.LENGTH_LONG
+                                        ).show()
+                                    }
+                                    acceptSnap.hasActiveConfirmedMerge &&
+                                        acceptSnap.confirmedComboId == combo.id -> {
+                                        // Mesclagem já confirmada: (re)abre o fluxo
+                                        // guiado; o cartão mora no topo desta aba.
+                                        val comboFamilies = setOfNotNull(
+                                            familyForAppName(combo.primaryOffer.appName),
+                                            familyForAppName(combo.secondaryOffer.appName)
+                                        )
+                                        val pauseTargets = PauseOtherAppsSession.start(context, comboFamilies)
+                                        if (pauseTargets.isNotEmpty() && isVoiceActive) {
+                                            voiceManager?.speak(
+                                                "Fluxo de pausa aberto. Abra cada app e pause — o Radar confere pela leitura."
+                                            )
+                                        }
+                                        Toast.makeText(
+                                            context,
+                                            "Fluxo de pausa no topo da aba Mesclagens.",
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+                                    else -> {
+                                        // Sem espera nem confirmação: primeiro a
+                                        // intenção + aceite no app; a pausa vem depois.
+                                        beginMergeAccept(combo, false)
+                                        Toast.makeText(
+                                            context,
+                                            "A pausa dos outros apps começa quando o aceite for confirmado.",
+                                            Toast.LENGTH_LONG
+                                        ).show()
+                                    }
                                 }
-                                Toast.makeText(
-                                    context,
-                                    "Fluxo de pausa no topo da aba Mesclagens.",
-                                    Toast.LENGTH_SHORT
-                                ).show()
                             }
 
                             MergeCardAction.IGNORE -> {
+                                MergeAcceptSession.cancelPending(context, combo.id)
                                 poolEngine.dismissCombo(combo.id)
                                 LocalNotificationManager(context).cancelMergeNotification(combo.id)
                                 handleDeclineDecision()
@@ -627,8 +754,9 @@ fun StartupDeliveryCockpitScreen(
                             onOpenGuidedOnboarding = { showGuidedOnboarding = true },
                             topHeroCombo = topHeroCombo,
                             onAcceptHeroCombo = { combo ->
-                                handleAcceptCombo(combo)
-                                MergedRouteLauncher.onComboAccepted(context, combo)
+                                // Intenção apenas: a rota mesclada, o registro e a
+                                // cobrança só acontecem após a confirmação do aceite.
+                                beginMergeAccept(combo, true)
                             },
                             onDismissHeroCombo = { combo ->
                                 poolEngine.dismissCombo(combo.id)
@@ -710,7 +838,7 @@ fun StartupDeliveryCockpitScreen(
 
                     StartupTab.COMBOS -> {
                         StartupCombosTab(
-                            onComboAccepted = handleAcceptCombo,
+                            onComboAccepted = { combo -> beginMergeAccept(combo, true) },
                             onComboDeclined = handleDeclineDecision,
                             focusedComboId = focusedComboId,
                             onQuickMergeAction = handleQuickMergeAction,
@@ -2122,6 +2250,20 @@ private fun StartupCombosTab(
     val tabRankedCombos by tabPoolEngine.rankedCombos.collectAsState()
     val focusedCombo = focusedComboId?.let { id -> tabRankedCombos.firstOrNull { it.id == id } }
 
+    // Coreografia de aceite: o cartão do alerta mostra a espera enquanto o
+    // aceite no app alvo não é confirmado pela leitura (relê a cada retorno).
+    var acceptSnapshot by remember { mutableStateOf(MergeAcceptSession.snapshot(tabContext)) }
+    val tabLifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(tabLifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                acceptSnapshot = MergeAcceptSession.snapshot(tabContext)
+            }
+        }
+        tabLifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { tabLifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -2142,7 +2284,9 @@ private fun StartupCombosTab(
                     MergeQuickDecisionCard(
                         combo = focusedCombo,
                         onAction = { action -> onQuickMergeAction(focusedCombo, action) },
-                        modifier = Modifier.testTag("merge_quick_focused_card")
+                        modifier = Modifier.testTag("merge_quick_focused_card"),
+                        awaitingAccept = acceptSnapshot.pending?.comboId == focusedCombo.id,
+                        targetAppName = focusedCombo.secondaryOffer.appName
                     )
                 } else {
                     // O combo do alerta saiu do ranking (expirou/foi resolvido):

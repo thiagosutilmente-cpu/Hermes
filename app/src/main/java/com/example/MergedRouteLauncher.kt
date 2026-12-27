@@ -42,9 +42,15 @@ object MergedRouteLauncher {
     }
 
     /**
-     * Ponto único do aceite de mesclagem no Radar (toque do entregador): registra a aceitação no servidor
-     * (gatilho de cobrança) e cai direto na rota mesclada; sem geometria real, mantém o fluxo antigo.
+     * LEGADO (pré-coreografia de aceite, até a 3.2.10): registrava a aceitação no
+     * servidor (gatilho de cobrança) e abria a rota NO TOQUE do entregador no
+     * Radar, antes de ele aceitar a entrega no app de origem — ou seja, cobrava
+     * por uma mesclagem que podia nunca acontecer. Desde a 3.2.11 NINGUÉM chama
+     * isto no toque: o fluxo vivo é MergeAcceptSession (intenção -> confirmação
+     * pela leitura -> efeitos em StartupDeliveryCockpitScreen). Mantido só para
+     * referência histórica; não reutilizar em caminho de toque.
      */
+    @Deprecated("Dispara cobrança no toque, sem confirmação do aceite. Usar a coreografia MergeAcceptSession.")
     fun onComboAccepted(context: Context, combo: MergedDeliveryCombo) {
         try { FirstMergeBilling.registerAccepted(context, combo.id) } catch (_: Throwable) {}
         try { CalibrationTelemetry.recordMergeAccepted("merge") } catch (_: Throwable) {}

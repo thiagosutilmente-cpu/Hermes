@@ -14,6 +14,7 @@ import com.example.merge.NavScreenParser
 import com.example.merge.ParsedNavScreen
 import com.example.merge.RouteApp
 import com.example.merge.RouteLiveWriter
+import com.example.merge.RouteWriteOutcome
 import java.util.Locale
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
@@ -89,9 +90,19 @@ object RouteLiveBridge {
                 generation.incrementAndGet()
                 lastKey = null
                 RouteLiveWriter.onScreen(parsed, null, { null })
+                // Coreografia de aceite: tela de fim/online deste app pode encerrar uma espera.
+                if (packageName != null) {
+                    try { MergeAcceptSession.onDeliveryEnded(context, packageName) } catch (_: Throwable) {}
+                }
             }
-            NavScreenKind.NAV_STOPS -> handleNavStops(parsed, context)
-            NavScreenKind.OFFER_CARD -> Unit // tela de oferta: não mexe
+            NavScreenKind.NAV_STOPS -> handleNavStops(parsed, context, packageName)
+            NavScreenKind.OFFER_CARD -> {
+                // Tela de oferta: não mexe na rota; só anota para a coreografia de aceite
+                // (oferta vista + tela de fim depois = oferta encerrada sem aceite).
+                if (packageName != null) {
+                    try { MergeAcceptSession.onOfferCardSeen(context, packageName) } catch (_: Throwable) {}
+                }
+            }
             NavScreenKind.UNKNOWN -> {
                 // Fase 1 (Via 2): telas de ROTA EM ANDAMENTO da 99/iFood que o parser genérico
                 // não reconhece (etapas da 99; Coleta N/Entrega N do iFood) — extrai os endereços
@@ -104,14 +115,17 @@ object RouteLiveBridge {
                         generation.incrementAndGet()
                         lastKey = null
                         RouteLiveWriter.onScreen(ParsedNavScreen(NavScreenKind.DELIVERY_ENDED), null, { null })
+                        if (packageName != null) {
+                            try { MergeAcceptSession.onDeliveryEnded(context, packageName) } catch (_: Throwable) {}
+                        }
                     }
-                    else -> extraction.toParsedNavScreen()?.let { handleNavStops(it, context) }
+                    else -> extraction.toParsedNavScreen()?.let { handleNavStops(it, context, packageName) }
                 }
             }
         }
     }
 
-    private fun handleNavStops(parsed: ParsedNavScreen, context: Context) {
+    private fun handleNavStops(parsed: ParsedNavScreen, context: Context, packageName: String?) {
         val key = parsed.stops.joinToString("|") { "${it.type}:${it.address}" } + "|amb=${parsed.ambiguous}"
         val now = System.currentTimeMillis()
         if (key == lastKey && now - lastAttemptMs < RETRY_SAME_SCREEN_MS) return
@@ -123,8 +137,18 @@ object RouteLiveBridge {
         executor.execute {
             // Se a entrega mudou/encerrou enquanto geocodificava, o resolvedor devolve null => esvazia.
             val guarded = AddressResolver { a -> if (generation.get() != gen) null else base.resolve(a) }
-            try { RouteLiveWriter.onScreen(parsed, position, guarded) }
-            catch (_: Exception) { ActiveRouteHolder.clear("erro ao gravar rota") }
+            val outcome = try { RouteLiveWriter.onScreen(parsed, position, guarded) }
+            catch (_: Exception) { ActiveRouteHolder.clear("erro ao gravar rota"); null }
+            // Coreografia de aceite: rota PUBLICADA a partir da tela deste app é a
+            // confirmação passiva do aceite (a 2ª rota nasceu). Assinatura das paradas
+            // = tipo + endereço lido, igual à chave de dedup acima.
+            if (outcome is RouteWriteOutcome.Published && packageName != null) {
+                try {
+                    val signature = parsed.stops
+                        .map { "${it.type}:${it.address.trim().lowercase()}" }.toSet()
+                    MergeAcceptSession.onRoutePublished(context, packageName, signature)
+                } catch (_: Throwable) {}
+            }
         }
     }
 
