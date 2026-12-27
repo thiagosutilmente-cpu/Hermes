@@ -27,6 +27,9 @@ object TechDiaryCodes {
     const val OFFER_DISCARDED = "offer_discarded"
     const val APP_ERROR = "app_error"
     const val APP_STARTED = "app_started"
+    // Correcao de 27/12/2026: estado periodico do aparelho (so codigos/contadores).
+    const val DEVICE_STATE = "device_state"
+    const val STATE_MARKER = "estado_periodico"
     // Build 3.2.5: modo do cartão de lista (R1) e ciclo de vida das regras remotas.
     const val LIST_CARD_MODE = "list_card_mode"
     const val READER_RULES_APPLIED = "reader_rules_applied"

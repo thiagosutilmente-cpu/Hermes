@@ -106,24 +106,31 @@ object ReaderRulesService {
 
     private fun fetchNow(target: Target) {
         if (!started) return
-        val token = try {
-            SubscriptionManager.getAuthToken()?.trim()?.takeIf { it.isNotEmpty() }
-        } catch (_: Throwable) { null } ?: return // sem sessão: fica na regra atual
+        // Mesma identidade do diario: token de conta OU identidade do aparelho
+        // (a regra remota tinha o mesmo defeito do diario: nunca era buscada
+        // em aparelho trial/gratis, que nao tem token de conta).
+        // Sem nenhuma das duas: fica na regra atual (embutida/cache).
+        val identity = try { TechDiary.identityForUpload() } catch (_: Throwable) { DiaryIdentity.None }
+        if (identity is DiaryIdentity.None) return
         val since = if (target.facade.source == ListScreenFacade.Source.REMOTE) {
             target.facade.activeRulesVersion()
         } else {
             ""
         }
-        val url = "$BASE/api/v1/reader-rules?app=${target.appKey}&since=" +
+        var url = "$BASE/api/v1/reader-rules?app=${target.appKey}&since=" +
             URLEncoder.encode(since, "UTF-8")
+        if (identity is DiaryIdentity.Device) {
+            url += "&deviceId=" + URLEncoder.encode(identity.deviceId, "UTF-8") +
+                "&userUid=" + URLEncoder.encode(identity.userUid, "UTF-8")
+        }
         val code: Int
         val body: String
         try {
-            val req = Request.Builder()
-                .url(url)
-                .header("Authorization", "Bearer $token")
-                .get()
-                .build()
+            val reqBuilder = Request.Builder().url(url).get()
+            if (identity is DiaryIdentity.Bearer) {
+                reqBuilder.header("Authorization", "Bearer ${identity.token}")
+            }
+            val req = reqBuilder.build()
             http.newCall(req).execute().use { resp ->
                 code = resp.code
                 body = resp.body?.string() ?: ""

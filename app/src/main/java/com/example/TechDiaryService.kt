@@ -28,6 +28,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.merge.ListObservation
+import com.google.firebase.Firebase
+import com.google.firebase.auth.auth
+import com.example.merge.ListScreenRead99
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -79,6 +82,8 @@ object TechDiary {
 
     @Volatile private var started = false
     @Volatile private var flushScheduled = false
+    @Volatile private var flushFailures = 0
+    @Volatile private var retryScheduled = false
     private lateinit var appCtx: Context
     private lateinit var prefs: SharedPreferences
     @Volatile private var appVersion: String = ""
@@ -98,7 +103,55 @@ object TechDiary {
         installUncaughtHandler()
         recordAppStarted()
         scheduleFlush(2_000)
+        // Estado periodico do aparelho: garante evento (e tentativa de envio)
+        // mesmo sem oferta/tela nova - e o servidor passa a enxergar os apps
+        // monitorados e as permissoes de cada aparelho.
+        executor.scheduleWithFixedDelay(
+            { try { recordDeviceState() } catch (_: Throwable) {} },
+            60, 30 * 60, TimeUnit.SECONDS
+        )
     }
+
+    /**
+     * Identidade de envio: token de conta quando existe; senao, a identidade do
+     * aparelho (fingerprint estavel + UID da sessao) - a mesma do trial/start.
+     * Sem nenhuma das duas, DiaryIdentity.None (o lote fica local e tenta depois).
+     * A leitura do fingerprint vem primeiro porque ela inicializa as prefs.
+     */
+    fun identityForUpload(): DiaryIdentity {
+        if (!started) return DiaryIdentity.None
+        val deviceId = try { SubscriptionManager.getStableDeviceFingerprint(appCtx) } catch (_: Throwable) { null }
+        val token = try { SubscriptionManager.getAuthToken() } catch (_: Throwable) { null }
+        val uid = try { Firebase.auth.currentUser?.uid } catch (_: Throwable) { null }
+        return DiaryIdentityResolver.resolve(token, deviceId, uid)
+    }
+
+    /** Estado do aparelho em codigos/contadores (apps monitorados + permissoes). */
+    fun recordDeviceState() {
+        if (!started) return
+        val detail = buildDeviceStateDetail(appCtx) ?: return
+        throttled(
+            TechDiaryEvent(
+                newId(), now(), TechDiaryCodes.DEVICE_STATE,
+                marker = TechDiaryCodes.STATE_MARKER, detail = detail
+            ),
+            windowMs = 25 * 60_000L
+        )
+    }
+
+    private fun buildDeviceStateDetail(context: Context): String? = try {
+        val families = MonitoredApps.Family.values()
+        val enabled = families.map { MonitoredApps.isEnabled(context, it) }
+        val perm = readPermissionsChecklistStatus(context)
+        DeviceStateEvent.detail(
+            appsOn = enabled.count { it },
+            appsAll = families.size,
+            permOn = perm.grantedCount,
+            permAll = perm.totalCount,
+            essentialsReady = perm.essentialsReady,
+            familiesMask = DeviceStateEvent.familiesMask(enabled)
+        )
+    } catch (_: Throwable) { null }
 
     fun snapshot(limit: Int): List<TechDiaryEvent> = core.snapshot(limit)
 
@@ -253,38 +306,69 @@ object TechDiary {
         executor.schedule({ flushScheduled = false; flushNow() }, delayMs, TimeUnit.MILLISECONDS)
     }
 
-    /** Envia os eventos ainda não confirmados pelo servidor. Sem token ou sem rede: ficam locais. */
+    /**
+     * Envia os eventos ainda não confirmados pelo servidor.
+     * Identidade: token de conta OU identidade do aparelho (trial/gratis).
+     * Falha (sem identidade, sem rede ou HTTP fora de 2xx): o watermark nao anda,
+     * nada se perde e um retry com backoff e agendado. Antes desta correcao a
+     * falha era engolida e o lote so tentava de novo se um evento novo chegasse -
+     * e sem token de conta o envio nem era tentado (diario morto em trial).
+     */
     private fun flushNow() {
         if (!started) return
-        val token = try {
-            SubscriptionManager.getAuthToken()?.trim()?.takeIf { it.isNotEmpty() }
-        } catch (_: Throwable) { null } ?: return
+        val identity = identityForUpload()
+        if (identity is DiaryIdentity.None) {
+            onFlushFailed()
+            return
+        }
         val all = core.snapshot()
-        if (all.isEmpty()) return
-        val lastSentId = prefs.getString(K_LAST_SENT_ID, null)
-        val idx = if (lastSentId == null) -1 else all.indexOfFirst { it.id == lastSentId }
-        val pending = if (idx >= 0) all.drop(idx + 1) else all
-        if (pending.isEmpty()) return
+        if (all.isEmpty()) {
+            flushFailures = 0
+            return
+        }
+        val pending = DiaryBatch.pending(all, prefs.getString(K_LAST_SENT_ID, null))
+        if (pending.isEmpty()) {
+            flushFailures = 0
+            return
+        }
         val eventsJson = pending.mapNotNull { it.toJsonOrNull() }
-        if (eventsJson.isEmpty()) return
-        val body = "{" +
-            "\"app_version\":\"${TechDiaryEvent.esc(appVersion)}\"," +
-            "\"android_sdk\":${Build.VERSION.SDK_INT}," +
-            "\"android_release\":\"${TechDiaryEvent.esc(Build.VERSION.RELEASE ?: "")}\"," +
-            "\"events\":[${eventsJson.joinToString(",")}]" +
-            "}"
+        if (eventsJson.isEmpty()) {
+            // Eventos que jamais serializam nao podem travar a fila para sempre.
+            prefs.edit().putString(K_LAST_SENT_ID, pending.last().id).apply()
+            flushFailures = 0
+            return
+        }
+        val body = DiaryBatch.buildJson(
+            appVersion, Build.VERSION.SDK_INT, Build.VERSION.RELEASE ?: "", eventsJson, identity
+        )
         val code = try {
-            val req = Request.Builder()
+            val builder = Request.Builder()
                 .url("$BASE/api/v1/tech-diary/events")
-                .header("Authorization", "Bearer $token")
                 .post(body.toRequestBody("application/json; charset=utf-8".toMediaType()))
-                .build()
-            http.newCall(req).execute().use { it.code }
+            if (identity is DiaryIdentity.Bearer) {
+                builder.header("Authorization", "Bearer ${identity.token}")
+            }
+            http.newCall(builder.build()).execute().use { it.code }
         } catch (_: Exception) { null }
         if (code != null && code in 200..299) {
             prefs.edit().putString(K_LAST_SENT_ID, pending.last().id).apply()
+            flushFailures = 0
+        } else {
+            onFlushFailed()
         }
-        // Qualquer falha: watermark não anda e o lote é tentado de novo — nada se perde.
+    }
+
+    /** Agenda o retry do envio com backoff (30s -> 30min). Um por vez. */
+    private fun onFlushFailed() {
+        if (!started) return
+        flushFailures++
+        if (retryScheduled) return
+        retryScheduled = true
+        executor.schedule(
+            { retryScheduled = false; flushNow() },
+            DiaryBackoff.delayMs(flushFailures - 1),
+            TimeUnit.MILLISECONDS
+        )
     }
 }
 
@@ -304,12 +388,21 @@ object ProblemReportSender {
     fun send(packageJson: String, callback: (Result<Int>) -> Unit) {
         executor.execute {
             val result: Result<Int> = try {
-                val token = SubscriptionManager.getAuthToken()?.trim()?.takeIf { it.isNotEmpty() }
-                    ?: throw IllegalStateException("sem sessao")
-                val req = Request.Builder()
-                    .url("$BASE/api/v1/problem-reports")
-                    .header("Authorization", "Bearer $token")
-                    .post(packageJson.toRequestBody("application/json; charset=utf-8".toMediaType()))
+                val identity = TechDiary.identityForUpload()
+                if (identity is DiaryIdentity.None) throw IllegalStateException("sem sessao")
+                val builder = Request.Builder().url("$BASE/api/v1/problem-reports")
+                val bodyJson = if (identity is DiaryIdentity.Device) {
+                    // Sem token de conta: a identidade do aparelho vai no corpo.
+                    org.json.JSONObject(packageJson)
+                        .put("device_id", identity.deviceId)
+                        .put("user_uid", identity.userUid)
+                        .toString()
+                } else {
+                    builder.header("Authorization", "Bearer ${(identity as DiaryIdentity.Bearer).token}")
+                    packageJson
+                }
+                val req = builder
+                    .post(bodyJson.toRequestBody("application/json; charset=utf-8".toMediaType()))
                     .build()
                 http.newCall(req).execute().use { resp ->
                     val bodyText = resp.body?.string() ?: ""
