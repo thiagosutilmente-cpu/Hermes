@@ -79,7 +79,23 @@ data class ExactRequest(
     /** Ponto da zona-base para contar a volta no km total; null = não contar volta. */
     val basePoint: GeoPoint? = null,
     /** Latência ponta a ponta medida (leitor+juiz+voz), quando o chamador a conhece. */
-    val endToEndLatencyMs: Long? = null
+    val endToEndLatencyMs: Long? = null,
+    /**
+     * Fonte da matriz de tempos deste julgamento (malha viária real quando o
+     * serviço de rotas respondeu; null = estimativa geométrica da Spec 1).
+     * É INSUMO do juiz, não parte da busca: enumerador e verificador leem a
+     * mesma fonte, cada um pelo seu caminho de código.
+     */
+    val legProvider: LegProvider? = null,
+    /** Chuva no momento do julgamento (sinal do chamador; sem sinal = seco). */
+    val rain: Boolean = false,
+    /**
+     * Missão/promoção da ROTA posta em risco (E4, modelo de prazo): se a
+     * sequência final passar de [missionDeadlineMin] minutos no total,
+     * [missionAtRiskBrl] é subtraído do objetivo dessa sequência.
+     */
+    val missionAtRiskBrl: Double = 0.0,
+    val missionDeadlineMin: Double? = null
 )
 
 /** Parâmetros do Juiz Exato. Defaults = premissas dos estudos de 27/12/2026 (não medidas). */
@@ -114,7 +130,26 @@ data class ExactJudgeParams(
     /** Velocidade média urbana e fator de rua sobre a linha reta (matriz de tempos). */
     val avgSpeedKmh: Double = 22.0,
     val roadFactor: Double = 1.3,
-    val dwellMinutesPerStop: Double = 2.0
+    val dwellMinutesPerStop: Double = 2.0,
+    /**
+     * GUARDA PESSIMISTA (27/12/2026): a mesclagem vencedora é rejulgada com os
+     * minutos majorados pelo fator do cenário; só é aprovada se o MESMO
+     * conjunto continuar vencendo e certificado no cenário pessimista.
+     * Seco = 1,30 (incerteza típica de trânsito urbano sobre o tempo livre);
+     * chuva = 22/14 ≈ 1,571 (defaults secos de 22 km/h × rua medida a 14 km/h
+     * no laboratório). Aprovar com folga ou silenciar — nunca abençoar
+     * combinação que só fecha na estimativa otimista.
+     */
+    val pessimisticGuardEnabled: Boolean = true,
+    val pessimisticFactorDry: Double = 1.30,
+    val pessimisticFactorRain: Double = 22.0 / 14.0,
+    /**
+     * Portão da âncora (N2 da régua de pesquisa): rota de UM pedido cujo valor
+     * CONHECIDO rende menos que este R$/km sozinha não recebe mesclagem —
+     * "A sozinho vale" aplicado à rota. Valor desconhecido (0) = portão não
+     * dispara (o juiz nunca inventa o dado que não tem).
+     */
+    val anchorMinValuePerKmBrl: Double = 1.50
 ) {
     fun hardCapFor(app: String): Double = delayHardCapMinByApp[app.uppercase()] ?: delayHardCapDefaultMin
     fun latencyBudgetFor(app: String): Long = latencyBudgetMsByApp[app.uppercase()] ?: latencyBudgetDefaultMs
@@ -127,7 +162,9 @@ enum class ExactVerdictKind { MERGE, NO_MERGE, NO_DATA }
 enum class FilterReason {
     PAYOUT_NOT_READ, PICKUP_NOT_READ, DROPOFF_NOT_READ,
     NEIGHBORHOOD_WITHOUT_WORST_CASE, ZERO_WINDOW_REGIME, THIRD_ROUTE,
-    DUPLICATE_ORDER, EMPTY_CANDIDATES
+    DUPLICATE_ORDER, EMPTY_CANDIDATES,
+    /** Âncora conhecida abaixo do corte de R$/km: a rota sozinha não vale (N2). */
+    ANCHOR_BELOW_CUTOFF
 }
 
 /** Uma parada da sequência final, referenciada por pedido+tipo. */
@@ -166,6 +203,12 @@ data class ExactVerdict(
     val filtered: Map<String, FilterReason> = emptyMap(),
     /** true quando o destino só-bairro foi tratado por cenários (centróide + pior caso). */
     val scenarioJudged: Boolean = false,
+    /** Fonte da matriz de tempos que julgou (ESTIMATE, ROUTE_TABLE, ...). */
+    val legSource: String = "ESTIMATE",
+    /** Guarda pessimista: true = a mescla venceu também majorada; null = não se aplicou. */
+    val pessimisticGuardPassed: Boolean? = null,
+    /** Fator de majoração usado pela guarda neste veredito (1,0 = guarda desligada). */
+    val pessimisticFactor: Double = 1.0,
     val certificate: Certificate = Certificate(true, null, emptyList(), emptyList()),
     /** Motivo textual curto (sempre estimativa; vazio quando o veredito é falar). */
     val reason: String = ""

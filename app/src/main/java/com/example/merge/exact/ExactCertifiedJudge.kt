@@ -18,10 +18,13 @@ class ExactCertifiedJudge(private val params: ExactJudgeParams = ExactJudgeParam
     private val verifier = ExactVerifier(params)
 
     fun judge(request: ExactRequest): ExactVerdict {
+        val baseProvider = request.legProvider ?: EstimateLegProvider(params)
+        val legSource = baseProvider.source
         if (request.candidates.isEmpty()) {
             return ExactVerdict(
                 kind = ExactVerdictKind.NO_DATA,
                 filtered = emptyMap(),
+                legSource = legSource,
                 reason = "sem candidatas"
             )
         }
@@ -30,6 +33,7 @@ class ExactCertifiedJudge(private val params: ExactJudgeParams = ExactJudgeParam
             return ExactVerdict(
                 kind = ExactVerdictKind.NO_DATA,
                 filtered = filtered,
+                legSource = legSource,
                 reason = "todas as candidatas reprovadas no filtro duro"
             )
         }
@@ -59,6 +63,7 @@ class ExactCertifiedJudge(private val params: ExactJudgeParams = ExactJudgeParam
                 regretByCandidate = regret,
                 filtered = filtered,
                 scenarioJudged = outcome.scenarioJudged,
+                legSource = legSource,
                 certificate = cert,
                 reason = if (!outcome.scenarioUnanimous) {
                     "cenários do destino-bairro discordam — não mescla"
@@ -80,9 +85,49 @@ class ExactCertifiedJudge(private val params: ExactJudgeParams = ExactJudgeParam
                 regretByCandidate = regret,
                 filtered = filtered,
                 scenarioJudged = outcome.scenarioJudged,
+                legSource = legSource,
                 certificate = cert,
                 reason = "verificador vetou: ${cert.vetoes.joinToString(";")}"
             )
+        }
+
+        // GUARDA PESSIMISTA: a vencedora é REJULGADA com os minutos majorados
+        // pelo fator do cenário (seco/chuva). Só é aprovada se o MESMO
+        // conjunto continuar vencendo e certificado sob tempos piores —
+        // aprovar com folga ou silenciar; combinação que só fecha na
+        // estimativa otimista não é abençoada.
+        var guardPassed: Boolean? = null
+        var guardFactor = 1.0
+        if (params.pessimisticGuardEnabled) {
+            guardFactor = if (request.rain) params.pessimisticFactorRain
+                else params.pessimisticFactorDry
+            val pessRequest = request.copy(
+                legProvider = PessimisticLegProvider(baseProvider, guardFactor)
+            )
+            val pessOutcome = enumerator.evaluate(pessRequest, survivors)
+            val pessCert = verifier.verify(pessRequest, survivors, pessOutcome)
+            guardPassed = pessCert.passed &&
+                pessOutcome.winner.acceptedIds == winner.acceptedIds
+            if (guardPassed != true) {
+                return ExactVerdict(
+                    kind = ExactVerdictKind.NO_DATA,
+                    objectiveBrl = winner.objectiveBrl,
+                    baseObjectiveBrl = outcome.base.objectiveBrl,
+                    marginBrl = winner.objectiveBrl - outcome.runnerUpObjectiveBrl,
+                    marginalGainBrl = winner.objectiveBrl - outcome.base.objectiveBrl,
+                    delayByOrder = winner.delayByOrder,
+                    minForwardSlackMin = minSlack,
+                    regretByCandidate = regret,
+                    filtered = filtered,
+                    scenarioJudged = outcome.scenarioJudged,
+                    legSource = legSource,
+                    pessimisticGuardPassed = false,
+                    pessimisticFactor = guardFactor,
+                    certificate = cert,
+                    reason = "guarda pessimista: com tempos majorados em " +
+                        "${Math.round((guardFactor - 1.0) * 100)}% a mesclagem não se sustenta — silêncio"
+                )
+            }
         }
         return ExactVerdict(
             kind = ExactVerdictKind.MERGE,
@@ -97,6 +142,9 @@ class ExactCertifiedJudge(private val params: ExactJudgeParams = ExactJudgeParam
             regretByCandidate = regret,
             filtered = filtered,
             scenarioJudged = outcome.scenarioJudged,
+            legSource = legSource,
+            pessimisticGuardPassed = guardPassed,
+            pessimisticFactor = guardFactor,
             certificate = cert,
             reason = ""
         )

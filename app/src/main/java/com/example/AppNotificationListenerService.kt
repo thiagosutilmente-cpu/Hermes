@@ -28,6 +28,8 @@ import com.example.merge.IntervalEngine
 import com.example.merge.MergeAdvisor
 import com.example.merge.ShadowSwitch
 import com.example.merge.ShadowedAdvisor
+import com.example.merge.exact.ExactVerdictKind
+import com.example.merge.routing.ExactJudgeGateway
 import java.util.Locale
 import java.util.regex.Pattern
 
@@ -498,17 +500,29 @@ class AppNotificationListenerService : NotificationListenerService() {
         val offer = AdvisorOffer(orderId, payoutBrl, distanceKm)
         val route = ActiveRouteHolder.current
         val old = shadowedAdvisor.advise(offer, route) // mantém o registro da sombra como log
-        // E4: o veredito do motor novo vale quando há rota + geometria real e a chave não está em kill.
-        // Qualquer erro, kill ou falta de geometria/silêncio => veredito antigo (falha fechada).
+        // Juiz Exato ligado (3.2.14): com rota + geometria real e a chave fora
+        // de kill, quem vale é o Juiz Exato — matriz de tempos de rua (cache
+        // aquecido em fundo; sem cache, a estimativa) + guarda pessimista.
+        // MERGE => MESCLAR; NO_MERGE => RECUSAR; NO_DATA, erro, kill ou falta
+        // de geometria => veredito antigo (falha fechada, como o SILENT era).
         val result = try {
             val p = offer.pickup; val d = offer.dropoff
             if (route != null && route.stops.isNotEmpty() && p != null && d != null && ShadowSwitch.isEnabled(shadowStore)) {
-                val r = IntervalEngine().evaluate(route, IntervalOffer(orderId, p, d, payoutBrl, GeoQuality.ADDRESS, GeoQuality.ADDRESS, offer.readyInMinutes, offer.promisedByMinute))
-                val text = r.reasons.firstOrNull() ?: old.reason
-                when (r.zone) {
-                    Zone.GREEN -> old.copy(verdict = AdvisorVerdict.MESCLAR, reason = text, usedRoute = true)
-                    Zone.YELLOW, Zone.RED -> old.copy(verdict = AdvisorVerdict.RECUSAR, reason = text, usedRoute = true)
-                    Zone.SILENT -> old
+                val v = ExactJudgeGateway.judgeOffer(offer, route)
+                when (v.kind) {
+                    ExactVerdictKind.MERGE -> old.copy(
+                        verdict = AdvisorVerdict.MESCLAR,
+                        reason = "Cabe na sua rota, ganho extra estimado de " +
+                            "R$ " + String.format(java.util.Locale("pt", "BR"), "%.2f", v.marginalGainBrl) +
+                            " com a melhor ordem de paradas.",
+                        netGainBrl = v.marginalGainBrl, usedRoute = true
+                    )
+                    ExactVerdictKind.NO_MERGE -> old.copy(
+                        verdict = AdvisorVerdict.RECUSAR,
+                        reason = v.reason.ifEmpty { old.reason },
+                        netGainBrl = v.marginalGainBrl, usedRoute = true
+                    )
+                    ExactVerdictKind.NO_DATA -> old
                 }
             } else old
         } catch (_: Throwable) { old }

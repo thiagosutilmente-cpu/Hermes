@@ -4,6 +4,14 @@ import android.content.Context
 import android.location.Location
 import android.util.Log
 import com.example.merge.AddressResolver
+import com.example.merge.GeoPoint
+import com.example.merge.StopType
+import com.example.merge.exact.ExactCandidate
+import com.example.merge.exact.ExactRequest
+import com.example.merge.exact.ExactRouteStop
+import com.example.merge.exact.ExactVerdictKind
+import com.example.merge.exact.Traced
+import com.example.merge.routing.ExactJudgeGateway
 import com.example.merge.BrazilianStreetAddress
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -438,6 +446,47 @@ class DeepOrderPoolMergingEngine private constructor(private val context: Contex
     }
 
     /**
+     * Juiz Exato como portão do par (3.2.14): com geometria real dos dois
+     * lados, o par é julgado como inserção (primária = rota, secundária =
+     * candidata) com a melhor matriz disponível (cache de malha viária
+     * aquecido em fundo; sem cache, a estimativa). Só o NÃO-MESCLAR
+     * afirmativo do juiz derruba o par; silêncio (NO_DATA) ou erro mantêm o
+     * veredito do pool — o portão é fechado para aprovar e aberto para
+     * calar: o Juiz Exato nunca inventa um combo que o pool não viu.
+     */
+    private fun exactJudgeRejectsPair(o1: ScreenPoolOffer, o2: ScreenPoolOffer, loc: LocationSpeedState): Boolean {
+        if (!o1.hasValidCoordinates() || !o2.hasValidCoordinates()) return false
+        return try {
+            val position = GeoPoint(loc.latitude, loc.longitude)
+            val primaryPickup = GeoPoint(o1.pickupLat, o1.pickupLng)
+            val primaryDropoff = GeoPoint(o1.dropoffLat, o1.dropoffLng)
+            val secondaryPickup = GeoPoint(o2.pickupLat, o2.pickupLng)
+            val secondaryDropoff = GeoPoint(o2.dropoffLat, o2.dropoffLng)
+            ExactJudgeGateway.warmAsync(
+                listOf(position, primaryPickup, primaryDropoff, secondaryPickup, secondaryDropoff)
+            )
+            val request = ExactRequest(
+                position = position,
+                routeStops = listOf(
+                    ExactRouteStop(o1.id, StopType.PICKUP, primaryPickup, o1.appName, null, null, o1.value),
+                    ExactRouteStop(o1.id, StopType.DROPOFF, primaryDropoff, o1.appName, null, null, o1.value)
+                ),
+                candidates = listOf(
+                    ExactCandidate(
+                        orderId = o2.id, app = o2.appName,
+                        payout = Traced.read(o2.value),
+                        pickupPoint = Traced.read(secondaryPickup),
+                        dropoffPoint = Traced.read(secondaryDropoff),
+                        readyIn = Traced.unknown(), promisedBy = Traced.unknown(),
+                        isAnchor = false
+                    )
+                )
+            )
+            ExactJudgeGateway.judge(request).kind == ExactVerdictKind.NO_MERGE
+        } catch (_: Throwable) { false }
+    }
+
+    /**
      * Recalcula os melhores combos combinando pares de ofertas e calculando lucro líquido real.
      */
     fun recalculateOptimalCombos() {
@@ -470,7 +519,9 @@ class DeepOrderPoolMergingEngine private constructor(private val context: Contex
                     }
 
                     val combo = evaluatePair(o1, o2, costPerKm, currentLoc)
-                    if (combo != null && combo.slaSafetyScore >= 70 && combo.extraDeviationMeters <= 2200) {
+                    if (combo != null && combo.slaSafetyScore >= 70 && combo.extraDeviationMeters <= 2200 &&
+                        !exactJudgeRejectsPair(o1, o2, currentLoc)
+                    ) {
                         combos.add(combo)
                     }
                 }

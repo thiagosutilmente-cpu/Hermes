@@ -54,9 +54,10 @@ class ExactEnumerator(private val params: ExactJudgeParams) {
         val candStops: Map<String, Pair<TimedStop, TimedStop>>,
         val infos: Map<String, OrderInfo>,
         val defaultWaitIds: Set<String>,
-        val imposedIds: Set<String>
+        val imposedIds: Set<String>,
+        val provider: LegProvider
     ) {
-        val baseSim: SimResult = simulate(request.position, routeTimed, request.basePoint, defaultWaitIds)
+        val baseSim: SimResult = simulate(request.position, routeTimed, request.basePoint, defaultWaitIds, provider)
         val baseScored: ScoredSequence = score(request, routeTimed, baseSim, infos, null, routeTimed, baseSim)
     }
 
@@ -125,7 +126,10 @@ class ExactEnumerator(private val params: ExactJudgeParams) {
         }
         val imposedIds = survivors.filter { it.imposedBlock }.map { it.orderId }.toSet()
         val routeOrderCount = request.routeStops.map { it.orderId }.toSet().size
-        val ctx = Ctx(request, routeTimed, candStops, infos, defaultWaitIds, imposedIds)
+        // Matriz de tempos DESTE julgamento: a fonte vem no pedido (malha
+        // viária real quando disponível); sem fonte, a estimativa da Spec 1.
+        val provider = request.legProvider ?: EstimateLegProvider(params)
+        val ctx = Ctx(request, routeTimed, candStops, infos, defaultWaitIds, imposedIds, provider)
 
         var evaluated = 0
         var best: ScoredSequence = ctx.baseScored
@@ -134,7 +138,7 @@ class ExactEnumerator(private val params: ExactJudgeParams) {
 
         fun consider(stops: List<TimedStop>) {
             evaluated++
-            val sim = simulate(request.position, stops, request.basePoint, defaultWaitIds)
+            val sim = simulate(request.position, stops, request.basePoint, defaultWaitIds, provider)
             val scored = score(request, stops, sim, infos, ctx)
             // Teto de rotas simultâneas vale também para o conjunto: rota com 1
             // pedido + 2 candidatas NÃO pode virar 3 rotas (regra dura).
@@ -240,7 +244,8 @@ class ExactEnumerator(private val params: ExactJudgeParams) {
         position: GeoPoint,
         stops: List<TimedStop>,
         basePoint: GeoPoint?,
-        defaultWaitIds: Set<String>
+        defaultWaitIds: Set<String>,
+        provider: LegProvider
     ): SimResult {
         var km = 0.0
         var clock = 0.0
@@ -248,9 +253,9 @@ class ExactEnumerator(private val params: ExactJudgeParams) {
         val arrivals = ArrayList<Double>(stops.size)
         val waits = ArrayList<Double>(stops.size)
         for (s in stops) {
-            val leg = ExactTimeEngine.legKm(cur, s.point, params)
-            km += leg
-            clock += ExactTimeEngine.legMinutes(leg, params)
+            val leg = provider.leg(cur, s.point)
+            km += leg.km
+            clock += leg.minutes
             val arrival = clock
             var wait = 0.0
             if (s.type == StopType.PICKUP) {
@@ -270,7 +275,7 @@ class ExactEnumerator(private val params: ExactJudgeParams) {
             cur = s.point
         }
         if (basePoint != null && stops.isNotEmpty()) {
-            km += ExactTimeEngine.legKm(cur, basePoint, params)
+            km += provider.leg(cur, basePoint).km
         }
         val fts = MutableList(stops.size) { Double.POSITIVE_INFINITY }
         var slackAhead = Double.POSITIVE_INFINITY
@@ -313,11 +318,38 @@ class ExactEnumerator(private val params: ExactJudgeParams) {
         for (oid in stops.map { it.orderId }.toSet()) v += infos[oid]?.effectiveValueBrl ?: 0.0
         v -= params.costPerKmBrl * sim.totalKm
         v -= penalty
-        stops.forEachIndexed { idx, s ->
-            if (s.isNewPickup) v -= sim.waitByIndex[idx] * params.timeValuePerMinuteBrl
+        // OBJETIVO v1.1 (27/12/2026, régua do laboratório virada fórmula):
+        // custo de oportunidade do tempo ADICIONADO à rota (E2). Cada minuto a
+        // mais no relógio custa a taxa que a própria rota rende por minuto —
+        // ou, sem valor de rota conhecido, o valor pessoal do minuto. As
+        // esperas em coleta nova entram aqui dentro (são minutos do relógio),
+        // sem a cobrança separada da Spec 1: cobrar duas vezes o mesmo minuto
+        // era dupla contagem. Uma mesclagem só vence se render por minuto
+        // adicionado MAIS que a rota rende — é o E2 como desigualdade.
+        val addedMin = maxOf(0.0, sim.totalMinutes - bSim.totalMinutes)
+        v -= addedMin * opportunityRatePerMinute(infos, bSim)
+        // Missão da ROTA (E4 com prazo, modelo do oráculo): sequência cujo
+        // relógio total estoura o prazo perde o valor em risco — inclusive a
+        // base, se ela sozinha já estoura (aí a missão já era, para todos).
+        val missionDeadline = request.missionDeadlineMin
+        if (missionDeadline != null && sim.totalMinutes > missionDeadline) {
+            v -= request.missionAtRiskBrl
         }
         for (oid in acceptedIds) v -= infos[oid]?.missionAtRiskBrl ?: 0.0
         return ScoredSequence(stops, acceptedIds, v, sim, delays)
+    }
+
+    /**
+     * Taxa de oportunidade (R$/min): valor conhecido da rota ÷ duração da
+     * rota sozinha. Sem valor de rota conhecido, o valor pessoal do minuto
+     * dos parâmetros. Derivação de INSUMO (não é busca): o verificador a
+     * reimplementa com as mesmas três linhas, de propósito.
+     */
+    private fun opportunityRatePerMinute(infos: Map<String, OrderInfo>, baseSim: SimResult): Double {
+        val routePayout = infos.values.filter { !it.isNew }.sumOf { it.effectiveValueBrl }
+        return if (routePayout > 0.0 && baseSim.totalMinutes > 0.0) {
+            routePayout / baseSim.totalMinutes
+        } else params.timeValuePerMinuteBrl
     }
 
     private fun seqKey(stops: List<TimedStop>): String =

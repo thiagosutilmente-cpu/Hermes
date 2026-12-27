@@ -17,7 +17,7 @@ object ExactTestKit {
         val promisedBy: Double?, val readyIn: Double?, val isNew: Boolean, val defaultWait: Boolean
     )
 
-    data class OSim(val km: Double, val arrivals: List<Double>, val waits: List<Double>)
+    data class OSim(val km: Double, val totalMinutes: Double, val arrivals: List<Double>, val waits: List<Double>)
 
     fun sim(position: GeoPoint, stops: List<OStop>, basePoint: GeoPoint?, p: ExactJudgeParams): OSim {
         var km = 0.0
@@ -44,7 +44,7 @@ object ExactTestKit {
             cur = s.point
         }
         if (basePoint != null && stops.isNotEmpty()) km += cur.distanceKmTo(basePoint) * p.roadFactor
-        return OSim(km, arr, wts)
+        return OSim(km, clock, arr, wts)
     }
 
     /** Objetivo pela fórmula da spec, calculado pelo código do teste. −∞ se inviável. */
@@ -83,8 +83,18 @@ object ExactTestKit {
             if (delay > cap + 1e-9) return Double.NEGATIVE_INFINITY
             if (delay > p.delayToleranceMin) v -= (delay - p.delayToleranceMin) * p.delayPenaltyPerMinuteBrl
         }
-        for ((idx, st) in materialized.withIndex()) {
-            if (st.isNew && st.type == StopType.PICKUP) v -= s.waits[idx] * p.timeValuePerMinuteBrl
+        // Objetivo v1.1 (mesma fórmula do enumerador e do verificador,
+        // terceiro código): custo de oportunidade do tempo adicionado (E2)
+        // e missão da rota com prazo (E4). Sem cobrança separada de espera.
+        val routePayout = request.routeStops.distinctBy { it.orderId }.sumOf { it.payoutBrl }
+        val addedMin = max(0.0, s.totalMinutes - bs.totalMinutes)
+        val rate = if (routePayout > 0.0 && bs.totalMinutes > 0.0) {
+            routePayout / bs.totalMinutes
+        } else p.timeValuePerMinuteBrl
+        v -= addedMin * rate
+        val missionDeadline = request.missionDeadlineMin
+        if (missionDeadline != null && s.totalMinutes > missionDeadline) {
+            v -= request.missionAtRiskBrl
         }
         return v
     }

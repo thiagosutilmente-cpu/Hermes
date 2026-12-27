@@ -17,8 +17,13 @@ object ExactFilter {
         val seen = HashSet<String>()
         val survivors = ArrayList<ExactCandidate>()
         val filtered = LinkedHashMap<String, FilterReason>()
+        // Portão da âncora (N2): rota de um pedido só, com valor CONHECIDO
+        // abaixo do corte de R$/km, não recebe mesclagem — vale para todas
+        // as candidatas, antes de qualquer outro motivo.
+        val anchorBelow = anchorBelowCutoff(request, params)
         for (c in request.candidates) {
-            val reason = firstViolation(c, routeOrderIds, seen, activeOrders, params)
+            val reason = if (anchorBelow) FilterReason.ANCHOR_BELOW_CUTOFF
+                else firstViolation(c, routeOrderIds, seen, activeOrders, params)
             if (reason == null) {
                 survivors += c
                 seen += c.orderId
@@ -27,6 +32,32 @@ object ExactFilter {
             }
         }
         return survivors to filtered
+    }
+
+    /**
+     * Âncora abaixo do corte: a rota tem exatamente UM pedido, o valor dele é
+     * conhecido (> 0) e o R$/km dele sozinho (posição → paradas → base, pela
+     * estimativa geométrica — portão de política, não julgamento) fica abaixo
+     * de [ExactJudgeParams.anchorMinValuePerKmBrl]. Sem valor conhecido, o
+     * portão NÃO dispara: o juiz nunca inventa o dado que não tem.
+     */
+    private fun anchorBelowCutoff(request: ExactRequest, params: ExactJudgeParams): Boolean {
+        val orders = request.routeStops.map { it.orderId }.distinct()
+        if (orders.size != 1) return false
+        val payout = request.routeStops.filter { it.orderId == orders[0] }
+            .map { it.payoutBrl }.maxOrNull() ?: 0.0
+        if (payout <= 0.0) return false
+        var km = 0.0
+        var cur = request.position
+        for (s in request.routeStops) {
+            km += cur.distanceKmTo(s.point) * params.roadFactor
+            cur = s.point
+        }
+        if (request.basePoint != null && request.routeStops.isNotEmpty()) {
+            km += cur.distanceKmTo(request.basePoint) * params.roadFactor
+        }
+        if (km <= 0.0) return false
+        return payout / km < params.anchorMinValuePerKmBrl
     }
 
     private fun firstViolation(

@@ -24,19 +24,28 @@ class ExactVerifier(private val params: ExactJudgeParams) {
         val newPickup: Boolean, val defaultWait: Boolean
     )
 
-    private data class VSim(val km: Double, val arrivals: Map<String, Double>, val waits: Map<String, Double>)
+    private data class VSim(
+        val km: Double, val totalMinutes: Double,
+        val arrivals: Map<String, Double>, val waits: Map<String, Double>
+    )
 
-    /** Simulação própria (independente): chegada = relógio acumulado perna a perna. */
-    private fun simulate(position: GeoPoint, stops: List<VStop>, basePoint: GeoPoint?): VSim {
+    /**
+     * Simulação própria (independente): chegada = relógio acumulado perna a
+     * perna. As PERNAS vêm da fonte do pedido (insumo compartilhado — malha
+     * viária ou estimativa); a propagação é deste código, não do enumerador.
+     */
+    private fun simulate(
+        position: GeoPoint, stops: List<VStop>, basePoint: GeoPoint?, provider: LegProvider
+    ): VSim {
         var km = 0.0
         var clock = 0.0
         var cur = position
         val arrivals = HashMap<String, Double>()
         val waits = HashMap<String, Double>()
         for (s in stops) {
-            val leg = cur.distanceKmTo(s.point) * params.roadFactor
-            km += leg
-            clock += leg / params.avgSpeedKmh * 60.0
+            val leg = provider.leg(cur, s.point)
+            km += leg.km
+            clock += leg.minutes
             arrivals["${s.orderId}:${s.type}"] = clock
             var w = 0.0
             if (s.type == StopType.PICKUP) {
@@ -55,9 +64,9 @@ class ExactVerifier(private val params: ExactJudgeParams) {
             cur = s.point
         }
         if (basePoint != null && stops.isNotEmpty()) {
-            km += cur.distanceKmTo(basePoint) * params.roadFactor
+            km += provider.leg(cur, basePoint).km
         }
-        return VSim(km, arrivals, waits)
+        return VSim(km, clock, arrivals, waits)
     }
 
     private fun toVStops(
@@ -102,12 +111,13 @@ class ExactVerifier(private val params: ExactJudgeParams) {
         request: ExactRequest,
         accepted: List<ExactCandidate>,
         sequence: List<StopRef>?,
-        pointOverride: Map<String, GeoPoint> = emptyMap()
+        pointOverride: Map<String, GeoPoint> = emptyMap(),
+        provider: LegProvider
     ): Double {
         val stops = toVStops(request, accepted, sequence, pointOverride)
-        val sim = simulate(request.position, stops, request.basePoint)
+        val sim = simulate(request.position, stops, request.basePoint, provider)
         val baseStops = toVStops(request, emptyList(), null)
-        val baseSim = simulate(request.position, baseStops, request.basePoint)
+        val baseSim = simulate(request.position, baseStops, request.basePoint, provider)
         val candById = accepted.associateBy { it.orderId }
         val routePayout = request.routeStops.distinctBy { it.orderId }.sumOf { it.payoutBrl }
         var v = routePayout
@@ -133,9 +143,21 @@ class ExactVerifier(private val params: ExactJudgeParams) {
                 v -= (delay - params.delayToleranceMin) * params.delayPenaltyPerMinuteBrl
             }
         }
+        // Objetivo v1.1 (espelho independente): custo de oportunidade do
+        // tempo adicionado à rota (E2) — taxa = valor da rota ÷ duração dela
+        // sozinha; sem valor conhecido, o valor pessoal do minuto. Esperas
+        // estão dentro do relógio (sem cobrança separada, como no enumerador).
+        val addedMin = max(0.0, sim.totalMinutes - baseSim.totalMinutes)
+        val rate = if (routePayout > 0.0 && baseSim.totalMinutes > 0.0) {
+            routePayout / baseSim.totalMinutes
+        } else params.timeValuePerMinuteBrl
+        v -= addedMin * rate
+        // Missão da rota (E4 com prazo): estourou o relógio, perde o valor.
+        val missionDeadline = request.missionDeadlineMin
+        if (missionDeadline != null && sim.totalMinutes > missionDeadline) {
+            v -= request.missionAtRiskBrl
+        }
         for (c in accepted) {
-            val w = sim.waits["${c.orderId}:${StopType.PICKUP}"] ?: 0.0
-            v -= w * params.timeValuePerMinuteBrl
             v -= c.missionAtRiskBrl
         }
         return v
@@ -151,6 +173,8 @@ class ExactVerifier(private val params: ExactJudgeParams) {
         val winner = outcome.winner
         val accepted = survivors.filter { it.orderId in winner.acceptedIds }
         val seqRefs = winner.stops.map { StopRef(it.orderId, it.type) }
+        // Fonte de pernas do pedido (insumo): a mesma que o enumerador leu.
+        val provider = request.legProvider ?: EstimateLegProvider(params)
 
         // (i) Procedência dos campos decisivos das candidatas aceitas.
         for (c in accepted) {
@@ -166,7 +190,7 @@ class ExactVerifier(private val params: ExactJudgeParams) {
         // (v) Certificado: objetivo recalculado bate com o do otimizador
         // (nos pontos exatos da sequência vencedora, incl. cenário de bairro).
         val winnerPoints = winner.stops.associate { "${it.orderId}:${it.type}" to it.point }
-        val recomputed = objective(request, accepted, seqRefs, winnerPoints)
+        val recomputed = objective(request, accepted, seqRefs, winnerPoints, provider)
         val tol = 1e-6 * max(1.0, abs(winner.objectiveBrl))
         if (recomputed == Double.NEGATIVE_INFINITY || abs(recomputed - winner.objectiveBrl) > tol) {
             vetoes += "certificado:objetivo-diverge"
@@ -175,9 +199,9 @@ class ExactVerifier(private val params: ExactJudgeParams) {
 
         // (ii) Teto de atraso por pedido, na simulação independente.
         val stops = toVStops(request, accepted, seqRefs, winnerPoints)
-        val sim = simulate(request.position, stops, request.basePoint)
+        val sim = simulate(request.position, stops, request.basePoint, provider)
         val baseStops = toVStops(request, emptyList(), null)
-        val baseSim = simulate(request.position, baseStops, request.basePoint)
+        val baseSim = simulate(request.position, baseStops, request.basePoint, provider)
         val candById = accepted.associateBy { it.orderId }
         for (oid in stops.map { it.orderId }.toSet()) {
             val arr = sim.arrivals["$oid:${StopType.DROPOFF}"] ?: continue
@@ -200,8 +224,8 @@ class ExactVerifier(private val params: ExactJudgeParams) {
         val anchor = survivors.filter { it.isAnchor }.minByOrNull { it.readAtMs }
             ?: survivors.minByOrNull { it.readAtMs }
         if (anchor != null && anchor.orderId in winner.acceptedIds && winner.acceptedIds.size >= 2) {
-            val soloObj = bestSoloObjective(request, anchor)
-            val baseObj = objective(request, emptyList(), null)
+            val soloObj = bestSoloObjective(request, anchor, provider)
+            val baseObj = objective(request, emptyList(), null, provider = provider)
             if (!(soloObj > baseObj + 1e-9)) vetoes += "a-sozinho-nao-vale:${anchor.orderId}"
             checks += "a-sozinho-vale"
         }
@@ -225,7 +249,7 @@ class ExactVerifier(private val params: ExactJudgeParams) {
     }
 
     /** Melhor objetivo inserindo só a âncora (enumeração própria, posições i≤j). */
-    private fun bestSoloObjective(request: ExactRequest, anchor: ExactCandidate): Double {
+    private fun bestSoloObjective(request: ExactRequest, anchor: ExactCandidate, provider: LegProvider): Double {
         val routeKeys = request.routeStops.map { "${it.orderId}:${it.type}" }
         val pickKey = "${anchor.orderId}:${StopType.PICKUP}"
         val dropKey = "${anchor.orderId}:${StopType.DROPOFF}"
@@ -243,7 +267,7 @@ class ExactVerifier(private val params: ExactJudgeParams) {
                 val refs = keys.map {
                     StopRef(it.substringBefore(":"), StopType.valueOf(it.substringAfter(":")))
                 }
-                val obj = objective(request, listOf(anchor), refs)
+                val obj = objective(request, listOf(anchor), refs, provider = provider)
                 if (obj > best) best = obj
             }
         }

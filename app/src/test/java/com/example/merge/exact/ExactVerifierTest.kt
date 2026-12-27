@@ -39,8 +39,34 @@ class ExactVerifierTest {
     }
 
     @Test fun anchorAloneMustBeWorthIt() {
-        // Rota vazia: âncora A fraca sozinha (valor baixo, desvio real); B rica
-        // colada em A. Juntas vencem; A sozinha, não → o verificador veta.
+        // Objetivo v1.1: A está NO CAMINHO de B (quase não desvia), mas o
+        // valor de A é tão baixo que A SOZINHA (a viagem inteira só por ela)
+        // não vale. Juntas vencem no enumerador; o verificador veta pelo
+        // "A sozinho vale" — a âncora não pode ser arrastada pela parceira.
+        val p = params.copy(dwellMinutesPerStop = 0.5)
+        val judgeV11 = ExactCertifiedJudge(p)
+        val a = ExactCandidate(
+            orderId = "A", app = "IFOOD", payout = Traced.read(1.5),
+            pickupPoint = Traced.read(GeoPoint(-25.4004, -49.2733)),
+            dropoffPoint = Traced.read(GeoPoint(-25.3989, -49.2728)),
+            readyIn = Traced.read(0.0), isAnchor = true, readAtMs = 1L
+        )
+        val b = ExactCandidate(
+            orderId = "B", app = "99", payout = Traced.read(30.0),
+            pickupPoint = Traced.read(GeoPoint(-25.3984, -49.2733)),
+            dropoffPoint = Traced.read(GeoPoint(-25.3964, -49.2713)),
+            readyIn = Traced.read(0.0), isAnchor = false, readAtMs = 2L
+        )
+        val v = judgeV11.judge(ExactRequest(origin, emptyList(), listOf(a, b)))
+        assertEquals(ExactVerdictKind.NO_DATA, v.kind)
+        assertTrue("vetos: ${v.certificate.vetoes}",
+            v.certificate.vetoes.any { it.startsWith("a-sozinho-nao-vale") })
+    }
+
+    @Test fun weakAnchorOffPathIsDroppedNotDragged() {
+        // Objetivo v1.1: âncora fraca FORA do caminho da parceira rica não é
+        // mais arrastada — o tempo dela custa a taxa de oportunidade e a
+        // vencedora é a parceira sozinha (a Spec 1 vencia com as duas).
         val a = ExactCandidate(
             orderId = "A", app = "IFOOD", payout = Traced.read(0.8),
             pickupPoint = Traced.read(GeoPoint(-25.4180, -49.2620)),
@@ -54,9 +80,8 @@ class ExactVerifierTest {
             readyIn = Traced.read(0.0), isAnchor = false, readAtMs = 2L
         )
         val v = judge.judge(ExactRequest(origin, emptyList(), listOf(a, b)))
-        assertEquals(ExactVerdictKind.NO_DATA, v.kind)
-        assertTrue("vetos: ${v.certificate.vetoes}",
-            v.certificate.vetoes.any { it.startsWith("a-sozinho-nao-vale") })
+        assertEquals(ExactVerdictKind.MERGE, v.kind)
+        assertEquals(listOf("B"), v.acceptedCandidateIds)
     }
 
     @Test fun divergentCertificateIsVetoed() {
