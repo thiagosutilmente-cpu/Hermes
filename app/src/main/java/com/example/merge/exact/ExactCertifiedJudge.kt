@@ -1,0 +1,161 @@
+package com.example.merge.exact
+
+import com.example.merge.AdvisorOffer
+import com.example.merge.AdvisorResult
+import com.example.merge.AdvisorVerdict
+import com.example.merge.LiveRoute
+import com.example.merge.StopType
+
+/**
+ * Juiz Exato com Certificado — Spec 1 completa (filtro duro → enumeração exata
+ * → verificador). Módulo CANDIDATO: roda ao lado do juiz vigente, com a mesma
+ * interface de entrada, para o laboratório comparar os dois nos mesmos cenários.
+ * Não substitui produção e nunca executa ação no aparelho de ninguém.
+ */
+class ExactCertifiedJudge(private val params: ExactJudgeParams = ExactJudgeParams()) {
+
+    private val enumerator = ExactEnumerator(params)
+    private val verifier = ExactVerifier(params)
+
+    fun judge(request: ExactRequest): ExactVerdict {
+        if (request.candidates.isEmpty()) {
+            return ExactVerdict(
+                kind = ExactVerdictKind.NO_DATA,
+                filtered = emptyMap(),
+                reason = "sem candidatas"
+            )
+        }
+        val (survivors, filtered) = ExactFilter.filter(request, params)
+        if (survivors.isEmpty()) {
+            return ExactVerdict(
+                kind = ExactVerdictKind.NO_DATA,
+                filtered = filtered,
+                reason = "todas as candidatas reprovadas no filtro duro"
+            )
+        }
+        val outcome = enumerator.evaluate(request, survivors)
+        val winner = outcome.winner
+        val regret = survivors.associate { c ->
+            val b = outcome.soloBestBrl[c.orderId]
+            val s = outcome.soloSecondBrl[c.orderId]
+            c.orderId to when {
+                b == null -> 0.0
+                s == null || s == Double.NEGATIVE_INFINITY -> Double.POSITIVE_INFINITY
+                else -> b - s
+            }
+        }
+        val minSlack = winner.sim.forwardSlackByIndex.minOrNull() ?: Double.POSITIVE_INFINITY
+
+        if (winner.acceptedIds.isEmpty()) {
+            val cert = verifier.verify(request, survivors, outcome)
+            return ExactVerdict(
+                kind = ExactVerdictKind.NO_MERGE,
+                objectiveBrl = winner.objectiveBrl,
+                baseObjectiveBrl = outcome.base.objectiveBrl,
+                marginBrl = winner.objectiveBrl - outcome.runnerUpObjectiveBrl,
+                marginalGainBrl = 0.0,
+                delayByOrder = winner.delayByOrder,
+                minForwardSlackMin = minSlack,
+                regretByCandidate = regret,
+                filtered = filtered,
+                scenarioJudged = outcome.scenarioJudged,
+                certificate = cert,
+                reason = if (!outcome.scenarioUnanimous) {
+                    "cenários do destino-bairro discordam — não mescla"
+                } else "não mesclar vence no objetivo"
+            )
+        }
+
+        val cert = verifier.verify(request, survivors, outcome)
+        if (!cert.passed) {
+            // Verificador reprovou → silêncio (P4: calar é acerto), com o veto registrado.
+            return ExactVerdict(
+                kind = ExactVerdictKind.NO_DATA,
+                objectiveBrl = winner.objectiveBrl,
+                baseObjectiveBrl = outcome.base.objectiveBrl,
+                marginBrl = winner.objectiveBrl - outcome.runnerUpObjectiveBrl,
+                marginalGainBrl = winner.objectiveBrl - outcome.base.objectiveBrl,
+                delayByOrder = winner.delayByOrder,
+                minForwardSlackMin = minSlack,
+                regretByCandidate = regret,
+                filtered = filtered,
+                scenarioJudged = outcome.scenarioJudged,
+                certificate = cert,
+                reason = "verificador vetou: ${cert.vetoes.joinToString(";")}"
+            )
+        }
+        return ExactVerdict(
+            kind = ExactVerdictKind.MERGE,
+            chosenSequence = winner.stops.map { StopRef(it.orderId, it.type) },
+            acceptedCandidateIds = winner.acceptedIds.sorted(),
+            objectiveBrl = winner.objectiveBrl,
+            baseObjectiveBrl = outcome.base.objectiveBrl,
+            marginBrl = winner.objectiveBrl - outcome.runnerUpObjectiveBrl,
+            marginalGainBrl = winner.objectiveBrl - outcome.base.objectiveBrl,
+            delayByOrder = winner.delayByOrder,
+            minForwardSlackMin = minSlack,
+            regretByCandidate = regret,
+            filtered = filtered,
+            scenarioJudged = outcome.scenarioJudged,
+            certificate = cert,
+            reason = ""
+        )
+    }
+
+    /**
+     * Adaptador com a MESMA assinatura do juiz vigente
+     * (MergeAdvisor.advise) para o laboratório trocar um pelo outro.
+     * Campos presentes na oferta legada entram como READ; ausentes, UNKNOWN —
+     * e o filtro duro faz o resto. Sem geometria, o veredito é SEM DADO
+     * (o Juiz Exato nunca diz MESCLAR sem geometria real).
+     */
+    fun advise(offer: AdvisorOffer, route: LiveRoute?): AdvisorResult {
+        val routeStops = route?.stops?.map { s ->
+            ExactRouteStop(
+                orderId = s.orderId, type = s.type, point = s.point, app = "",
+                promisedByMinute = s.promisedByMinute, readyInMinutes = s.readyInMinutes,
+                payoutBrl = 0.0
+            )
+        } ?: emptyList()
+        val candidate = ExactCandidate(
+            orderId = offer.orderId,
+            app = "",
+            payout = Traced.read(offer.payoutBrl),
+            pickupPoint = offer.pickup?.let { Traced.read(it) } ?: Traced.unknown(),
+            dropoffPoint = offer.dropoff?.let { Traced.read(it) } ?: Traced.unknown(),
+            readyIn = offer.readyInMinutes?.let { Traced.read(it) } ?: Traced.unknown(),
+            promisedBy = offer.promisedByMinute?.let { Traced.read(it) } ?: Traced.unknown(),
+            isAnchor = true
+        )
+        val request = ExactRequest(
+            position = route?.position ?: offer.pickup ?: return AdvisorResult(
+                AdvisorVerdict.RECUSAR,
+                "Não consegui ler valor e distância direito, confira na tela.",
+                0.0, 0.2, false
+            ),
+            routeStops = routeStops,
+            candidates = listOf(candidate)
+        )
+        val v = judge(request)
+        return when (v.kind) {
+            ExactVerdictKind.MERGE -> AdvisorResult(
+                AdvisorVerdict.MESCLAR,
+                "Cabe na sua rota, ganho extra estimado de ${brl(v.marginalGainBrl)} com a melhor ordem de paradas.",
+                v.marginalGainBrl, 0.9, true
+            )
+            ExactVerdictKind.NO_MERGE -> AdvisorResult(
+                AdvisorVerdict.RECUSAR,
+                "Na sua rota o ganho extra estimado não compensa o desvio.",
+                v.marginalGainBrl, 0.7, routeStops.isNotEmpty()
+            )
+            ExactVerdictKind.NO_DATA -> AdvisorResult(
+                AdvisorVerdict.RECUSAR,
+                "Não consegui ler os dados dessa oferta direito, confira na tela.",
+                0.0, 0.2, routeStops.isNotEmpty()
+            )
+        }
+    }
+
+    private fun brl(v: Double): String =
+        "R$ " + String.format(java.util.Locale("pt", "BR"), "%.2f", v)
+}
