@@ -1,5 +1,6 @@
 package com.example
 
+import android.content.Intent
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
@@ -55,6 +56,8 @@ enum class StartupTab(val label: String, val icon: ImageVector) {
 @Composable
 fun StartupDeliveryCockpitScreen(
     voiceManager: NeuralVoiceManager? = null,
+    mergeDeepLink: MergeDeepLink? = null,
+    onMergeDeepLinkConsumed: () -> Unit = {},
     onOpenEmergencyDialog: () -> Unit = {},
     isNightMode: Boolean = true,
     onToggleNightMode: () -> Unit = {},
@@ -69,6 +72,9 @@ fun StartupDeliveryCockpitScreen(
         val palette = LocalCockpitPalette.current
 
         var selectedTab by remember { mutableStateOf(StartupTab.COCKPIT) }
+        // Combo focado pelo deep link do alerta (notificação/bolha): a aba
+        // Mesclagens abre com o cartão de decisão DESTE combo no topo.
+        var focusedComboId by remember { mutableStateOf<String?>(null) }
         var isDriverOnline by remember { mutableStateOf(true) }
         var isVoiceActive by remember { mutableStateOf(voiceManager?.isMuted != true) }
 
@@ -88,6 +94,23 @@ fun StartupDeliveryCockpitScreen(
         val poolEngine = remember { DeepOrderPoolMergingEngine.getInstance(context) }
         val rankedCombos by poolEngine.rankedCombos.collectAsState()
         val smartPrefs by SmartMergeIntelligenceManager.prefsState.collectAsState()
+
+        // Rota do alerta de mesclagem: abrir = aba Mesclagens com o cartão do
+        // combo focado; ignorar (vindo de outro caminho) = dispensa no motor.
+        LaunchedEffect(mergeDeepLink) {
+            val link = mergeDeepLink ?: return@LaunchedEffect
+            when (link.action) {
+                MergeDeepLinkAction.OPEN_CARD -> {
+                    selectedTab = StartupTab.COMBOS
+                    focusedComboId = link.comboId
+                }
+                MergeDeepLinkAction.DISMISS -> {
+                    poolEngine.dismissCombo(link.comboId)
+                    LocalNotificationManager(context).cancelMergeNotification(link.comboId)
+                }
+            }
+            onMergeDeepLinkConsumed()
+        }
 
         // OTA Auto-Update, Smart Merge e Onboarding na primeira abertura
         val coroutineScope = rememberCoroutineScope()
@@ -525,6 +548,73 @@ fun StartupDeliveryCockpitScreen(
                     shiftData = StartupShiftStorage.recordDeclinedDecision(context)
                 }
 
+                // Ações de 1 toque do cartão rápido de decisão (deep link do alerta).
+                val handleQuickMergeAction: (MergedDeliveryCombo, MergeCardAction) -> Unit =
+                    { combo, action ->
+                        when (action) {
+                            MergeCardAction.OPEN_APP -> {
+                                // Mesmo registro do aceite clássico (turno, nuvem e
+                                // sessão de pausa) + gatilho da 1ª mesclagem; em vez
+                                // do Maps, abre direto o app da entrega a aceitar.
+                                handleAcceptCombo(combo)
+                                try {
+                                    FirstMergeBilling.registerAccepted(context, combo.id)
+                                } catch (_: Throwable) {}
+                                try {
+                                    CalibrationTelemetry.recordMergeAccepted("merge")
+                                } catch (_: Throwable) {}
+                                LocalNotificationManager(context).cancelMergeNotification(combo.id)
+                                focusedComboId = null
+                                val pkg = combo.secondaryOffer.packageName
+                                val launched = try {
+                                    val launchIntent =
+                                        context.packageManager.getLaunchIntentForPackage(pkg)
+                                    if (launchIntent != null) {
+                                        context.startActivity(
+                                            launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                        )
+                                        true
+                                    } else {
+                                        false
+                                    }
+                                } catch (_: Exception) {
+                                    false
+                                }
+                                if (!launched) {
+                                    executeComboQuickSwitch(context, combo)
+                                }
+                            }
+
+                            MergeCardAction.START_PAUSE_GUIDE -> {
+                                // Inicia a sessão guiada; o cartão do fluxo mora no
+                                // topo desta mesma aba (PauseOtherAppsSection).
+                                val comboFamilies = setOfNotNull(
+                                    familyForAppName(combo.primaryOffer.appName),
+                                    familyForAppName(combo.secondaryOffer.appName)
+                                )
+                                val pauseTargets = PauseOtherAppsSession.start(context, comboFamilies)
+                                if (pauseTargets.isNotEmpty() && isVoiceActive) {
+                                    voiceManager?.speak(
+                                        "Fluxo de pausa aberto. Abra cada app e pause — o Radar confere pela leitura."
+                                    )
+                                }
+                                Toast.makeText(
+                                    context,
+                                    "Fluxo de pausa no topo da aba Mesclagens.",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
+
+                            MergeCardAction.IGNORE -> {
+                                poolEngine.dismissCombo(combo.id)
+                                LocalNotificationManager(context).cancelMergeNotification(combo.id)
+                                handleDeclineDecision()
+                                focusedComboId = null
+                                Toast.makeText(context, "Mesclagem ignorada.", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    }
+
                 when (selectedTab) {
                     StartupTab.COCKPIT -> {
                         val topHeroCombo = rankedCombos.firstOrNull {
@@ -621,7 +711,10 @@ fun StartupDeliveryCockpitScreen(
                     StartupTab.COMBOS -> {
                         StartupCombosTab(
                             onComboAccepted = handleAcceptCombo,
-                            onComboDeclined = handleDeclineDecision
+                            onComboDeclined = handleDeclineDecision,
+                            focusedComboId = focusedComboId,
+                            onQuickMergeAction = handleQuickMergeAction,
+                            onClearComboFocus = { focusedComboId = null }
                         )
                     }
 
@@ -2018,9 +2111,16 @@ private fun ProfitabilityFiltersSheetContent(
 @Composable
 private fun StartupCombosTab(
     onComboAccepted: (MergedDeliveryCombo) -> Unit,
-    onComboDeclined: () -> Unit
+    onComboDeclined: () -> Unit,
+    focusedComboId: String? = null,
+    onQuickMergeAction: (MergedDeliveryCombo, MergeCardAction) -> Unit = { _, _ -> },
+    onClearComboFocus: () -> Unit = {}
 ) {
     val palette = LocalCockpitPalette.current
+    val tabContext = LocalContext.current
+    val tabPoolEngine = remember { DeepOrderPoolMergingEngine.getInstance(tabContext) }
+    val tabRankedCombos by tabPoolEngine.rankedCombos.collectAsState()
+    val focusedCombo = focusedComboId?.let { id -> tabRankedCombos.firstOrNull { it.id == id } }
 
     LazyColumn(
         modifier = Modifier
@@ -2032,6 +2132,65 @@ private fun StartupCombosTab(
         item {
             // Fase 2: fluxo "Pausar outros apps" no topo enquanto houver sessao ativa.
             PauseOtherAppsSection()
+        }
+
+        if (focusedComboId != null) {
+            item {
+                if (focusedCombo != null) {
+                    // Cartão de decisão do alerta (deep link): a mesclagem
+                    // específica, com os 3 botões de 1 toque.
+                    MergeQuickDecisionCard(
+                        combo = focusedCombo,
+                        onAction = { action -> onQuickMergeAction(focusedCombo, action) },
+                        modifier = Modifier.testTag("merge_quick_focused_card")
+                    )
+                } else {
+                    // O combo do alerta saiu do ranking (expirou/foi resolvido):
+                    // avisa e deixa limpar o foco com 1 toque, sem caça.
+                    Surface(
+                        color = palette.surface,
+                        shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(palette.borderWidth, palette.border),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("merge_quick_focus_missing")
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = "A mesclagem do alerta não está mais disponível.",
+                                fontFamily = PlusJakartaFontFamily,
+                                color = palette.textPrimary,
+                                fontSize = 13.5.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "Ela expirou ou já foi resolvida. As mesclagens atuais estão logo abaixo.",
+                                fontFamily = PlusJakartaFontFamily,
+                                color = palette.textSecondary,
+                                fontSize = 11.5.sp,
+                                lineHeight = 16.sp
+                            )
+                            OutlinedButton(
+                                onClick = onClearComboFocus,
+                                border = BorderStroke(palette.borderWidth, palette.border),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+                            ) {
+                                Text(
+                                    text = "Ok, ver as atuais",
+                                    fontFamily = PlusJakartaFontFamily,
+                                    color = palette.textPrimary,
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
 
         item {

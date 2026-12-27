@@ -207,6 +207,9 @@ class DeepOrderPoolMergingEngine private constructor(private val context: Contex
 
     // Conjunto de IDs de combos dispensados manualmente pelo motoboy (evita reaparecimento cíclico)
     private val dismissedComboIds = mutableSetOf<String>()
+
+    // Combos que já geraram o alerta proativo (voz + notificação): alertar 1x só.
+    private val alertedComboIds = mutableSetOf<String>()
     private val engineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var recalcJob: Job? = null
 
@@ -477,37 +480,79 @@ class DeepOrderPoolMergingEngine private constructor(private val context: Contex
                 _rankedCombos.value = emptyList()
             }
 
-        // Se houver um combo diamante espetacular, avisa via áudio/voz se não estiver em alta velocidade
+        // Alerta proativo de mesclagem em poucos toques (27/12/2026): TODA
+        // mesclagem nova no topo avisa uma única vez — voz curta com os apps
+        // ("Mesclagem: iFood mais 99, ...") + notificação com deep link direto
+        // pro cartão de decisão. Antes, só combo diamante avisava (e pelo HUD,
+        // com semântica de oferta única); o combo comum ficava mudo dentro do
+        // app. O HUD da bolha segue exclusivo do diamante, agora carregando o
+        // id do combo: "VER MESCLAGEM" abre o cartão, "RECUSAR" dispensa o
+        // combo no motor (não volta a alertar). Em movimento (trava de
+        // velocidade), nada avisa — decisão é com o entregador parado.
         val top = sortedCombos.firstOrNull()
-        if (top != null && top.isDiamondDeal && !currentLoc.isSafetyLockActive) {
-            val text = "Combo Diamante [${top.primaryCategory.shortLabel} com ${top.secondaryCategory.shortLabel}]: ${top.primaryOffer.appName} mais ${top.secondaryOffer.appName}. Ganho total de R$ ${String.format(Locale.US, "%.2f", top.totalGrossRevenue)} com lucro de R$ ${String.format(Locale.US, "%.2f", top.netProfit)} e desvio de apenas ${top.extraDeviationMeters} metros."
+        if (top != null && !currentLoc.isSafetyLockActive) {
             try {
-                TextToSpeechManager.getInstance(context).speakVoiceAlert(text)
-            } catch (_: Exception) {}
-
-            try {
-                if (OverlayWindowManager.canDrawOverlays(context)) {
-                    val pricePerKm = if (top.combinedDistanceKm > 0) top.totalGrossRevenue / top.combinedDistanceKm else 0.0
-                    OverlayWindowManager.getInstance(context).showTacticalOffer(
-                        OverlayWindowManager.FloatingTacticalOffer(
-                            appName = "${top.primaryOffer.appName} + ${top.secondaryOffer.appName}",
-                            packageName = top.primaryOffer.packageName,
-                            value = top.totalGrossRevenue,
-                            distanceKm = top.combinedDistanceKm,
-                            pricePerKm = pricePerKm,
-                            isGoodDeal = true,
-                            dealLabel = String.format(Locale.US, "💎 %s +R$ %.2f (+%dm)", top.categoryBadge, top.netProfit, top.extraDeviationMeters),
-                            destination = "${top.primaryOffer.dropoffAddress} • +${top.extraDeviationMeters}m",
-                            pickup = "${top.primaryOffer.restaurantName} & ${top.secondaryOffer.restaurantName}",
-                            hasDualRoute = true,
-                            dualRouteAppName = top.secondaryOffer.appName,
-                            dualRouteExtraGain = top.secondaryOffer.value,
-                            haversineDeviationMeters = top.extraDeviationMeters,
-                            haversineExtraMinutes = top.estimatedExtraMinutes.toDouble()
-                        )
+                SmartMergeIntelligenceManager.initialize(context)
+                val mergeOnlyEnabled =
+                    SmartMergeIntelligenceManager.prefsState.value.mergeOnlyModeEnabled
+                val matchesMergeOnly = !mergeOnlyEnabled ||
+                    SmartMergeIntelligenceManager.matchesMergeOnlyCriteria(top)
+                val shouldAlert = MergeAlertPolicy.shouldAlert(
+                    comboId = top.id,
+                    alertedComboIds = alertedComboIds,
+                    dismissedComboIds = dismissedComboIds,
+                    mergeOnlyEnabled = mergeOnlyEnabled,
+                    matchesMergeOnly = matchesMergeOnly
+                )
+                if (shouldAlert) {
+                    alertedComboIds.add(top.id)
+                    if (alertedComboIds.size > 200) {
+                        alertedComboIds.removeAll(alertedComboIds.take(50).toSet())
+                    }
+                    val insights = SmartMergeIntelligenceManager.analyzeCombo(context, top)
+                    val voiceText = MergeAlertText.voiceAnnouncement(
+                        primaryApp = top.primaryOffer.appName,
+                        secondaryApp = top.secondaryOffer.appName,
+                        totalRevenueBrl = top.totalGrossRevenue,
+                        extraDeviationMeters = top.extraDeviationMeters,
+                        delayRiskMinutes = insights.estimatedDelayRiskMinutes
                     )
+                    try {
+                        TextToSpeechManager.getInstance(context).speakVoiceAlert(voiceText)
+                    } catch (_: Exception) {}
+                    try {
+                        LocalNotificationManager(context).showMergeAlertNotification(top)
+                    } catch (_: Exception) {}
                 }
             } catch (_: Exception) {}
+
+            if (top.isDiamondDeal) {
+                try {
+                    if (OverlayWindowManager.canDrawOverlays(context)) {
+                        val pricePerKm = if (top.combinedDistanceKm > 0) top.totalGrossRevenue / top.combinedDistanceKm else 0.0
+                        OverlayWindowManager.getInstance(context).showTacticalOffer(
+                            OverlayWindowManager.FloatingTacticalOffer(
+                                offerId = top.id,
+                                mergeComboId = top.id,
+                                appName = "${top.primaryOffer.appName} + ${top.secondaryOffer.appName}",
+                                packageName = top.primaryOffer.packageName,
+                                value = top.totalGrossRevenue,
+                                distanceKm = top.combinedDistanceKm,
+                                pricePerKm = pricePerKm,
+                                isGoodDeal = true,
+                                dealLabel = String.format(Locale.US, "💎 %s +R$ %.2f (+%dm)", top.categoryBadge, top.netProfit, top.extraDeviationMeters),
+                                destination = "${top.primaryOffer.dropoffAddress} • +${top.extraDeviationMeters}m",
+                                pickup = "${top.primaryOffer.restaurantName} & ${top.secondaryOffer.restaurantName}",
+                                hasDualRoute = true,
+                                dualRouteAppName = top.secondaryOffer.appName,
+                                dualRouteExtraGain = top.secondaryOffer.value,
+                                haversineDeviationMeters = top.extraDeviationMeters,
+                                haversineExtraMinutes = top.estimatedExtraMinutes.toDouble()
+                            )
+                        )
+                    }
+                } catch (_: Exception) {}
+            }
         }
     }
 }

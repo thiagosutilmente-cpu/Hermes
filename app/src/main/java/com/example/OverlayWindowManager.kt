@@ -79,7 +79,14 @@ class OverlayWindowManager private constructor(private val context: Context) {
         val dualRouteExtraGain: Double = 16.50,
         val haversineDeviationMeters: Int = 0,
         val haversineExtraMinutes: Double = 0.0,
-        val haversineExplanation: String = ""
+        val haversineExplanation: String = "",
+        /**
+         * Preenchido quando a "oferta" do HUD é na verdade um COMBO de
+         * mesclagem: o botão principal vira "VER MESCLAGEM" (deep link pro
+         * cartão de decisão daquele combo) e o RECUSAR dispensa o combo no
+         * motor. Null = oferta única, comportamento clássico do HUD.
+         */
+        val mergeComboId: String? = null
     )
 
     private val windowManager: WindowManager =
@@ -1489,6 +1496,17 @@ class OverlayWindowManager private constructor(private val context: Context) {
 
     private fun handleAcceptCurrentOffer() {
         val offer = currentOffer ?: return
+        // Combo de mesclagem no HUD: o botão principal NÃO aceita como oferta
+        // única — abre o cartão de decisão DESTE combo no app (deep link).
+        val mergeComboId = offer.mergeComboId
+        if (mergeComboId != null) {
+            try {
+                HapticFeedbackHelper.vibrateSuccess(context)
+            } catch (_: Exception) {}
+            openMergeCard(mergeComboId)
+            clearTacticalOffer()
+            return
+        }
         try {
             HapticFeedbackHelper.vibrateSuccess(context)
             Toast.makeText(context, "✅ Corrida do ${offer.appName} Aceita!", Toast.LENGTH_SHORT).show()
@@ -1515,6 +1533,19 @@ class OverlayWindowManager private constructor(private val context: Context) {
 
     private fun handleDeclineCurrentOffer() {
         val offer = currentOffer
+        // Combo de mesclagem no HUD: recusar dispensa o combo no motor
+        // (antes só limpava o HUD e o combo voltava a alertar).
+        val mergeComboId = offer?.mergeComboId
+        if (mergeComboId != null) {
+            try {
+                HapticFeedbackHelper.vibrateWarning(context)
+                DeepOrderPoolMergingEngine.getInstance(context).dismissCombo(mergeComboId)
+                LocalNotificationManager(context).cancelMergeNotification(mergeComboId)
+                Toast.makeText(context, "Mesclagem ignorada.", Toast.LENGTH_SHORT).show()
+            } catch (_: Exception) {}
+            clearTacticalOffer()
+            return
+        }
         try {
             HapticFeedbackHelper.vibrateWarning(context)
             val name = offer?.appName ?: "Corrida"
@@ -1939,6 +1970,27 @@ class OverlayWindowManager private constructor(private val context: Context) {
         ivBubblePulse?.background = GradientDrawable().apply {
             shape = GradientDrawable.OVAL
             setColor(profitColor)
+        }
+
+        // Combo de mesclagem: o botão principal do HUD vira "VER MESCLAGEM".
+        btnAcceptRide?.text = if (offer.mergeComboId != null) "VER MESCLAGEM" else "ACEITAR"
+    }
+
+    /** Deep link da bolha para o cartão de decisão de um combo específico. */
+    private fun openMergeCard(comboId: String) {
+        try {
+            val link = MergeDeepLink(comboId, MergeDeepLinkAction.OPEN_CARD)
+            val intent = Intent(context, MainActivity::class.java).apply {
+                action = MergeDeepLinkParser.actionFor(link)
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP
+                putExtra(MergeAlertContract.EXTRA_COMBO_ID, comboId)
+            }
+            context.startActivity(intent)
+            setExpandedState(false)
+        } catch (e: Exception) {
+            e.printStackTrace()
         }
     }
 

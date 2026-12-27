@@ -323,8 +323,26 @@ class MainActivity : ComponentActivity() {
                                     }
                                 }
                             )
+                            // Deep link do alerta de mesclagem (notificação/bolha):
+                            // a intent viva da Activity vira rota pro cartão do combo.
+                            val mergeDeepLink = remember(currentIntentState.value) {
+                                val liveIntent = currentIntentState.value
+                                if (liveIntent == null) {
+                                    null
+                                } else {
+                                    MergeDeepLinkParser.parse(
+                                        action = liveIntent.action,
+                                        extras = mapOf(
+                                            MergeAlertContract.EXTRA_COMBO_ID to
+                                                liveIntent.getStringExtra(MergeAlertContract.EXTRA_COMBO_ID)
+                                        )
+                                    )
+                                }
+                            }
                             StartupDeliveryCockpitScreen(
                                 voiceManager = vm,
+                                mergeDeepLink = mergeDeepLink,
+                                onMergeDeepLinkConsumed = { currentIntentState.value = null },
                                 onOpenEmergencyDialog = {
                                     EmergencySosManager.triggerSosImmediately(context)
                                     Toast.makeText(

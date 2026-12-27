@@ -47,6 +47,17 @@ class RadarNotificationActionReceiver : BroadcastReceiver() {
                 RadarKeepAliveForegroundService.stop(context)
                 Toast.makeText(context, "Serviço persistente encerrado.", Toast.LENGTH_SHORT).show()
             }
+
+            MergeAlertContract.ACTION_DISMISS_MERGE -> {
+                // "Ignorar" do alerta de mesclagem: dispensa o combo no motor
+                // (nunca volta a alertar) e cancela a notificação, sem abrir o app.
+                val comboId = intent.getStringExtra(MergeAlertContract.EXTRA_COMBO_ID)
+                if (!comboId.isNullOrBlank()) {
+                    DeepOrderPoolMergingEngine.getInstance(context).dismissCombo(comboId)
+                    LocalNotificationManager(context).cancelMergeNotification(comboId)
+                    Toast.makeText(context, "Mesclagem ignorada.", Toast.LENGTH_SHORT).show()
+                }
+            }
         }
     }
 }

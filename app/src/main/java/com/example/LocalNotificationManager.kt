@@ -58,6 +58,10 @@ class LocalNotificationManager(private val context: Context) {
 
         const val NOTIFICATION_ID_BASE = 7000
 
+        /** Id de notificação estável por combo de mesclagem (faixa separada das ofertas). */
+        fun mergeNotificationId(comboId: String): Int =
+            NOTIFICATION_ID_BASE + 3000 + (comboId.hashCode() and 0x3FF)
+
         /**
          * Flag global de silenciamento por velocidade (> 10 km/h).
          */
@@ -387,6 +391,101 @@ class LocalNotificationManager(private val context: Context) {
         HapticFeedbackHelper.vibrateHighPriorityOffer(context)
 
         return true
+    }
+
+    /**
+     * Alerta de MESCLAGEM em poucos toques (27/12/2026): notificação com deep
+     * link direto para o cartão de decisão DESTE combo (1 toque), ação
+     * "Ignorar" que dispensa o combo sem abrir o app, e a mesma trava de
+     * velocidade das ofertas (em movimento, não emite — decisão é parado).
+     */
+    @SuppressLint("MissingPermission")
+    fun showMergeAlertNotification(combo: MergedDeliveryCombo): Boolean {
+        if (!hasNotificationPermission()) return false
+
+        val currentSpeed = LocationService.globalLocationState.value.currentSpeedKmh
+        val isSafetyLock = LocationService.globalLocationState.value.isSafetyLockActive
+        if (isSpeedMuteActive || isSafetyLock || currentSpeed > 10.0) {
+            Log.d(
+                "LocalNotificationManager",
+                "Alerta de mesclagem suprimido por segurança em movimento ($currentSpeed km/h)."
+            )
+            return false
+        }
+
+        val notificationId = mergeNotificationId(combo.id)
+        val link = MergeDeepLink(combo.id, MergeDeepLinkAction.OPEN_CARD)
+
+        val openIntent = Intent(context, MainActivity::class.java).apply {
+            action = MergeDeepLinkParser.actionFor(link)
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra(MergeAlertContract.EXTRA_COMBO_ID, combo.id)
+        }
+        val openPendingIntent = PendingIntent.getActivity(
+            context,
+            notificationId,
+            openIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val dismissIntent = Intent(context, RadarNotificationActionReceiver::class.java).apply {
+            action = MergeAlertContract.ACTION_DISMISS_MERGE
+            putExtra(MergeAlertContract.EXTRA_COMBO_ID, combo.id)
+        }
+        val dismissPendingIntent = PendingIntent.getBroadcast(
+            context,
+            notificationId + 5000,
+            dismissIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val title = MergeAlertText.notificationTitle(
+            primaryApp = combo.primaryOffer.appName,
+            secondaryApp = combo.secondaryOffer.appName,
+            totalRevenueBrl = combo.totalGrossRevenue
+        )
+        val body = MergeAlertText.notificationBody(
+            totalRevenueBrl = combo.totalGrossRevenue,
+            combinedDistanceKm = combo.combinedDistanceKm,
+            extraDeviationMeters = combo.extraDeviationMeters
+        )
+        val bigText = StringBuilder().apply {
+            append("A: ${combo.primaryOffer.restaurantName} (${combo.primaryOffer.appName}) — ")
+            append(String.format(Locale.GERMANY, "R$ %.2f", combo.primaryOffer.value)).append('\n')
+            append("B: ${combo.secondaryOffer.restaurantName} (${combo.secondaryOffer.appName}) — ")
+            append(String.format(Locale.GERMANY, "R$ %.2f", combo.secondaryOffer.value)).append('\n')
+            append(body)
+        }.toString()
+
+        val channelId = if (combo.isDiamondDeal) CHANNEL_ID_VIP else CHANNEL_ID_HIGH_PRIORITY
+
+        val builder = NotificationCompat.Builder(context, channelId)
+            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(bigText))
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setColor(Color.parseColor(if (combo.isDiamondDeal) "#FFD700" else "#00D97E"))
+            .setAutoCancel(true)
+            .setOngoing(false)
+            .setVibrate(longArrayOf(0, 150, 100, 150, 100, 250))
+            .setContentIntent(openPendingIntent)
+            .addAction(android.R.drawable.ic_input_add, "VER MESCLAGEM", openPendingIntent)
+            .addAction(android.R.drawable.ic_delete, "IGNORAR", dismissPendingIntent)
+
+        notificationManager.notify(notificationId, builder.build())
+
+        try {
+            HapticFeedbackHelper.vibrateHighPriorityOffer(context)
+        } catch (_: Exception) {
+        }
+        return true
+    }
+
+    /** Cancela a notificação de alerta de um combo (aceite/ignorado por outro caminho). */
+    fun cancelMergeNotification(comboId: String) {
+        notificationManager.cancel(mergeNotificationId(comboId))
     }
 
     /**
