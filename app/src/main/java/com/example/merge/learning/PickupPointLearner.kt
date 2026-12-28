@@ -1,6 +1,5 @@
 package com.example.merge.learning
 
-import com.example.ZoneCell
 import java.security.MessageDigest
 import java.text.Normalizer
 import java.util.Locale
@@ -75,7 +74,7 @@ class PickupPointLearner {
         if (!obs.lat.isFinite() || !obs.lng.isFinite()) return null
         if (obs.lat !in -90.0..90.0 || obs.lng !in -180.0..180.0) return null
         if (obs.lat == 0.0 && obs.lng == 0.0) return null
-        val zone = ZoneCell.encode(obs.lat, obs.lng) ?: return null
+        val zone = zoneOf(obs.lat, obs.lng) ?: return null
         val name = normalizeName(obs.nameRaw)
         if (name.isEmpty()) return null
         val mapKey = mapKey(obs.app, name, zone)
@@ -341,6 +340,16 @@ class PickupPointLearner {
                 .replace(Regex("\\p{Mn}+"), "")
                 .lowercase(Locale.ROOT)
                 .trim()
+
+        /** Zona grossa da chave (0,05 grau, ~5,5 km). Independente do ZoneCell fino do diario. */
+        fun zoneOf(lat: Double, lng: Double): String? {
+            if (!lat.isFinite() || !lng.isFinite()) return null
+            if (lat !in -90.0..90.0 || lng !in -180.0..180.0) return null
+            if (lat == 0.0 && lng == 0.0) return null
+            val ix = Math.floor((lat + 90.0) * 20.0).toInt()
+            val iy = Math.floor((lng + 180.0) * 20.0).toInt()
+            return "z${ix}x${iy}"
+        }
 
         private fun mapKey(app: String, name: String, zone: String) = "$app|$name|$zone"
 

@@ -30,7 +30,7 @@ class PickupPointLearnerTest {
     }
 
     private fun point(l: PickupPointLearner, day: Int = 5, name: String = NAME): LearnedPoint? {
-        val z = com.example.ZoneCell.encode(LAT, LNG)!!
+        val z = PickupPointLearner.zoneOf(LAT, LNG)!!
         return l.pointFor("ifood", name, z, T0 + day * DAY)
     }
 
