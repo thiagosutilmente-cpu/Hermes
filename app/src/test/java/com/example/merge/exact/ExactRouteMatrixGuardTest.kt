@@ -62,7 +62,7 @@ class ExactRouteMatrixGuardTest {
         // dizendo que a perna leva o triplo do tempo, o prazo dela estoura
         // no teto duro e o juiz cala — é a matriz mandando no veredito.
         val cand = candidate(promisedBy = 12.0)
-        val reqEstimate = ExactRequest(origin, routeOneOrder(), listOf(cand))
+        val reqEstimate = ExactRequest(origin, routeOneOrder(), listOf(cand), rain = false) // seco explicito
         val vEstimate = judge.judge(reqEstimate)
         assertEquals(ExactVerdictKind.MERGE, vEstimate.kind)
         assertEquals("ESTIMATE", vEstimate.legSource)
@@ -139,7 +139,7 @@ class ExactRouteMatrixGuardTest {
     @Test fun pessimisticGuardKeepsFatMarginMerge() {
         // Margem gorda: nem majorada a mesclagem cai — a guarda aprova junto.
         val cand = candidate(payout = 26.0)
-        val req = ExactRequest(origin, routeOneOrder(), listOf(cand), legProvider = uniformTable())
+        val req = ExactRequest(origin, routeOneOrder(), listOf(cand), legProvider = uniformTable(), rain = false) // seco explicito
         val v = judge.judge(req)
         assertEquals(ExactVerdictKind.MERGE, v.kind)
         assertEquals(true, v.pessimisticGuardPassed)
