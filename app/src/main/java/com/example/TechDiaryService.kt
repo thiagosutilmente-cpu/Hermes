@@ -336,6 +336,30 @@ object TechDiary {
         )
     }
 
+    /** Aprendizado em sombra: transicao de estado de um ponto (sem nome/endereco/coordenada). */
+    fun recordLearnPointState(app: String, zoneKey: String, keyHash: String, reasonCode: String,
+                              confirmations: Int, distinctDays: Int, dispersionM: Double) {
+        add(
+            TechDiaryEvent(
+                newId(), now(), TechDiaryCodes.LEARN_POINT_STATE,
+                app = app, reason = reasonCode, zonePickup = zoneKey, refId = keyHash,
+                confirmations = confirmations, distinctDays = distinctDays, dispersionM = dispersionM
+            )
+        )
+    }
+
+    /** Aprendizado em sombra: amostra de erro (m) do ponto consolidado antes da atualizacao. */
+    fun recordLearnShadowCheck(app: String, zoneKey: String, keyHash: String, shadowErrM: Double,
+                               confirmationsBefore: Int, dispersionBeforeM: Double) {
+        add(
+            TechDiaryEvent(
+                newId(), now(), TechDiaryCodes.LEARN_SHADOW_CHECK,
+                app = app, zonePickup = zoneKey, refId = keyHash,
+                confirmations = confirmationsBefore, dispersionM = dispersionBeforeM, shadowErrM = shadowErrM
+            )
+        )
+    }
+
     fun recordError(component: String, throwable: Throwable) {
         try {
             throttled(

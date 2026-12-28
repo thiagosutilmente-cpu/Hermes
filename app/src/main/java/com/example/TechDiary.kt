@@ -45,6 +45,15 @@ object TechDiaryCodes {
     const val VERDICT_SHOWN = "verdict_shown"
     const val VERDICT_OUTCOME = "verdict_outcome"
 
+    // Aprendizado em sombra dos pontos de coleta (28/12/2026): so hash, zona, contagens e distancias.
+    const val LEARN_POINT_STATE = "learn_point_state"
+    const val LEARN_SHADOW_CHECK = "learn_shadow_check"
+    const val LEARN_CANDIDATE = "candidato"
+    const val LEARN_CONSOLIDATED = "consolidado"
+    const val LEARN_QUARANTINED = "quarentena"
+    const val LEARN_AMBIGUOUS = "ambiguo"
+    const val LEARN_EXPIRED = "expirado"
+
     // Desfechos observáveis do conselho exibido (campo reason de verdict_outcome).
     const val OUTCOME_ACCEPTED = "aceite_confirmado"
     const val OUTCOME_IGNORED = "ignorado"
@@ -83,7 +92,12 @@ data class TechDiaryEvent(
     val zoneDropoff: String? = null,
     val propensity: Double? = null,
     val marginBrl: Double? = null,
-    val refId: String? = null
+    val refId: String? = null,
+    // Aprendizado em sombra (aditivos, opcionais).
+    val confirmations: Int? = null,
+    val distinctDays: Int? = null,
+    val dispersionM: Double? = null,
+    val shadowErrM: Double? = null
 ) {
     companion object {
         private val ID = Regex("^[A-Za-z0-9][A-Za-z0-9\\-]{0,63}$")
@@ -136,6 +150,12 @@ data class TechDiaryEvent(
         val m = marginBrl?.takeIf { it.isFinite() && it in -5000.0..5000.0 }
         if (marginBrl != null && m == null) return null
         if (refId != null && !ID.matches(refId)) return null
+        if (confirmations != null && confirmations !in 0..100000) return null
+        if (distinctDays != null && distinctDays !in 0..100000) return null
+        val dm = dispersionM?.takeIf { it.isFinite() && it in 0.0..100000.0 }
+        if (dispersionM != null && dm == null) return null
+        val se = shadowErrM?.takeIf { it.isFinite() && it in 0.0..100000.0 }
+        if (shadowErrM != null && se == null) return null
         val parts = mutableListOf(
             "\"id\":\"${esc(id)}\"",
             "\"ts_ms\":$tsMs",
@@ -152,6 +172,10 @@ data class TechDiaryEvent(
         p?.let { parts += "\"propensity\":${String.format(Locale.US, "%.4f", it)}" }
         m?.let { parts += "\"margin_brl\":${String.format(Locale.US, "%.2f", it)}" }
         refId?.let { parts += "\"ref_id\":\"${esc(it)}\"" }
+        confirmations?.let { parts += "\"confirmations\":$it" }
+        distinctDays?.let { parts += "\"distinct_days\":$it" }
+        dm?.let { parts += "\"dispersion_m\":${String.format(Locale.US, "%.1f", it)}" }
+        se?.let { parts += "\"shadow_err_m\":${String.format(Locale.US, "%.1f", it)}" }
         return "{" + parts.joinToString(",") + "}"
     }
 }
@@ -305,7 +329,11 @@ class TechDiaryCore(
             zoneDropoff = strField("zone_dropoff"),
             propensity = numField("propensity")?.toDoubleOrNull(),
             marginBrl = numFieldSigned("margin_brl")?.toDoubleOrNull(),
-            refId = strField("ref_id")
+            refId = strField("ref_id"),
+            confirmations = numField("confirmations")?.toIntOrNull(),
+            distinctDays = numField("distinct_days")?.toIntOrNull(),
+            dispersionM = numField("dispersion_m")?.toDoubleOrNull(),
+            shadowErrM = numField("shadow_err_m")?.toDoubleOrNull()
         )
     }
 }
