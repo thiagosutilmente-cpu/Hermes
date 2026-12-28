@@ -173,7 +173,7 @@ class SimLabPoolTest {
         assertFalse("VELHA1 segue fora do pool", "Loja VELHA1" in names)
         assertEquals("so a nova consta", listOf("Loja NOVA1"), names)
         sb.appendLine("- Após nova ingestão com hold DESLIGADO (retenção 8 min): pool=$names — a de 10 min foi podada? ${"Loja VELHA1" !in names}")
-        sb.appendLine("- Leitura: a poda só acontece na próxima ingestão e usa o relógio da retenção (45/8 min), nunca a janela real da oferta (15–84 s). Oferta ingerida NUNCA é recusada por idade na entrada.")
+        sb.appendLine("- Leitura (INV-22 corrigida): a oferta de 10 min da 99 (TTL 30 s) é recusada na entrada por TTL de superfície, independente do hold e de nova ingestão.")
         LabReport.writeSection("02c-pool-retencao.md", sb.toString())
         println(sb.toString())
     }
