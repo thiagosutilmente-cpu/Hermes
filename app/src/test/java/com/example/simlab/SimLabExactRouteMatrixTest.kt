@@ -47,10 +47,18 @@ import kotlin.random.Random
  * simlab.osrm.url sobrescreve). Sem OSRM, o teste FALHA alto — matriz de
  * rua é o objeto da rodada; rodar sem ela seria medir outra coisa.
  */
-class SimLabExactRouteMatrixTest {
+open class SimLabExactRouteMatrixTest {
+
+    /** Teto de desvio do assinante dentro do motor (null = 3.2.14 idêntico). Subclasses por teto. */
+    protected open val detourCapKm: Double? = null
+    /** Totais esperados do braço exato (oferecidas, boas, duras, síntese); null = só a régua da 3.2.14. */
+    protected open val expectedExactTotals: IntArray? = null
+    /** Atraso ponderado esperado do braço exato (min); null = não afirma além da regra vs vigente. */
+    protected open val expectedExactDelayMin: Double? = null
+    private val reportSuffix: String get() = detourCapKm?.let { "-teto${it.toInt()}km" } ?: ""
 
     private val advisor = MergeAdvisor()
-    private val exactJudge = ExactCertifiedJudge()
+    private val exactJudge by lazy { ExactCertifiedJudge(ExactJudgeParams(maxDetourKm = detourCapKm)) }
     private val osrmUrl: String = System.getProperty("simlab.osrm.url") ?: "http://127.0.0.1:5000"
 
     // ------------------------------------------------------------ OSRM cru
@@ -425,7 +433,7 @@ class SimLabExactRouteMatrixTest {
             sb.appendLine(arms.current.toMarkdown())
             sb.appendLine(arms.exact.toMarkdown())
         }
-        LabReport.writeSection("07a-exato-cenarios.md", sb.toString())
+        LabReport.writeSection("07a-exato-cenarios$reportSuffix.md", sb.toString())
         println(sb.toString())
 
         // Tripwire da régua: o braço A tem que reproduzir a linha de base
@@ -436,6 +444,13 @@ class SimLabExactRouteMatrixTest {
         assertEquals("régua: falsas de síntese do juiz vigente", 76, tCur[3])
         // O candidato não pode ter falsa dura a mais que a linha de base.
         assertTrue("falsas duras do exato (${tEx[2]}) > linha de base (2)", tEx[2] <= tCur[2])
+        if (detourCapKm == null) {
+            // Regressão: teto null reproduz EXATAMENTE a 3.2.14 (33/2/0/31).
+            assertEquals("regressão 3.2.14 (teto null): totais do exato", listOf(33, 2, 0, 31), tEx.toList())
+        }
+        expectedExactTotals?.let {
+            assertEquals("teto ${detourCapKm}km: totais do exato dentro do motor", it.toList(), tEx.toList())
+        }
     }
 
     // ------------------------------------------------- invariantes I5 e N2
@@ -528,7 +543,7 @@ class SimLabExactRouteMatrixTest {
         sb.appendLine("- I5 (3ª rota no juiz puro, 2.000 pares, seed 4242): vigente ACCEPT=$currentThird (tripwire da régua: 98); **exato MERGE=$exactThird**.")
         sb.appendLine("- N2 (âncora de R\$ 3,00 abaixo do corte, $n2Pairs pares, seed 31337 pós-N1): vigente MESCLAR=$currentN2 (tripwire da régua: 498); **exato MERGE=$exactN2**.")
         sb.appendLine("- Leitura: no braço B a trava de 3ª rota e o portão da âncora moram no FILTRO do juiz (não na coreografia, não no chamador).")
-        LabReport.writeSection("07b-exato-invariantes.md", sb.toString())
+        LabReport.writeSection("07b-exato-invariantes$reportSuffix.md", sb.toString())
         println(sb.toString())
 
         assertEquals("régua I5: vigente tem que reproduzir 98", 98, currentThird)
@@ -587,12 +602,16 @@ class SimLabExactRouteMatrixTest {
         sb.appendLine("| **Total** | **exato+matriz+guarda** | **${totEx.offered}** | **${totEx.falses}** | **R$ ${Oracle.fmt(totEx.rsLost)}** | **${Oracle.fmt(totEx.delayMin)}** |")
         sb.appendLine()
         sb.appendLine("- Régua: a linha de base publicada desta métrica é R$ 0,00 e 24,95 min (juiz vigente, rodada 3.2.11).")
-        LabReport.writeSection("07c-exato-ponderada.md", sb.toString())
+        LabReport.writeSection("07c-exato-ponderada$reportSuffix.md", sb.toString())
         println(sb.toString())
 
         assertTrue("régua 06d: atraso do vigente (${totCur.delayMin}) longe da linha de base 24,95",
             kotlin.math.abs(totCur.delayMin - 24.95) < 0.01)
         assertTrue("atraso ponderado do exato (${totEx.delayMin}) regrediu vs vigente (${totCur.delayMin})",
             totEx.delayMin <= totCur.delayMin + 1e-9)
+        val expDelay = if (detourCapKm == null) 4.49 else expectedExactDelayMin
+        expDelay?.let {
+            assertEquals("atraso ponderado do exato (teto ${detourCapKm})", it, totEx.delayMin, 0.005)
+        }
     }
 }

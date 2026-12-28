@@ -280,6 +280,9 @@ fun FilterSettingsScreen(
                 )
             }
 
+            // Mesclagem: orçamento do assinante (desvio máximo + custo por km)
+            item { MergeBudgetCard() }
+
             // ==========================================
             // 3. PRESETS RÁPIDOS DE ESTRATÉGIA
             // ==========================================

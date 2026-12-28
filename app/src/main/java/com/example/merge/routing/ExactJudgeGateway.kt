@@ -98,11 +98,20 @@ object ExactJudgeGateway {
     }
 
     /**
+     * Params default do assinante (27/12/2026): teto de desvio e custo/km das
+     * preferências. Chamadores com params explícitos (testes/laboratório) não passam por aqui.
+     */
+    fun subscriberParams(): ExactJudgeParams = ExactJudgeParams(
+        costPerKmBrl = com.example.MergeBudgetPreferences.costPerKmBrl,
+        maxDetourKm = com.example.MergeBudgetPreferences.maxDetourKm
+    )
+
+    /**
      * Julga com a melhor matriz disponível AGORA. Nunca bloqueia em rede.
      * Em MERGE, registra o lado estimado das pernas vencedoras no repórter de
      * calibração (o lado real entra quando o campo o produzir).
      */
-    fun judge(request: ExactRequest, params: ExactJudgeParams = ExactJudgeParams()): ExactVerdict {
+    fun judge(request: ExactRequest, params: ExactJudgeParams = subscriberParams()): ExactVerdict {
         val provider = cachedProvider(pointsOf(request))
         val effective = if (provider != null) request.copy(legProvider = provider) else request
         val verdict = ExactCertifiedJudge(params).judge(effective)
@@ -120,7 +129,7 @@ object ExactJudgeGateway {
     fun judgeOffer(
         offer: AdvisorOffer,
         route: LiveRoute?,
-        params: ExactJudgeParams = ExactJudgeParams()
+        params: ExactJudgeParams = subscriberParams()
     ): ExactVerdict {
         val position = route?.position ?: offer.pickup
             ?: return ExactVerdict(ExactVerdictKind.NO_DATA, reason = "sem posição")

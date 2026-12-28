@@ -199,13 +199,15 @@ object DiaryLinkId {
 object JudgePropensity {
     const val JUDGE_VERSION = "score_legado_v1"
     const val SLA_MIN = 70
-    const val DEV_MAX_M = 2200
+    /** Teto legado (3.2.14); hoje o registro usa o teto vigente do assinante. */
+    const val DEV_MAX_M_LEGACY = 2200
 
     fun propensityFromScore(optimizationScore: Double): Double =
         (optimizationScore / 100.0).coerceIn(0.0, 1.0)
 
-    fun detail(slaSafetyScore: Int): String =
-        "jv:$JUDGE_VERSION.sla_min:$SLA_MIN.dev_max_m:$DEV_MAX_M.sla:$slaSafetyScore"
+    /** Fonte única: o teto vigente do assinante (metros). */
+    fun detail(slaSafetyScore: Int, devMaxM: Int = MergeBudgetPreferences.maxDetourMeters): String =
+        "jv:$JUDGE_VERSION.sla_min:$SLA_MIN.dev_max_m:$devMaxM.sla:$slaSafetyScore"
 }
 
 /**

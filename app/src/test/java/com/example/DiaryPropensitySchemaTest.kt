@@ -98,7 +98,7 @@ class DiaryPropensitySchemaTest {
         assertTrue(json.contains("\"ref_id\":\"${DiaryLinkId.forCombo("combo_X")}\""))
         assertTrue(json.contains("jv:score_legado_v1"))
         assertTrue(json.contains("sla_min:70"))
-        assertTrue(json.contains("dev_max_m:2200"))
+        assertTrue(json.contains("dev_max_m:2000"))
     }
 
     @Test

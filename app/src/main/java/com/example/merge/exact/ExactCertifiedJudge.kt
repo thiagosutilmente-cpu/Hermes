@@ -18,6 +18,29 @@ class ExactCertifiedJudge(private val params: ExactJudgeParams = ExactJudgeParam
     private val verifier = ExactVerifier(params)
 
     fun judge(request: ExactRequest): ExactVerdict {
+        val v = judgeCore(request)
+        return withDetourProvenance(request, v)
+    }
+
+    /**
+     * Procedência do teto no veredito: teto vigente, desvio extra da
+     * vencedora e se o teto vetou uma mescla que venceria sem ele (rejulgado
+     * sem teto, só para auditoria — nunca muda o veredito).
+     */
+    private fun withDetourProvenance(request: ExactRequest, v: ExactVerdict): ExactVerdict {
+        val cap = params.maxDetourKm ?: return v
+        val (survivors, _) = ExactFilter.filter(request, params)
+        if (survivors.isEmpty()) return v.copy(detourCapKm = cap)
+        val capped = enumerator.evaluate(request, survivors)
+        val free = ExactEnumerator(params.copy(maxDetourKm = null)).evaluate(request, survivors)
+        val winnerDetour = if (capped.winner.acceptedIds.isEmpty()) 0.0
+            else capped.winner.sim.totalKm - capped.base.sim.totalKm
+        val vetoed = free.winner.acceptedIds.isNotEmpty() &&
+            free.winner.acceptedIds != capped.winner.acceptedIds
+        return v.copy(detourCapKm = cap, winnerDetourKm = winnerDetour, detourCapVetoedMerge = vetoed)
+    }
+
+    private fun judgeCore(request: ExactRequest): ExactVerdict {
         val baseProvider = request.legProvider ?: EstimateLegProvider(params)
         val legSource = baseProvider.source
         if (request.candidates.isEmpty()) {

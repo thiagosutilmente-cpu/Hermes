@@ -218,6 +218,17 @@ class ExactVerifier(private val params: ExactJudgeParams) {
         }
         checks += "teto-atraso"
 
+        // (ii-b) Teto de desvio e piso de custo/km do assinante, na simulação
+        // independente (km próprios deste verificador, não os do enumerador).
+        val detourCap = params.maxDetourKm
+        if (detourCap != null && accepted.isNotEmpty()) {
+            val detourKm = sim.km - baseSim.km
+            if (detourKm > detourCap + 1e-9) vetoes += "teto-desvio:${"%.2f".format(java.util.Locale.US, detourKm)}km>${detourCap}km"
+            val marginal = accepted.sumOf { it.payout.value!! - it.bonusPortionBrl * params.bonusRiskDiscount }
+            if (marginal < params.costPerKmBrl * max(0.0, detourKm) - 1e-9) vetoes += "piso-km:${"%.2f".format(java.util.Locale.US, marginal)}<${"%.2f".format(java.util.Locale.US, params.costPerKmBrl * max(0.0, detourKm))}"
+            checks += "teto-desvio-piso"
+        }
+
         // (iii) "A sozinho vale": com 2+ aceitas e a âncora entre elas, a rota só
         // com a âncora (melhor inserção dela, por enumeração própria) tem que
         // vencer a rota sem mescla.

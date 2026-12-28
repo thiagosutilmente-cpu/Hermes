@@ -149,7 +149,16 @@ data class ExactJudgeParams(
      * "A sozinho vale" aplicado à rota. Valor desconhecido (0) = portão não
      * dispara (o juiz nunca inventa o dado que não tem).
      */
-    val anchorMinValuePerKmBrl: Double = 1.50
+    val anchorMinValuePerKmBrl: Double = 1.50,
+    /**
+     * TETO DE DESVIO DO ASSINANTE (27/12/2026): km total da sequência menos
+     * km da rota sozinha. null = sem teto (comportamento 3.2.14 idêntico).
+     * Com teto, vale também o PISO: valor marginal das aceitas tem que pagar
+     * pelo menos [costPerKmBrl] × desvio extra. Enumerador e verificador
+     * aplicam por caminhos independentes. A guarda pessimista segue por
+     * cima: ela muda minutos, não km — o desvio é o mesmo nos dois julgamentos.
+     */
+    val maxDetourKm: Double? = null
 ) {
     fun hardCapFor(app: String): Double = delayHardCapMinByApp[app.uppercase()] ?: delayHardCapDefaultMin
     fun latencyBudgetFor(app: String): Long = latencyBudgetMsByApp[app.uppercase()] ?: latencyBudgetDefaultMs
@@ -209,6 +218,11 @@ data class ExactVerdict(
     val pessimisticGuardPassed: Boolean? = null,
     /** Fator de majoração usado pela guarda neste veredito (1,0 = guarda desligada). */
     val pessimisticFactor: Double = 1.0,
+    /** Procedência do teto: vigente (null = sem teto), desvio da vencedora e se o teto vetou. */
+    val detourCapKm: Double? = null,
+    val winnerDetourKm: Double? = null,
+    /** true = sem o teto/piso do assinante venceria outra mescla (o teto a vetou). */
+    val detourCapVetoedMerge: Boolean = false,
     val certificate: Certificate = Certificate(true, null, emptyList(), emptyList()),
     /** Motivo textual curto (sempre estimativa; vazio quando o veredito é falar). */
     val reason: String = ""

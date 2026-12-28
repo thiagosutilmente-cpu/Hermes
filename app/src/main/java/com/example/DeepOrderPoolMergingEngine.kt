@@ -519,7 +519,11 @@ class DeepOrderPoolMergingEngine private constructor(private val context: Contex
                     }
 
                     val combo = evaluatePair(o1, o2, costPerKm, currentLoc)
-                    if (combo != null && combo.slaSafetyScore >= 70 && combo.extraDeviationMeters <= 2200 &&
+                    if (combo != null && combo.slaSafetyScore >= 70 &&
+                        SubscriberBudgetGate.admits(
+                            combo.extraDeviationMeters, combo.primaryOffer.value, combo.secondaryOffer.value,
+                            MergeBudgetPreferences.maxDetourMeters, MergeBudgetPreferences.costPerKmBrl
+                        ) &&
                         !exactJudgeRejectsPair(o1, o2, currentLoc)
                     ) {
                         combos.add(combo)

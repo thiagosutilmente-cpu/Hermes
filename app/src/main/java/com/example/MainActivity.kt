@@ -256,6 +256,7 @@ class MainActivity : ComponentActivity() {
         AsaasCheckoutManager.initialize(this)
         SubscriptionManager.initialize(this)
         EmergencySosManager.initialize(this)
+        MergeBudgetPreferences.initialize(this)
 
         setContent {
             CalibrationConsentDialog()

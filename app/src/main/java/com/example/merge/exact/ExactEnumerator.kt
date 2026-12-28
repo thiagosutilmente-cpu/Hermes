@@ -304,6 +304,19 @@ class ExactEnumerator(private val params: ExactJudgeParams) {
         val acceptedIds = stops.filter { infos[it.orderId]?.isNew == true }.map { it.orderId }.toSet()
         val newIds = infos.filterValues { it.isNew }.keys
         val delays = ExactTimeEngine.delaysByOrder(bStops, bSim, stops, sim, newIds)
+        // Teto de desvio do assinante + piso de custo/km (só com teto presente
+        // e alguma candidata aceita; a base nunca é cortada).
+        val detourCap = params.maxDetourKm
+        if (detourCap != null && acceptedIds.isNotEmpty()) {
+            val detourKm = sim.totalKm - bSim.totalKm
+            if (detourKm > detourCap + 1e-9) {
+                return ScoredSequence(stops, acceptedIds, Double.NEGATIVE_INFINITY, sim, delays)
+            }
+            val marginalValue = acceptedIds.sumOf { infos[it]?.effectiveValueBrl ?: 0.0 }
+            if (marginalValue < params.costPerKmBrl * maxOf(0.0, detourKm) - 1e-9) {
+                return ScoredSequence(stops, acceptedIds, Double.NEGATIVE_INFINITY, sim, delays)
+            }
+        }
         var penalty = 0.0
         for ((oid, d) in delays) {
             val cap = params.hardCapFor(infos[oid]?.app ?: "")
