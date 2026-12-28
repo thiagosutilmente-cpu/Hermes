@@ -194,7 +194,7 @@ class ExactVerifier(private val params: ExactJudgeParams) {
         val accepted = survivors.filter { it.orderId in winner.acceptedIds }
         val seqRefs = winner.stops.map { StopRef(it.orderId, it.type) }
         // Fonte de pernas do pedido (insumo): a mesma que o enumerador leu.
-        val provider = request.legProvider ?: EstimateLegProvider(params)
+        val provider = request.legProvider ?: EstimateLegProvider(params.effectiveFor(request.rain))
 
         // (i) Procedência dos campos decisivos das candidatas aceitas.
         for (c in accepted) {

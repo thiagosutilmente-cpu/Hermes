@@ -144,7 +144,7 @@ class ExactEnumerator(private val params: ExactJudgeParams) {
         val routeOrderCount = request.routeStops.map { it.orderId }.toSet().size
         // Matriz de tempos DESTE julgamento: a fonte vem no pedido (malha
         // viária real quando disponível); sem fonte, a estimativa da Spec 1.
-        val provider = request.legProvider ?: EstimateLegProvider(params)
+        val provider = request.legProvider ?: EstimateLegProvider(params.effectiveFor(request.rain))
         val ctx = Ctx(request, routeTimed, candStops, infos, defaultWaitIds, imposedIds, provider)
 
         var evaluated = 0

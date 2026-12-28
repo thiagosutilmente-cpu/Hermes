@@ -71,6 +71,9 @@ data class ExactCandidate(
     val readAtMs: Long = 0L
 )
 
+/** Regime de clima quando nao ha sinal confiavel: pessimista de chuva (INV-09). */
+const val DEFAULT_RAIN_NO_SIGNAL: Boolean = true
+
 /** Pedido completo de julgamento. */
 data class ExactRequest(
     val position: GeoPoint,
@@ -87,8 +90,13 @@ data class ExactRequest(
      * mesma fonte, cada um pelo seu caminho de código.
      */
     val legProvider: LegProvider? = null,
-    /** Chuva no momento do julgamento (sinal do chamador; sem sinal = seco). */
-    val rain: Boolean = false,
+    /**
+     * Chuva no momento do julgamento (sinal do chamador). SEM SINAL CONFIAVEL
+     * DE CLIMA = PESSIMISTA DE CHUVA (INV-09): nao existe fonte de clima em
+     * producao, entao o default e [DEFAULT_RAIN_NO_SIGNAL] = true ate haver
+     * fonte confiavel que alimente o campo. Nunca assumir seco por omissao.
+     */
+    val rain: Boolean = DEFAULT_RAIN_NO_SIGNAL,
     /**
      * Missão/promoção da ROTA posta em risco (E4, modelo de prazo): se a
      * sequência final passar de [missionDeadlineMin] minutos no total,
@@ -129,6 +137,8 @@ data class ExactJudgeParams(
     val regretTieEpsilonBrl: Double = 0.05,
     /** Velocidade média urbana e fator de rua sobre a linha reta (matriz de tempos). */
     val avgSpeedKmh: Double = 22.0,
+    /** Velocidade de estimativa com chuva em efeito (rua medida no laboratorio: 14 km/h). */
+    val rainAvgSpeedKmh: Double = 14.0,
     val roadFactor: Double = 1.3,
     val dwellMinutesPerStop: Double = 2.0,
     /**
@@ -227,3 +237,11 @@ data class ExactVerdict(
     /** Motivo textual curto (sempre estimativa; vazio quando o veredito é falar). */
     val reason: String = ""
 )
+
+/**
+ * Params EFETIVOS do regime do pedido: com chuva em efeito a velocidade de
+ * estimativa e [ExactJudgeParams.rainAvgSpeedKmh]. Enumerador, verificador e
+ * juiz derivam daqui (cada um do proprio pedido), enxergando o mesmo regime.
+ */
+fun ExactJudgeParams.effectiveFor(rain: Boolean): ExactJudgeParams =
+    if (rain) copy(avgSpeedKmh = rainAvgSpeedKmh) else this

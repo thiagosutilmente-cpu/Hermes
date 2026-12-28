@@ -42,7 +42,7 @@ class ExactCertifiedJudge(private val params: ExactJudgeParams = ExactJudgeParam
     }
 
     private fun judgeCore(request: ExactRequest): ExactVerdict {
-        val baseProvider = request.legProvider ?: EstimateLegProvider(params)
+        val baseProvider = request.legProvider ?: EstimateLegProvider(params.effectiveFor(request.rain))
         val legSource = baseProvider.source
         if (request.candidates.isEmpty()) {
             return ExactVerdict(

@@ -61,7 +61,8 @@ class ExactOptimalityOracleTest {
             position = pt(rnd),
             routeStops = route,
             candidates = cands,
-            basePoint = if (rnd.nextDouble() < 0.5) pt(rnd, 0.05) else null
+            basePoint = if (rnd.nextDouble() < 0.5) pt(rnd, 0.05) else null,
+            rain = false // regime SECO explicito: o brute force usa params.avgSpeedKmh (22 km/h)
         )
     }
 

@@ -3,7 +3,9 @@ package com.example.merge.routing
 import com.example.merge.AdvisorOffer
 import com.example.merge.GeoPoint
 import com.example.merge.LiveRoute
+import com.example.merge.exact.DEFAULT_RAIN_NO_SIGNAL
 import com.example.merge.exact.EstimateLegProvider
+import com.example.merge.exact.effectiveFor
 import com.example.merge.exact.ExactCandidate
 import com.example.merge.exact.ExactCertifiedJudge
 import com.example.merge.exact.ExactJudgeParams
@@ -77,7 +79,7 @@ object ExactJudgeGateway {
                 val fetched = RouteMatrixClient.fetch(points) ?: return@execute
                 val provider = TableLegProvider.fromMatrices(
                     fetched.points, fetched.km, fetched.minutes,
-                    EstimateLegProvider(ExactJudgeParams()),
+                    EstimateLegProvider(ExactJudgeParams().effectiveFor(DEFAULT_RAIN_NO_SIGNAL)),
                     source = if (fetched.source == "OSRM") "ROUTE_TABLE" else "ESTIMATE_FALLBACK"
                 )
                 if (cache.size >= MAX_CACHE) {

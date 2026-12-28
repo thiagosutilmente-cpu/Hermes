@@ -30,7 +30,7 @@ class ExactMetamorphicTest {
     )
 
     private fun req(c: ExactCandidate, route: List<ExactRouteStop> = emptyList()) =
-        ExactRequest(position = origin, routeStops = route, candidates = listOf(c))
+        ExactRequest(position = origin, routeStops = route, candidates = listOf(c), rain = false) // seco explicito
 
     @Test fun higherPayoutNeverWorsensVerdict() {
         var previousObjective = Double.NEGATIVE_INFINITY
