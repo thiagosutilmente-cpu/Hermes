@@ -393,18 +393,22 @@ class DeepOrderPoolMergingEngine private constructor(private val context: Contex
 
     /** Admissão no pool (retenção, dedup, estatísticas e recálculo) — trecho final da ingestão. */
     @Synchronized
-    private fun admitOffers(appName: String, validOffers: List<ScreenPoolOffer>) {
+    private fun admitOffers(appName: String, arrivingOffers: List<ScreenPoolOffer>) {
+        val now = System.currentTimeMillis()
         val currentList = _scannedPoolOffers.value.toMutableList()
-        // Se a Trava de Retenção estiver ativa, mantém por até 45 minutos. Senão, 8 minutos.
-        val retentionMillis = if (_isHoldModeEnabled.value) (45 * 60 * 1000L) else (8 * 60 * 1000L)
-        val cutoff = System.currentTimeMillis() - retentionMillis
-        // Diário (§6.1): oferta que sai pela retenção EXPIRA com registro —
-        // o rastro das leituras inclui as que nunca viraram combo.
-        val expiredOffers = currentList.filter { it.timestamp < cutoff }
-        currentList.removeAll { it.timestamp < cutoff }
+        // INV-22: a vida de uma oferta no pool e o TTL da sua superficie (Uber 15 s ...),
+        // nao a retencao de 45/8 min. Poda as que morreram sentadas, com registro no diario.
+        val expiredOffers = currentList.filter { PoolOfferTtl.isExpired(it, now) }
+        currentList.removeAll { PoolOfferTtl.isExpired(it, now) }
         for (offer in expiredOffers) {
             try { TechDiary.recordOfferExpired(offer) } catch (_: Throwable) {}
         }
+        // Recusa na entrada: oferta ja morta nao entra no pool (offer_expired registrado).
+        val (deadOnArrival, aliveOffers) = arrivingOffers.partition { PoolOfferTtl.isExpired(it, now) }
+        for (offer in deadOnArrival) {
+            try { TechDiary.recordOfferExpired(offer) } catch (_: Throwable) {}
+        }
+        val validOffers = aliveOffers
 
         currentList.addAll(validOffers)
         _scannedPoolOffers.value = currentList.distinctBy { "${it.appName}_${it.restaurantName}_${it.category.id}_${it.value}" }
@@ -486,10 +490,27 @@ class DeepOrderPoolMergingEngine private constructor(private val context: Contex
         } catch (_: Throwable) { false }
     }
 
+    /** Remove do pool as ofertas alem do TTL da superficie (offer_expired registrado). */
+    @Synchronized
+    private fun pruneExpiredPoolOffers() {
+        val now = System.currentTimeMillis()
+        val current = _scannedPoolOffers.value
+        val expired = current.filter { PoolOfferTtl.isExpired(it, now) }
+        if (expired.isEmpty()) return
+        _scannedPoolOffers.value = current.filterNot { PoolOfferTtl.isExpired(it, now) }
+        _scannedAppsCount.value = _scannedPoolOffers.value.map { it.appName }.distinct().size
+        for (offer in expired) {
+            try { TechDiary.recordOfferExpired(offer) } catch (_: Throwable) {}
+        }
+    }
+
     /**
      * Recalcula os melhores combos combinando pares de ofertas e calculando lucro líquido real.
      */
     fun recalculateOptimalCombos() {
+        // INV-22: oferta que morreu no pool nunca pareia — poda por TTL de superficie
+        // ANTES do pareamento, sem depender de nova ingestao.
+        pruneExpiredPoolOffers()
         val pool = _scannedPoolOffers.value.toList()
         if (pool.size < 2) {
             // Se a Trava de Retenção estiver ativa, NÃO ZERA a tela bruscamente
