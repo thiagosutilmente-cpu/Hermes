@@ -61,11 +61,11 @@ class ExactDetourCapTest {
         assertEquals("teto de 0,5 km corta", ExactVerdictKind.NO_MERGE, capped.kind)
         assertEquals(0.5, capped.detourCapKm!!, 1e-9)
         assertTrue("procedência: o teto vetou uma mescla que venceria sem ele", capped.detourCapVetoedMerge)
-        val loose = ExactCertifiedJudge(noGuard.copy(maxDetourKm = 5.0)).judge(req)
+        val loose = ExactCertifiedJudge(noGuard.copy(maxDetourKm = 20.0)).judge(req)
         assertEquals(ExactVerdictKind.MERGE, loose.kind)
         assertFalse(loose.detourCapVetoedMerge)
         assertNotNull(loose.winnerDetourKm)
-        assertTrue(loose.winnerDetourKm!! <= 5.0)
+        assertTrue(loose.winnerDetourKm!! in 0.3..20.0)
     }
 
     @Test
@@ -76,7 +76,9 @@ class ExactDetourCapTest {
         val (survivors, _) = ExactFilter.filter(req, free)
         val outcome = ExactEnumerator(free).evaluate(req, survivors)
         assertTrue(outcome.winner.acceptedIds.isNotEmpty())
-        val detour = outcome.winner.sim.totalKm - outcome.base.sim.totalKm
+        // addedKm no sentido do oráculo da síntese (a grandeza que o teto compara).
+        val winnerPoints = outcome.winner.stops.associate { "${it.orderId}:${it.type}" to it.point }
+        val detour = ExactVerifier(free).candidateDetourKm(req, survivors.first { it.orderId in outcome.winner.acceptedIds }, winnerPoints)
         assertTrue(detour > 0.3)
         // teto abaixo do desvio real
         val capCert = ExactVerifier(free.copy(maxDetourKm = detour - 0.1)).verify(req, survivors, outcome)

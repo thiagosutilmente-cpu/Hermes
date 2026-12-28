@@ -57,6 +57,22 @@ class ExactEnumerator(private val params: ExactJudgeParams) {
         val imposedIds: Set<String>,
         val provider: LegProvider
     ) {
+        /**
+         * addedKm por candidata (semântica do oráculo da síntese, geométrico,
+         * independente do provedor de pernas). Só calculado com teto presente.
+         */
+        val detourKm: Map<String, Double> by lazy {
+            val route = routeTimed.map { DetourMeasure.DStop(it.orderId, it.type, it.point, it.promisedByMinute, it.readyInMinutes) }
+            candStops.mapValues { (id, pd) ->
+                val (p, d) = pd
+                DetourMeasure.addedKm(
+                    request.position, route,
+                    DetourMeasure.DStop(p.orderId, p.type, p.point, null, p.readyInMinutes),
+                    DetourMeasure.DStop(d.orderId, d.type, d.point, d.promisedByMinute, null),
+                    request.rain, imposedBlock = id in imposedIds
+                )
+            }
+        }
         val baseSim: SimResult = simulate(request.position, routeTimed, request.basePoint, defaultWaitIds, provider)
         val baseScored: ScoredSequence = score(request, routeTimed, baseSim, infos, null, routeTimed, baseSim)
     }
@@ -307,14 +323,16 @@ class ExactEnumerator(private val params: ExactJudgeParams) {
         // Teto de desvio do assinante + piso de custo/km (só com teto presente
         // e alguma candidata aceita; a base nunca é cortada).
         val detourCap = params.maxDetourKm
-        if (detourCap != null && acceptedIds.isNotEmpty()) {
-            val detourKm = sim.totalKm - bSim.totalKm
-            if (detourKm > detourCap + 1e-9) {
-                return ScoredSequence(stops, acceptedIds, Double.NEGATIVE_INFINITY, sim, delays)
-            }
-            val marginalValue = acceptedIds.sumOf { infos[it]?.effectiveValueBrl ?: 0.0 }
-            if (marginalValue < params.costPerKmBrl * maxOf(0.0, detourKm) - 1e-9) {
-                return ScoredSequence(stops, acceptedIds, Double.NEGATIVE_INFINITY, sim, delays)
+        if (detourCap != null && acceptedIds.isNotEmpty() && ctx != null) {
+            // Grandeza = addedKm POR CANDIDATA (DetourMeasure), não o km da sequência.
+            for (id in acceptedIds) {
+                val detourKm = ctx.detourKm.getValue(id)
+                val value = infos[id]?.effectiveValueBrl ?: 0.0
+                if (detourKm > detourCap + 1e-9 ||
+                    value < params.costPerKmBrl * maxOf(0.0, detourKm) - 1e-9
+                ) {
+                    return ScoredSequence(stops, acceptedIds, Double.NEGATIVE_INFINITY, sim, delays)
+                }
             }
         }
         var penalty = 0.0

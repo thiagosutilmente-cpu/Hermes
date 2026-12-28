@@ -33,8 +33,9 @@ class ExactCertifiedJudge(private val params: ExactJudgeParams = ExactJudgeParam
         if (survivors.isEmpty()) return v.copy(detourCapKm = cap)
         val capped = enumerator.evaluate(request, survivors)
         val free = ExactEnumerator(params.copy(maxDetourKm = null)).evaluate(request, survivors)
-        val winnerDetour = if (capped.winner.acceptedIds.isEmpty()) 0.0
-            else capped.winner.sim.totalKm - capped.base.sim.totalKm
+        val winnerPoints = capped.winner.stops.associate { "${it.orderId}:${it.type}" to it.point }
+        val winnerDetour = survivors.filter { it.orderId in capped.winner.acceptedIds }
+            .maxOfOrNull { verifier.candidateDetourKm(request, it, winnerPoints) } ?: 0.0
         val vetoed = free.winner.acceptedIds.isNotEmpty() &&
             free.winner.acceptedIds != capped.winner.acceptedIds
         return v.copy(detourCapKm = cap, winnerDetourKm = winnerDetour, detourCapVetoedMerge = vetoed)

@@ -106,6 +106,26 @@ class ExactVerifier(private val params: ExactJudgeParams) {
         }
     }
 
+    /**
+     * addedKm da candidata (oráculo da síntese) a partir do pedido; pontos de
+     * coleta/entrega vêm da sequência vencedora (cenário de bairro incluído).
+     */
+    internal fun candidateDetourKm(
+        request: ExactRequest, c: ExactCandidate, points: Map<String, GeoPoint>
+    ): Double {
+        val route = request.routeStops.map {
+            DetourMeasure.DStop(it.orderId, it.type, it.point, it.promisedByMinute, it.readyInMinutes)
+        }
+        val pu = points["${c.orderId}:${StopType.PICKUP}"] ?: c.pickupPoint.value!!
+        val dr = points["${c.orderId}:${StopType.DROPOFF}"] ?: c.dropoffPoint.value!!
+        return DetourMeasure.addedKm(
+            request.position, route,
+            DetourMeasure.DStop(c.orderId, StopType.PICKUP, pu, null, c.readyIn.value),
+            DetourMeasure.DStop(c.orderId, StopType.DROPOFF, dr, c.promisedBy.value, null),
+            request.rain, imposedBlock = c.imposedBlock
+        )
+    }
+
     /** Objetivo recalculado do zero para uma sequência (mesma fórmula, outro código). */
     private fun objective(
         request: ExactRequest,
@@ -222,10 +242,14 @@ class ExactVerifier(private val params: ExactJudgeParams) {
         // independente (km próprios deste verificador, não os do enumerador).
         val detourCap = params.maxDetourKm
         if (detourCap != null && accepted.isNotEmpty()) {
-            val detourKm = sim.km - baseSim.km
-            if (detourKm > detourCap + 1e-9) vetoes += "teto-desvio:${"%.2f".format(java.util.Locale.US, detourKm)}km>${detourCap}km"
-            val marginal = accepted.sumOf { it.payout.value!! - it.bonusPortionBrl * params.bonusRiskDiscount }
-            if (marginal < params.costPerKmBrl * max(0.0, detourKm) - 1e-9) vetoes += "piso-km:${"%.2f".format(java.util.Locale.US, marginal)}<${"%.2f".format(java.util.Locale.US, params.costPerKmBrl * max(0.0, detourKm))}"
+            // addedKm POR CANDIDATA (DetourMeasure), calculado aqui a partir do
+            // pedido e dos pontos da vencedora — não lê nada do enumerador.
+            for (c in accepted) {
+                val detourKm = candidateDetourKm(request, c, winnerPoints)
+                if (detourKm > detourCap + 1e-9) vetoes += "teto-desvio:${c.orderId}:${"%.2f".format(java.util.Locale.US, detourKm)}km>${detourCap}km"
+                val marginal = c.payout.value!! - c.bonusPortionBrl * params.bonusRiskDiscount
+                if (marginal < params.costPerKmBrl * max(0.0, detourKm) - 1e-9) vetoes += "piso-km:${c.orderId}:${"%.2f".format(java.util.Locale.US, marginal)}<${"%.2f".format(java.util.Locale.US, params.costPerKmBrl * max(0.0, detourKm))}"
+            }
             checks += "teto-desvio-piso"
         }
 
