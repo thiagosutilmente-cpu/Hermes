@@ -84,6 +84,10 @@ object RouteLiveBridge {
     fun onScreenTexts(context: Context, texts: List<String>) = onScreenTexts(context, null, texts)
 
     fun onScreenTexts(context: Context, packageName: String?, texts: List<String>) {
+        // Aprendizado em sombra (somente leitura): memoriza nomes de cartao para casar na rota pos-aceite.
+        try {
+            PickupLearningBridge.rememberCards(DeepOrderPoolMergingEngine.getInstance(context).scannedPoolOffers.value)
+        } catch (_: Throwable) {}
         val parsed = NavScreenParser.parse(texts)
         when (parsed.kind) {
             NavScreenKind.DELIVERY_ENDED -> {
@@ -139,6 +143,19 @@ object RouteLiveBridge {
             val guarded = AddressResolver { a -> if (generation.get() != gen) null else base.resolve(a) }
             val outcome = try { RouteLiveWriter.onScreen(parsed, position, guarded) }
             catch (_: Exception) { ActiveRouteHolder.clear("erro ao gravar rota"); null }
+            // Aprendizado em sombra: passageiro silencioso, nunca altera a rota nem lança.
+            if (packageName != null && routeAppFor(packageName).let { it == RouteApp.IFOOD || it == RouteApp.NOVE_NOVE }) {
+                try {
+                    val pick = parsed.stops.firstOrNull { it.type == com.example.merge.StopType.PICKUP }
+                    val pt = pick?.let { base.resolve(it.address) }
+                    if (pick != null && pt != null) {
+                        PickupLearningBridge.onPickupResolved(
+                            context, packageName, pick.address, pt.lat, pt.lng,
+                            outcome is RouteWriteOutcome.Published, gen
+                        )
+                    }
+                } catch (_: Throwable) {}
+            }
             // Coreografia de aceite: rota PUBLICADA a partir da tela deste app é a
             // confirmação passiva do aceite (a 2ª rota nasceu). Assinatura das paradas
             // = tipo + endereço lido, igual à chave de dedup acima.
