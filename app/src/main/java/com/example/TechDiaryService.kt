@@ -221,7 +221,8 @@ object TechDiary {
             TechDiaryEvent(
                 newId(), now(), TechDiaryCodes.LIST_OFFER_OBSERVED,
                 app = obs.packageName, marker = obs.screenKind.name,
-                valueBrl = obs.value, km = obs.distanceKm
+                valueBrl = obs.value, km = obs.distanceKm,
+                storeName = obs.restaurantName
             ),
             windowMs = 5_000
         )
@@ -233,6 +234,7 @@ object TechDiary {
                 newId(), now(), TechDiaryCodes.OFFER_DISCARDED,
                 app = offer.packageName, reason = reasonCode,
                 valueBrl = offer.value, km = offer.distanceKm,
+                storeName = offer.restaurantName,
                 zonePickup = ZoneCell.encode(offer.pickupLat, offer.pickupLng),
                 zoneDropoff = ZoneCell.encode(offer.dropoffLat, offer.dropoffLng)
             )
@@ -257,6 +259,7 @@ object TechDiary {
             newId(), now(), TechDiaryCodes.OFFER_OBSERVED,
             app = offer.packageName,
             valueBrl = offer.value, km = offer.distanceKm,
+            storeName = offer.restaurantName,
             zonePickup = ZoneCell.encode(offer.pickupLat, offer.pickupLng),
             zoneDropoff = ZoneCell.encode(offer.dropoffLat, offer.dropoffLng)
         )
@@ -273,6 +276,7 @@ object TechDiary {
             newId(), now(), TechDiaryCodes.OFFER_EXPIRED,
             app = offer.packageName,
             valueBrl = offer.value, km = offer.distanceKm,
+            storeName = offer.restaurantName,
             zonePickup = ZoneCell.encode(offer.pickupLat, offer.pickupLng),
             zoneDropoff = ZoneCell.encode(offer.dropoffLat, offer.dropoffLng)
         )

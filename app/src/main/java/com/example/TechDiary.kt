@@ -97,7 +97,11 @@ data class TechDiaryEvent(
     val confirmations: Int? = null,
     val distinctDays: Int? = null,
     val dispersionM: Double? = null,
-    val shadowErrM: Double? = null
+    val shadowErrM: Double? = null,
+    // Nome da loja da oferta (3.2.18): DADO de aprendizado (semeadura em sombra
+    // dos pontos de coleta), nunca codigo. Sai limpo por cleanStoreName;
+    // endereco de coleta/entrega NUNCA entra neste campo.
+    val storeName: String? = null
 ) {
     companion object {
         private val ID = Regex("^[A-Za-z0-9][A-Za-z0-9\\-]{0,63}$")
@@ -116,6 +120,21 @@ data class TechDiaryEvent(
             if (LONG_DIGITS.containsMatchIn(m)) return false
             if (BrazilianStreetAddress.isFullAddress(m)) return false
             return true
+        }
+
+        /**
+         * Nome da loja e DADO, nao codigo: limpa (sem controles, espacos
+         * colapsados, teto de 80) e devolve null se nao prestar — inclusive
+         * se tiver cara de endereco. NUNCA derruba o evento: sem nome valido,
+         * o evento segue sem o campo (spec captura-nome-loja 28/12/2026).
+         */
+        fun cleanStoreName(raw: String?): String? {
+            if (raw == null) return null
+            val cleaned = raw.filter { it.code >= 0x20 }
+                .replace(Regex("\\s+"), " ").trim().take(80).trim()
+            if (cleaned.isEmpty()) return null
+            if (BrazilianStreetAddress.isFullAddress(cleaned)) return null
+            return cleaned
         }
 
         fun esc(s: String): String = buildString {
@@ -176,6 +195,7 @@ data class TechDiaryEvent(
         distinctDays?.let { parts += "\"distinct_days\":$it" }
         dm?.let { parts += "\"dispersion_m\":${String.format(Locale.US, "%.1f", it)}" }
         se?.let { parts += "\"shadow_err_m\":${String.format(Locale.US, "%.1f", it)}" }
+        cleanStoreName(storeName)?.let { parts += "\"store_name\":\"${esc(it)}\"" }
         return "{" + parts.joinToString(",") + "}"
     }
 }
@@ -333,7 +353,8 @@ class TechDiaryCore(
             confirmations = numField("confirmations")?.toIntOrNull(),
             distinctDays = numField("distinct_days")?.toIntOrNull(),
             dispersionM = numField("dispersion_m")?.toDoubleOrNull(),
-            shadowErrM = numField("shadow_err_m")?.toDoubleOrNull()
+            shadowErrM = numField("shadow_err_m")?.toDoubleOrNull(),
+            storeName = strField("store_name")
         )
     }
 }
