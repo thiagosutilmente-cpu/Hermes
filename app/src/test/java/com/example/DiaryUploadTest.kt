@@ -21,7 +21,7 @@ class DiaryUploadTest {
     @Test
     fun tokenDeContaTemPrioridade() {
         val id = DiaryIdentityResolver.resolve("  tok-conta  ", "deviceid123456", "uid-1")
-        assertEquals(DiaryIdentity.Bearer("tok-conta"), id)
+        assertEquals(DiaryIdentity.Bearer("tok-conta", "deviceid123456", "uid-1"), id)
     }
 
     @Test
@@ -91,6 +91,19 @@ class DiaryUploadTest {
         assertFalse(json.contains("device_id"))
         assertTrue(json.contains("\"app_version\":\"3.2.7\""))
         assertTrue(json.contains("\"events\":[{\"id\":\"a\"}]"))
+    }
+
+    @Test
+    fun loteBearerComAparelhoCarregaDeviceIdEUid() {
+        // Build 3.2.21: mitigação da subcontagem — mesmo com token de conta, o
+        // lote leva a identidade do aparelho (a mesma do trial) para o servidor
+        // registrar o dia de uso do grant usage7 na ingestão do diário.
+        val json = DiaryBatch.buildJson(
+            "3.2.21", 34, "14", listOf("{\"id\":\"a\"}"),
+            DiaryIdentity.Bearer("tok", "deviceid123456", "uid-9")
+        )
+        assertTrue(json.contains("\"device_id\":\"deviceid123456\""))
+        assertTrue(json.contains("\"user_uid\":\"uid-9\""))
     }
 
     @Test

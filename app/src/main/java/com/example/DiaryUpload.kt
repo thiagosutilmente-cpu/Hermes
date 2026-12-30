@@ -12,7 +12,13 @@ package com.example
  * identidade do aparelho; senão, nada (o lote fica local e tenta de novo depois).
  */
 sealed class DiaryIdentity {
-    data class Bearer(val token: String) : DiaryIdentity()
+    /**
+     * Build 3.2.21: o Bearer passa a carregar TAMBÉM a identidade do aparelho
+     * (deviceId/UID crus, os mesmos dos endpoints de trial — o servidor hasheia).
+     * Sem isso, aparelho com token de conta enviava o diário sem device_id e o
+     * servidor não conseguia registrar o dia de uso do grant usage7.
+     */
+    data class Bearer(val token: String, val deviceId: String = "", val userUid: String = "") : DiaryIdentity()
     data class Device(val deviceId: String, val userUid: String) : DiaryIdentity()
     object None : DiaryIdentity()
 }
@@ -20,10 +26,11 @@ sealed class DiaryIdentity {
 object DiaryIdentityResolver {
     /** Token de conta tem prioridade; device_id precisa do tamanho mínimo do trial (8). */
     fun resolve(token: String?, deviceId: String?, userUid: String?): DiaryIdentity {
-        val t = token?.trim().orEmpty()
-        if (t.isNotEmpty()) return DiaryIdentity.Bearer(t)
         val d = deviceId?.trim().orEmpty()
-        if (d.length >= 8) return DiaryIdentity.Device(d, userUid?.trim().orEmpty())
+        val u = userUid?.trim().orEmpty()
+        val t = token?.trim().orEmpty()
+        if (t.isNotEmpty()) return DiaryIdentity.Bearer(t, if (d.length >= 8) d else "", u)
+        if (d.length >= 8) return DiaryIdentity.Device(d, u)
         return DiaryIdentity.None
     }
 }
@@ -50,7 +57,7 @@ object DiaryBatch {
         return if (idx >= 0) all.drop(idx + 1) else all
     }
 
-    /** Corpo do POST /tech-diary/events. device_id/user_uid só vão no modo aparelho. */
+    /** Corpo do POST /tech-diary/events. device_id/user_uid vão quando a identidade os tem. */
     fun buildJson(
         appVersion: String,
         androidSdk: Int,
@@ -63,9 +70,22 @@ object DiaryBatch {
             "\"android_sdk\":$androidSdk",
             "\"android_release\":\"${TechDiaryEvent.esc(androidRelease)}\""
         )
-        if (identity is DiaryIdentity.Device) {
-            parts += "\"device_id\":\"${TechDiaryEvent.esc(identity.deviceId)}\""
-            parts += "\"user_uid\":\"${TechDiaryEvent.esc(identity.userUid)}\""
+        // Build 3.2.21: device_id/user_uid vão SEMPRE que existirem (Bearer ou
+        // Device) — é a mesma identidade dos endpoints de trial, para o servidor
+        // registrar o dia de uso na ingestão do diário (mitigação da subcontagem).
+        val devId = when (identity) {
+            is DiaryIdentity.Device -> identity.deviceId
+            is DiaryIdentity.Bearer -> identity.deviceId
+            DiaryIdentity.None -> ""
+        }
+        val uid = when (identity) {
+            is DiaryIdentity.Device -> identity.userUid
+            is DiaryIdentity.Bearer -> identity.userUid
+            DiaryIdentity.None -> ""
+        }
+        if (devId.isNotBlank()) {
+            parts += "\"device_id\":\"${TechDiaryEvent.esc(devId)}\""
+            parts += "\"user_uid\":\"${TechDiaryEvent.esc(uid)}\""
         }
         parts += "\"events\":[${eventsJson.joinToString(",")}]"
         return "{" + parts.joinToString(",") + "}"

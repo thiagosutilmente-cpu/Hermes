@@ -2108,7 +2108,7 @@ private fun StartupEmptyStateCard(
             Text(
                 text = when {
                     hiddenByFilterCount > 0 -> "Seu filtro automático está protegendo o R$/km. Toque em Filtros se quiser ajustar."
-                    isOnline -> "Fique online nos seus apps de entrega — iFood, 99, Uber, Rappi, Keeta e os demais que você usa. Pode deixar em segundo plano: o Radar acompanha as ofertas que chegarem e avisa aqui e por áudio."
+                    isOnline -> "Fique online nos seus apps de entrega — iFood, 99 e Uber ligados, o Radar acompanha as ofertas que chegarem neles. Keeta: em breve. Pode deixar em segundo plano: o Radar avisa aqui e por áudio."
                     else -> "Ative o botão online acima para começar a monitorar as chamadas."
                 },
                 fontFamily = PlusJakartaFontFamily,

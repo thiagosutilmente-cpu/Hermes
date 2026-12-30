@@ -52,7 +52,11 @@ data class SubscriptionState(
     val isBlitzVoiceAlertEnabled: Boolean = false,
     val isRecurrentPixActive: Boolean = false,
     val nextBillingCycle: String = "",
-    val recurrentAmountFormatted: String = ""
+    val recurrentAmountFormatted: String = "",
+    // Build 3.2.21 (REGRA-7-DIAS-USO): contagem vinda do servidor (null = legado/servidor antigo)
+    val usageDaysUsed: Int? = null,
+    val usageDaysLimit: Int? = null,
+    val usageRule: String? = null
 ) {
     val canScanNewOffers: Boolean
         get() = isActive || (dailyScansUsed < dailyScansLimit)
@@ -72,6 +76,11 @@ object SubscriptionManager {
     private const val KEY_EXPIRY_MS = "sub_expiry_ms"
     private const val KEY_TRIAL_START_MS = "sub_trial_start_ms"
     private const val KEY_TRIAL_EXPIRY_MS = "sub_trial_expiry_ms"
+    // Build 3.2.21: espelho local da contagem de dias de uso do SERVIDOR (usage7)
+    private const val KEY_TRIAL_USAGE_DAYS_USED = "sub_trial_usage_days_used"
+    private const val KEY_TRIAL_USAGE_DAYS_LIMIT = "sub_trial_usage_days_limit"
+    private const val KEY_TRIAL_USAGE_RULE = "sub_trial_usage_rule"
+    private const val KEY_TRIAL_SERVER_ACTIVE = "sub_trial_server_active"
     private const val KEY_TRIAL_BLOCKED_ON_DEVICE = "sub_trial_blocked"
     private const val KEY_REFERRAL_BONUS_CLAIMED = "sub_referral_bonus_claimed"
     private const val KEY_SCANS_USED = "sub_scans_used"
@@ -164,6 +173,20 @@ object SubscriptionManager {
         }
     }
 
+    /**
+     * Build 3.2.21: grava o espelho local da contagem de dias de uso devolvida
+     * pelo servidor (campos ausentes = servidor antigo; nao apaga o que ja ha).
+     */
+    private fun persistServerUsage(body: com.example.network.TrialStatusResponse) {
+        if (!::prefs.isInitialized) return
+        val e = prefs.edit()
+        body.usageDaysUsed?.let { e.putInt(KEY_TRIAL_USAGE_DAYS_USED, it) }
+        body.usageDaysLimit?.let { e.putInt(KEY_TRIAL_USAGE_DAYS_LIMIT, it) }
+        if (!body.usageRule.isNullOrBlank()) e.putString(KEY_TRIAL_USAGE_RULE, body.usageRule)
+        e.putBoolean(KEY_TRIAL_SERVER_ACTIVE, body.isTrialActive)
+        e.apply()
+    }
+
     private fun loadSavedState() {
         if (!::prefs.isInitialized) return
 
@@ -186,12 +209,29 @@ object SubscriptionManager {
             trialStartMs > 0L -> trialStartMs + TRIAL_DURATION_MS
             else -> 0L
         }
-        val isTrialActive = !isPaidActive && trialEndMs > now
-        val trialDaysRemaining = if (isTrialActive) {
+        val legacyTrialActive = !isPaidActive && trialEndMs > now
+        val legacyDaysRemaining = if (legacyTrialActive) {
             (((trialEndMs - now) / (24L * 60 * 60 * 1000)) + 1L).toInt().coerceIn(1, 7)
         } else {
             0
         }
+        // Build 3.2.21: grant usage7 exibe a contagem do SERVIDOR (dias de uso),
+        // com a flag do servidor mandando no ativo/inativo; legacy segue por data.
+        val persistedUsageUsed = if (prefs.contains(KEY_TRIAL_USAGE_DAYS_USED)) prefs.getInt(KEY_TRIAL_USAGE_DAYS_USED, 0) else null
+        val persistedUsageLimit = if (prefs.contains(KEY_TRIAL_USAGE_DAYS_LIMIT)) prefs.getInt(KEY_TRIAL_USAGE_DAYS_LIMIT, 0) else null
+        val persistedUsageRule = prefs.getString(KEY_TRIAL_USAGE_RULE, null)
+        val persistedServerActive = if (prefs.contains(KEY_TRIAL_SERVER_ACTIVE)) prefs.getBoolean(KEY_TRIAL_SERVER_ACTIVE, false) else null
+        val usageDisplay = TrialUsageDisplay.compute(
+            usageRule = persistedUsageRule,
+            usageDaysUsed = persistedUsageUsed,
+            usageDaysLimit = persistedUsageLimit,
+            serverTrialActive = persistedServerActive,
+            legacyRemaining = legacyDaysRemaining,
+            legacyActive = legacyTrialActive,
+            nowMs = now
+        )
+        val isTrialActive = if (usageDisplay.isUsageRule) (!isPaidActive && usageDisplay.isActive) else legacyTrialActive
+        val trialDaysRemaining = if (usageDisplay.isUsageRule) usageDisplay.remaining else legacyDaysRemaining
         val isEffectivePro = isPaidActive || isTrialActive
 
         // Contador de scans diários
@@ -201,6 +241,7 @@ object SubscriptionManager {
 
         val expiryStr = when {
             isPaidActive -> SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(Date(expiryMs))
+            isTrialActive && usageDisplay.isUsageRule -> usageDisplay.label ?: "Teste Grátis ($trialDaysRemaining d restantes)"
             isTrialActive -> "Teste Grátis ($trialDaysRemaining d restantes)"
             else -> "Sem Plano Ativo (Limite 3 leituras/dia)"
         }
@@ -225,7 +266,10 @@ object SubscriptionManager {
             isBlitzVoiceAlertEnabled = isEffectivePro,
             isRecurrentPixActive = isPaidActive,
             nextBillingCycle = if (isPaidActive) tier.billingCycle else if (isTrialActive) "Teste 7 dias" else "",
-            recurrentAmountFormatted = if (isPaidActive) tier.priceFormatted else if (isTrialActive) "Grátis (7d)" else ""
+            recurrentAmountFormatted = if (isPaidActive) tier.priceFormatted else if (isTrialActive) "Grátis (7d)" else "",
+            usageDaysUsed = persistedUsageUsed,
+            usageDaysLimit = persistedUsageLimit,
+            usageRule = persistedUsageRule
         )
         _subscriptionState.value = newState
 
@@ -291,6 +335,7 @@ object SubscriptionManager {
                         .putString(KEY_TIER, SubscriptionTier.PRO_MONTHLY.name)
                         .apply()
                     markTrialUsed(expiresMs)
+                    persistServerUsage(body)
 
                     withContext(Dispatchers.Main) {
                         loadSavedState()
@@ -303,6 +348,7 @@ object SubscriptionManager {
                     return@withContext Result.success(okMsg)
                 } else {
                     markTrialUsed(1L)
+                    persistServerUsage(body)
                     withContext(Dispatchers.Main) {
                         loadSavedState()
                     }
@@ -359,6 +405,9 @@ object SubscriptionManager {
             )
             val body = response.body()
             if (response.isSuccessful && body != null) {
+                if (body.alreadyUsed || body.usageRule != null) {
+                    persistServerUsage(body)
+                }
                 if (body.alreadyUsed) {
                     val expiryMs = if (body.isTrialActive && !body.expiresAt.isNullOrBlank()) {
                         parseExpiryToMs(body.expiresAt)

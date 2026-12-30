@@ -1083,6 +1083,17 @@ data class TrialStatusResponse(
     @SerializedName("expiresAt")
     val expiresAt: String? = null,
 
+    // Build 3.2.21 (REGRA-7-DIAS-USO): contagem de dias de uso vinda do servidor.
+    // Default null: servidor antigo nao quebra o app (fallback por data).
+    @SerializedName("usageDaysUsed")
+    val usageDaysUsed: Int? = null,
+
+    @SerializedName("usageDaysLimit")
+    val usageDaysLimit: Int? = null,
+
+    @SerializedName("usageRule")
+    val usageRule: String? = null,
+
     @SerializedName("message")
     val message: String? = null,
 

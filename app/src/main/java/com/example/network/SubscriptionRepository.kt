@@ -27,6 +27,12 @@ data class LicenseStatusState(
     val activationKey: String = "",
     val expiresAt: String = "",
     val remainingDays: Int = 0,
+    // Build 3.2.21 (REGRA-7-DIAS-USO): contagem de dias de uso vinda do servidor
+    // via SubscriptionManager (null = grant legado ou servidor antigo).
+    val usageDaysUsed: Int? = null,
+    val usageDaysLimit: Int? = null,
+    val usageRule: String? = null,
+    val trialUsageDaysRemaining: Int? = null,
     val isLoading: Boolean = false,
     val errorMessage: String? = null,
     val lastSyncTimestamp: Long = 0L,
@@ -81,10 +87,37 @@ class SubscriptionRepository(
         externalScope.launch {
             SubscriptionManager.subscriptionState.collect { localSub ->
                 val current = _licenseState.value
-                if (localSub.isActive != current.isLicenseActive && !current.isLoading) {
+                // Build 3.2.21: a contagem usage7 do servidor acompanha o estado
+                // local em toda emissao (a exibicao usa a mesma funcao unica).
+                val usageRemaining = if (localSub.usageRule == com.example.TrialUsageDisplay.RULE_USAGE7 &&
+                    localSub.usageDaysUsed != null && localSub.usageDaysLimit != null
+                ) {
+                    com.example.TrialUsageDisplay.compute(
+                        usageRule = localSub.usageRule,
+                        usageDaysUsed = localSub.usageDaysUsed,
+                        usageDaysLimit = localSub.usageDaysLimit,
+                        serverTrialActive = localSub.isTrialActive,
+                        legacyRemaining = localSub.trialDaysRemaining,
+                        legacyActive = localSub.isTrialActive
+                    ).remaining
+                } else {
+                    null
+                }
+                if ((localSub.isActive != current.isLicenseActive && !current.isLoading) ||
+                    localSub.usageDaysUsed != current.usageDaysUsed ||
+                    localSub.usageRule != current.usageRule
+                ) {
                     _licenseState.value = current.copy(
-                        isLicenseActive = localSub.isActive,
-                        status = if (localSub.isActive) "ACTIVE" else "OVERDUE"
+                        isLicenseActive = if (!current.isLoading) localSub.isActive else current.isLicenseActive,
+                        status = if (!current.isLoading) {
+                            if (localSub.isActive) "ACTIVE" else "OVERDUE"
+                        } else {
+                            current.status
+                        },
+                        usageDaysUsed = localSub.usageDaysUsed,
+                        usageDaysLimit = localSub.usageDaysLimit,
+                        usageRule = localSub.usageRule,
+                        trialUsageDaysRemaining = usageRemaining
                     )
                 }
             }

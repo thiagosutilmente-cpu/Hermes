@@ -10,7 +10,11 @@ data class FirstMergeState(
     val firstMergeAccepted: Boolean,
     val acceptedAt: String?,
     val trialExpiresAt: String?,
-    val chargeDue: Boolean
+    val chargeDue: Boolean,
+    // Build 3.2.21 (REGRA-7-DIAS-USO): contagem do servidor; null = servidor antigo.
+    val usageDaysUsed: Int? = null,
+    val usageDaysLimit: Int? = null,
+    val usageRule: String? = null
 )
 
 sealed class FirstMergeResult {
@@ -40,7 +44,10 @@ class FirstMergeBillingClient(private val transport: FirstMergeTransport) {
             val due = boolField(text, "chargeDue")
             if (accepted == null || due == null) FirstMergeResult.Unknown("resposta fora do contrato")
             else FirstMergeResult.Known(
-                FirstMergeState(accepted, strField(text, "acceptedAt"), strField(text, "trialExpiresAt"), due)
+                FirstMergeState(
+                    accepted, strField(text, "acceptedAt"), strField(text, "trialExpiresAt"), due,
+                    intField(text, "usageDaysUsed"), intField(text, "usageDaysLimit"), strField(text, "usageRule")
+                )
             )
         }
     } catch (e: Exception) { FirstMergeResult.Unknown(e.javaClass.simpleName) }
@@ -50,6 +57,8 @@ class FirstMergeBillingClient(private val transport: FirstMergeTransport) {
         Regex("\"$k\"\\s*:\\s*(true|false)").find(t)?.groupValues?.get(1)?.toBooleanStrictOrNull()
     private fun strField(t: String, k: String): String? =
         Regex("\"$k\"\\s*:\\s*\"([^\"]*)\"").find(t)?.groupValues?.get(1)?.takeIf { it.isNotBlank() }
+    private fun intField(t: String, k: String): Int? =
+        Regex("\"$k\"\\s*:\\s*(\\d+)").find(t)?.groupValues?.get(1)?.toIntOrNull()
     private fun q(v: String) = "\"" + v.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 
     private fun enc(v: String) = java.net.URLEncoder.encode(v, "UTF-8")
