@@ -28,6 +28,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.merge.ListObservation
+import com.example.merge.packageshadow.PackageShadowDiaryEventFactory
+import com.example.merge.packageshadow.PackageShadowResult
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
 import com.example.merge.ListScreenRead99
@@ -362,6 +364,13 @@ object TechDiary {
                 confirmations = confirmationsBefore, dispersionM = dispersionBeforeM, shadowErrM = shadowErrM
             )
         )
+    }
+
+    /** Trilha de pacotes em sombra: julgamento registrado SO como codigos/numeros; nada vai a tela. */
+    fun recordPackageShadow(anchorApp: String, result: PackageShadowResult) {
+        try {
+            add(PackageShadowDiaryEventFactory.eventFor(newId(), now(), anchorApp, result))
+        } catch (_: Throwable) {}
     }
 
     fun recordError(component: String, throwable: Throwable) {

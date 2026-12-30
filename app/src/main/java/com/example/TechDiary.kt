@@ -46,6 +46,10 @@ object TechDiaryCodes {
     const val VERDICT_OUTCOME = "verdict_outcome"
 
     // Aprendizado em sombra dos pontos de coleta (28/12/2026): so hash, zona, contagens e distancias.
+    // Trilha de pacotes em sombra (30/12/2026, spec v2.1): so codigos e numeros;
+    // veredito de pacote NUNCA vai a tela nesta fatia.
+    const val PACKAGE_SHADOW_JUDGED = "package_shadow_judged"
+    const val PACKAGE_SHADOW_SILENCE = "package_shadow_silence"
     const val LEARN_POINT_STATE = "learn_point_state"
     const val LEARN_SHADOW_CHECK = "learn_shadow_check"
     const val LEARN_CANDIDATE = "candidato"
