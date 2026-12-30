@@ -237,7 +237,7 @@ class VoiceCommandService : Service() {
                         isOnline = true,
                         headline = "COMANDO: ACEITAR",
                         activeApp = "Ação executada via Voz",
-                        profitPerKm = "Confirmado",
+                        profitPerKm = "",
                         blitzAlert = "Raio Seguro",
                         alertLevel = OverlayWindowManager.JarvisOverlayStatus.AlertLevel.OPPORTUNITY
                     )
@@ -264,7 +264,7 @@ class VoiceCommandService : Service() {
                         isOnline = true,
                         headline = "COMANDO: RECUSAR",
                         activeApp = "Oferta dispensada",
-                        profitPerKm = "Disponível",
+                        profitPerKm = "",
                         blitzAlert = "Raio Seguro",
                         alertLevel = OverlayWindowManager.JarvisOverlayStatus.AlertLevel.NORMAL
                     )

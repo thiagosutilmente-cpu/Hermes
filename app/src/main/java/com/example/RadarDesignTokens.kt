@@ -82,7 +82,7 @@ object RadarAppConstants {
     const val DEFAULT_DAILY_GOAL_BRL: Double = 350.0
     const val ESTIMATED_FUEL_COST_PER_KM_BRL: Double = 0.17
     const val APP_VERSION_DISPLAY: String = "3.2.0"
-    const val SUPPORT_EMAIL: String = "suporte@radar.coreclube333.com"
+    const val SUPPORT_EMAIL: String = "coreclube333@gmail.com"
     const val PRIVACY_POLICY_URL: String = "https://radar.coreclube333.com/privacy.html"
 
     /**

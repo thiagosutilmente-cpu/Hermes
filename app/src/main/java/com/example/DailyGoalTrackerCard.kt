@@ -281,7 +281,9 @@ fun DailyGoalTrackerCard(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Botões de Ação: Simular Corrida e Testar Alarme de Conquista
+            // Botões de Ação: Simular Corrida e Testar Alarme de Conquista — SOMENTE debug
+            // (gravam faturamento ficticio no estado real da meta; fora da build do assinante).
+            if (RadarAppConstants.isSimulationEnabled) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -330,6 +332,7 @@ fun DailyGoalTrackerCard(
                     }
                 }
             }
+            } // fim isSimulationEnabled (botoes de ganho simulado)
         }
     }
 }

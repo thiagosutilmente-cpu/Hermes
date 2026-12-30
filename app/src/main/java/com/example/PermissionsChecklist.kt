@@ -161,45 +161,81 @@ private data class ChecklistRowSpec(
     val id: ChecklistPermissionId,
     val title: String,
     val subtitle: String,
+    /** Frase unica do que o Radar NUNCA faz com esta liberacao (jornada, B5). */
+    val neverDoes: String,
     val icon: ImageVector
 )
 
+/**
+ * JORNADA DE PERMISSOES (excecao do dono 30/12, design B5): a lista abaixo esta
+ * na ORDEM DE USO da jornada — uma liberacao por vez, a primeira pendente da
+ * lista. As 5 primeiras sao as liberacoes sensiveis/essenciais do Radar (as
+ * mesmas 5 do CockpitPermissionStatus); microfone e dispositivos por perto sao
+ * complementos e so aparecem depois das 5. So apresentacao/fluxo: nenhuma
+ * permissao nova, nenhum comportamento novo — a leitura de telas segue
+ * SOMENTE LEITURA e o Radar nunca aceita entrega sozinho.
+ */
 private val checklistRowSpecs = listOf(
     ChecklistRowSpec(
-        ChecklistPermissionId.LOCATION, "Localização",
-        "Ganho por km e desvio de cada mesclagem.", Icons.Default.GpsFixed
-    ),
-    ChecklistRowSpec(
-        ChecklistPermissionId.POST_NOTIFICATIONS, "Notificações",
-        "Alertas do turno em segundo plano.", Icons.Default.Notifications
-    ),
-    ChecklistRowSpec(
-        ChecklistPermissionId.MICROPHONE, "Microfone",
-        "Comandos de voz com as mãos na moto.", Icons.Default.Mic
-    ),
-    ChecklistRowSpec(
-        ChecklistPermissionId.NEARBY_DEVICES, "Dispositivos por perto",
-        "Fone e acessórios Bluetooth do turno.", Icons.Default.Bluetooth
-    ),
-    ChecklistRowSpec(
         ChecklistPermissionId.ACCESSIBILITY, "Leitura de telas",
-        "Radar Copiloto (Somente Leitura): lê valor e distância das ofertas.", Icons.Default.AccessibilityNew
+        "Radar Copiloto (Somente Leitura): lê valor e distância das ofertas.",
+        "Ele nunca toca em botão: não aceita nem recusa entrega por você.",
+        Icons.Default.AccessibilityNew
     ),
     ChecklistRowSpec(
         ChecklistPermissionId.NOTIFICATION_LISTENER, "Acesso às notificações",
-        "Enxerga as chamadas dos apps de entrega na hora.", Icons.Default.NotificationsActive
+        "Enxerga as chamadas dos apps de entrega na hora.",
+        "Ele nunca responde nem apaga as notificações dos seus apps.",
+        Icons.Default.NotificationsActive
     ),
     ChecklistRowSpec(
         ChecklistPermissionId.OVERLAY, "Bolha sobre outros apps",
-        "Aviso de mesclagem sem trocar de janela.", Icons.Default.Layers
+        "Aviso de mesclagem sem trocar de janela.",
+        "Ele nunca cobre o botão de aceitar dos apps de entrega.",
+        Icons.Default.Layers
+    ),
+    ChecklistRowSpec(
+        ChecklistPermissionId.POST_NOTIFICATIONS, "Notificações",
+        "Alertas do turno em segundo plano.",
+        "Ele nunca manda propaganda nem aviso fora do seu turno.",
+        Icons.Default.Notifications
+    ),
+    ChecklistRowSpec(
+        ChecklistPermissionId.LOCATION, "Localização",
+        "Ganho por km e desvio de cada mesclagem.",
+        "Ele nunca compartilha a sua localização com ninguém.",
+        Icons.Default.GpsFixed
+    ),
+    ChecklistRowSpec(
+        ChecklistPermissionId.MICROPHONE, "Microfone",
+        "Comandos de voz com as mãos na moto.",
+        "Ele nunca grava nem envia as suas conversas.",
+        Icons.Default.Mic
+    ),
+    ChecklistRowSpec(
+        ChecklistPermissionId.NEARBY_DEVICES, "Dispositivos por perto",
+        "Fone e acessórios Bluetooth do turno.",
+        "Ele nunca acessa arquivos nem contatos do seu celular.",
+        Icons.Default.Bluetooth
     )
 )
 
+/** As 5 liberacoes sensiveis/essenciais que contam no progresso "n de 5". */
+private val sensitivePermissionIds = listOf(
+    ChecklistPermissionId.ACCESSIBILITY,
+    ChecklistPermissionId.NOTIFICATION_LISTENER,
+    ChecklistPermissionId.OVERLAY,
+    ChecklistPermissionId.POST_NOTIFICATIONS,
+    ChecklistPermissionId.LOCATION
+)
+
 /**
- * Checklist vivo de permissoes: estado real de cada item, um botao por item que abre
- * a tela exata do Android e o cartao do bloqueio (configuracoes restritas) exibido
- * na hora em que ele e detectado. Quem chama re-verifica o status a cada retorno
- * (ON_RESUME); item concluido marca verde sozinho.
+ * Jornada de permissoes (B5): UMA liberacao por vez — a primeira pendente na
+ * ordem de uso — com motivo em 1 frase e a frase do que o Radar nunca faz com
+ * ela. Progresso "n de 5" sobre as 5 liberacoes sensiveis. Item concedido some
+ * da fila sozinho (quem chama re-verifica o status a cada retorno, ON_RESUME);
+ * ao concluir tudo, entra o resumo curto. O cartao do bloqueio (configuracoes
+ * restritas) continua aparecendo na hora em que o bloqueio e detectado.
  */
 @Composable
 fun PermissionsChecklistContent(
@@ -209,6 +245,12 @@ fun PermissionsChecklistContent(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalCockpitPalette.current
+    val sensitiveGranted = sensitivePermissionIds.count {
+        status.states[it] == ChecklistItemState.GRANTED
+    }
+    val currentSpec = checklistRowSpecs.firstOrNull { spec ->
+        (status.states[spec.id] ?: ChecklistItemState.PENDING) != ChecklistItemState.GRANTED
+    }
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -229,7 +271,7 @@ fun PermissionsChecklistContent(
                 fontWeight = FontWeight.ExtraBold
             )
             Text(
-                text = "${status.grantedCount} de ${status.totalCount} ativas",
+                text = "$sensitiveGranted de ${sensitivePermissionIds.size} liberações essenciais",
                 fontFamily = JetBrainsMonoFontFamily,
                 color = palette.emerald,
                 fontSize = 12.5.sp,
@@ -239,7 +281,7 @@ fun PermissionsChecklistContent(
         }
         LinearProgressIndicator(
             progress = {
-                if (status.totalCount == 0) 0f else status.grantedCount.toFloat() / status.totalCount.toFloat()
+                sensitiveGranted.toFloat() / sensitivePermissionIds.size.toFloat()
             },
             color = palette.emerald,
             trackColor = palette.cardSurface,
@@ -248,15 +290,60 @@ fun PermissionsChecklistContent(
                 .height(6.dp)
         )
 
-        checklistRowSpecs.forEach { spec ->
-            val state = status.states[spec.id] ?: ChecklistItemState.PENDING
+        if (currentSpec == null) {
+            // Jornada concluida: resumo curto, sem fila.
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = palette.surface),
+                border = BorderStroke(palette.borderWidth, palette.border),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("checklist_done_summary")
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = "Tudo liberado ✓",
+                        fontFamily = PlusJakartaFontFamily,
+                        color = palette.textPrimary,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                    Text(
+                        text = "O Radar já enxerga as ofertas e mostra a bolha de mesclagem. " +
+                            "A leitura é só leitura: quem aceita a entrega é sempre você.",
+                        fontFamily = PlusJakartaFontFamily,
+                        color = palette.textSecondary,
+                        fontSize = 12.5.sp,
+                        lineHeight = 17.sp
+                    )
+                }
+            }
+        } else {
+            val currentState = status.states[currentSpec.id] ?: ChecklistItemState.PENDING
             ChecklistRow(
-                spec = spec,
-                state = state,
-                onAction = { onAction(spec.id) }
+                spec = currentSpec,
+                state = currentState,
+                onAction = { onAction(currentSpec.id) }
             )
-            if (state == ChecklistItemState.BLOCKED) {
+            if (currentState == ChecklistItemState.BLOCKED) {
                 RestrictedBlockedCard(onOpenAppDetails = onOpenAppDetails)
+            }
+            val remaining = checklistRowSpecs.count { spec ->
+                (status.states[spec.id] ?: ChecklistItemState.PENDING) != ChecklistItemState.GRANTED
+            }
+            if (remaining > 1) {
+                Text(
+                    text = "Uma de cada vez: depois desta, faltam ${remaining - 1}.",
+                    fontFamily = PlusJakartaFontFamily,
+                    color = palette.textSecondary,
+                    fontSize = 11.5.sp,
+                    modifier = Modifier.testTag("checklist_remaining_label")
+                )
             }
         }
     }
@@ -315,6 +402,14 @@ private fun ChecklistRow(
                     color = palette.textSecondary,
                     fontSize = 11.5.sp,
                     lineHeight = 15.sp
+                )
+                Text(
+                    text = spec.neverDoes,
+                    fontFamily = PlusJakartaFontFamily,
+                    color = palette.textSecondary,
+                    fontSize = 11.5.sp,
+                    lineHeight = 15.sp,
+                    fontWeight = FontWeight.Bold
                 )
             }
             Spacer(modifier = Modifier.width(10.dp))

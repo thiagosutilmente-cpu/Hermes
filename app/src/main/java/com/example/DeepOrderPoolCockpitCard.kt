@@ -23,6 +23,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -161,7 +163,7 @@ fun DeepOrderPoolCockpitCard(
                             fontWeight = FontWeight.ExtraBold
                         )
                         Text(
-                            text = "$appsCount apps • ${poolOffers.size} ofertas no radar",
+                            text = "$appsCount apps com ofertas • ${poolOffers.size} ofertas no radar",
                             fontFamily = PlusJakartaFontFamily,
                             color = palette.textSecondary,
                             fontSize = 12.sp
@@ -174,7 +176,14 @@ fun DeepOrderPoolCockpitCard(
                     color = if (visibleCombos.isNotEmpty()) palette.emeraldTint else palette.cardSurface
                 ) {
                     Text(
-                        text = if (visibleCombos.isNotEmpty()) "${visibleCombos.size} COMBOS" else "BUSCANDO",
+                        text = when {
+                            visibleCombos.isNotEmpty() -> "${visibleCombos.size} COMBOS"
+                            // Selo derivado do estado real do leitor (lastScanTimestamp):
+                            // sem leitura ainda, buscando (leitura recente) ou ultima leitura.
+                            lastScan <= 0L -> "SEM LEITURA AINDA"
+                            System.currentTimeMillis() - lastScan <= 120_000L -> "BUSCANDO"
+                            else -> "ÚLTIMA LEITURA ${SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(lastScan))}"
+                        },
                         fontFamily = PlusJakartaFontFamily,
                         color = if (visibleCombos.isNotEmpty()) palette.emerald else palette.textMuted,
                         fontSize = 11.sp,
@@ -242,6 +251,7 @@ fun DeepOrderPoolCockpitCard(
             }
 
             // Controles rápidos (>= 48dp touch targets)
+            Box(modifier = Modifier.fillMaxWidth()) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -336,8 +346,22 @@ fun DeepOrderPoolCockpitCard(
                     )
                 }
             }
+                // Sinal de rolagem: degrade na borda direita indica que ha mais chips
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .fillMaxHeight()
+                        .width(28.dp)
+                        .background(
+                            Brush.horizontalGradient(
+                                colors = listOf(Color.Transparent, palette.surface)
+                            )
+                        )
+                )
+            }
 
             // Chips de Categoria (>= 48dp touch targets, >= 11sp text)
+            Box(modifier = Modifier.fillMaxWidth()) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -364,6 +388,19 @@ fun DeepOrderPoolCockpitCard(
                             .testTag("chip_pool_cat_${category.id}")
                     )
                 }
+            }
+                // Sinal de rolagem: degrade na borda direita indica que ha mais chips
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .fillMaxHeight()
+                        .width(28.dp)
+                        .background(
+                            Brush.horizontalGradient(
+                                colors = listOf(Color.Transparent, palette.surface)
+                            )
+                        )
+                )
             }
 
             // Lista de Combos usando o Card-Herói de 3 segundos ou Estado Vazio claro
@@ -392,7 +429,7 @@ fun DeepOrderPoolCockpitCard(
                             textAlign = TextAlign.Center
                         )
                         Text(
-                            text = "Fique online nos seus apps de entrega — iFood, 99, Uber, Rappi, Keeta e os demais que você usa. Pode deixar em segundo plano: o Radar acompanha as ofertas que chegarem e avisa aqui e por áudio.",
+                            text = "Fique online nos seus apps de entrega — iFood, 99, Uber, Rappi e os demais que você usa. Pode deixar em segundo plano: o Radar acompanha as ofertas que chegarem e avisa aqui e por áudio.",
                             fontFamily = PlusJakartaFontFamily,
                             color = palette.textSecondary,
                             fontSize = 12.sp,

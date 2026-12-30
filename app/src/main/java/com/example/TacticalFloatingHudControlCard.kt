@@ -443,7 +443,9 @@ fun TacticalFloatingHudControlCard(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // Botões de Teste Tático em Tempo Real
+            // Botões de Teste Tático em Tempo Real — SOMENTE debug (oferta ficticia
+            // nunca pode aparecer na bolha real da build do assinante).
+            if (RadarAppConstants.isSimulationEnabled) {
             Text(
                 text = "SIMULAR CORRIDAS NA BOLHA (TESTE IMEDIATO):",
                 color = CyberCyan,
@@ -537,6 +539,7 @@ fun TacticalFloatingHudControlCard(
                     Text(text = "R$ 2,80/km 🔴 RUIM", fontSize = 11.sp, fontWeight = FontWeight.Black)
                 }
             }
+            } // fim isSimulationEnabled (botoes 1-2)
 
             Spacer(modifier = Modifier.height(10.dp))
 
@@ -545,7 +548,8 @@ fun TacticalFloatingHudControlCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                // Botão 3: Simular Desvio Haversine Seguro (+380m • +1.8 min)
+                // Botão 3: Simular Desvio Haversine Seguro (+380m • +1.8 min) — SOMENTE debug
+                if (RadarAppConstants.isSimulationEnabled) {
                 Button(
                     onClick = {
                         if (!OverlayWindowManager.canDrawOverlays(context)) {
@@ -587,6 +591,7 @@ fun TacticalFloatingHudControlCard(
                 ) {
                     Text(text = "DESVIO HAVERSINE 📍", fontSize = 10.sp, fontWeight = FontWeight.Black)
                 }
+                } // fim isSimulationEnabled (botao 3)
 
                 // Botão 4: Lançar Tela Dividida em 1 Toque (iFood Topo / 99 Base)
                 Button(

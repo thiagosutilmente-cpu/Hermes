@@ -476,11 +476,11 @@ fun StartupDeliveryCockpitScreen(
                         if (isDriverOnline) {
                             Toast.makeText(
                                 context,
-                                "Radar Ativo: Você está online nos 4 apps!",
+                                "Radar Ativo: monitoramento ligado!",
                                 Toast.LENGTH_SHORT
                             ).show()
                             if (isVoiceActive) {
-                                voiceManager?.speak("Você está online. Radar ativado buscando as melhores corridas.")
+                                voiceManager?.speak("Radar ativado. Buscando as melhores corridas.")
                             }
                         } else {
                             Toast.makeText(
@@ -927,7 +927,7 @@ private fun StartupTopHeader(
                             Spacer(modifier = Modifier.width(5.dp))
                             val badgeLabel = when {
                                 subscriptionState.isActive && !subscriptionState.isTrialActive -> "PRO"
-                                subscriptionState.isTrialActive -> "TESTE ${subscriptionState.trialDaysRemaining}D"
+                                subscriptionState.isTrialActive -> "TESTE"
                                 else -> "GRÁTIS"
                             }
                             val badgeBg = when {
@@ -1022,14 +1022,14 @@ private fun StartupTopHeader(
                         modifier = Modifier
                             .size(48.dp)
                             .clip(CircleShape)
-                            .background(palette.dangerTint)
-                            .border(1.5.dp, palette.danger.copy(alpha = 0.75f), CircleShape)
+                            .background(palette.cardSurface)
+                            .border(palette.borderWidth, palette.border, CircleShape)
                             .testTag("emergency_sos_button")
                     ) {
                         Icon(
                             imageVector = Icons.Default.Warning,
                             contentDescription = "SOS Emergência",
-                            tint = palette.danger,
+                            tint = palette.textSecondary,
                             modifier = Modifier.size(21.dp)
                         )
                     }
@@ -1596,15 +1596,31 @@ private fun StartupMultiAppStatusBar(
     permissionStatus: CockpitPermissionStatus
 ) {
     val palette = LocalCockpitPalette.current
+    val context = LocalContext.current
     val captureReady = permissionStatus.hasNotificationListener || permissionStatus.hasAccessibility
-    val statusDotColor = when {
-        !isOnline -> palette.textMuted
-        captureReady -> palette.emerald
-        else -> palette.amber
+    // Ponto por app a partir do estado real: instalado no aparelho + selecionado
+    // pelo usuario (MonitoredApps). App nao instalado ou desligado = ponto apagado;
+    // verde so com Radar online e leitura pronta (permissao concedida).
+    fun appDotColor(family: MonitoredApps.Family): Color {
+        val installed = family.packages.any { pkg ->
+            try {
+                context.packageManager.getPackageInfo(pkg, 0)
+                true
+            } catch (_: Exception) {
+                false
+            }
+        }
+        val selected = MonitoredApps.isEnabled(context, family)
+        return when {
+            !isOnline -> palette.textMuted
+            !installed || !selected -> palette.textMuted
+            captureReady -> palette.emerald
+            else -> palette.amber
+        }
     }
     val statusHeaderLabel = when {
         !isOnline -> "MONITORAMENTO PAUSADO"
-        captureReady -> "APPS MONITORADOS EM TEMPO REAL"
+        captureReady -> "MONITORAMENTO ATIVO"
         else -> "LEITURA DE APPS PENDENTE DE PERMISSÃO"
     }
 
@@ -1628,11 +1644,56 @@ private fun StartupMultiAppStatusBar(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                StartupAppBadge(name = "iFood", accentColor = RadarTextMuted, dotColor = statusDotColor)
-                StartupAppBadge(name = "99", accentColor = RadarAmber, dotColor = statusDotColor)
-                StartupAppBadge(name = "Uber", accentColor = palette.textPrimary, dotColor = statusDotColor)
-                StartupAppBadge(name = "Rappi", accentColor = RadarTextMuted, dotColor = statusDotColor)
+                // LISTA DE EXIBICAO da fileira: separada das familias monitoradas
+                // (MonitoredApps.Family). A Keeta aparece aqui como "em breve"
+                // (ordem do dono 29/12) SEM ponto de monitoramento e SEM entrar
+                // em MonitoredApps.Family — a leitura dela ainda nao existe.
+                // Quando o leitor da Keeta existir e provar leitura, ela ganha
+                // uma Family propria e troca este chip pelo badge com ponto.
+                StartupAppBadge(name = "iFood", accentColor = RadarTextMuted, dotColor = appDotColor(MonitoredApps.Family.IFOOD))
+                StartupAppBadge(name = "99", accentColor = RadarAmber, dotColor = appDotColor(MonitoredApps.Family.NOVE_NOVE))
+                StartupAppBadge(name = "Uber", accentColor = palette.textPrimary, dotColor = appDotColor(MonitoredApps.Family.UBER))
+                StartupAppBadge(name = "Rappi", accentColor = RadarTextMuted, dotColor = appDotColor(MonitoredApps.Family.RAPPI))
+                StartupComingSoonAppBadge(name = "Keeta")
             }
+        }
+    }
+}
+
+/**
+ * Chip de app AINDA SEM LEITURA (hoje: Keeta). Visivel na fileira com o selo
+ * "EM BREVE", propositalmente SEM o ponto de status dos apps monitorados:
+ * ponto aqui significaria leitura acontecendo, e ela nao acontece.
+ */
+@Composable
+private fun StartupComingSoonAppBadge(name: String) {
+    val palette = LocalCockpitPalette.current
+
+    Surface(
+        color = palette.cardSurface,
+        shape = RoundedCornerShape(10.dp),
+        border = BorderStroke(1.dp, palette.border)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = name,
+                fontFamily = PlusJakartaFontFamily,
+                color = palette.textSecondary,
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                text = "EM BREVE",
+                fontFamily = PlusJakartaFontFamily,
+                color = palette.amber,
+                fontSize = 8.5.sp,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = 0.5.sp
+            )
         }
     }
 }

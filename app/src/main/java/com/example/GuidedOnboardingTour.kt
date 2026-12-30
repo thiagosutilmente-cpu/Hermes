@@ -698,7 +698,7 @@ private fun OnboardingReadySlide(
             textAlign = TextAlign.Center
         )
         Text(
-            text = "Checklist de ativação do seu cockpit",
+            text = "O que o seu cockpit faz por você",
             color = NeonGreen,
             fontSize = 13.sp,
             fontWeight = FontWeight.SemiBold,
@@ -716,20 +716,20 @@ private fun OnboardingReadySlide(
         ) {
             Column(modifier = Modifier.padding(14.dp)) {
                 ChecklistItem(
-                    title = "Filtros de Rentabilidade Ativos",
-                    detail = "Raio de distância e valor mínimo configurados"
+                    title = "Filtros de Rentabilidade",
+                    detail = "Você define raio de distância e valor mínimo"
                 )
                 ChecklistItem(
-                    title = "Comandos de Voz Habilitados",
+                    title = "Comandos de Voz",
                     detail = "Fale 'Aceitar' ou 'Recusar' no capacete"
                 )
                 ChecklistItem(
-                    title = "Multi-App Stacking Conectado",
-                    detail = "iFood, Rappi, Uber e 99 prontos para sincronizar"
+                    title = "Multi-App Stacking",
+                    detail = "iFood, Rappi, Uber e 99 no mesmo radar"
                 )
                 ChecklistItem(
-                    title = "Cálculo de Gasolina Automático",
-                    detail = "Desconto em tempo real na tela de cada pedido"
+                    title = "Cálculo de Gasolina",
+                    detail = "Desconto estimado na tela de cada pedido"
                 )
             }
         }

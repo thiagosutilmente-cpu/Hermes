@@ -1562,7 +1562,9 @@ fun FilterSettingsScreen(
 
                         Spacer(modifier = Modifier.height(10.dp))
 
-                        // 2. Botão Testar Bolha Flutuante sobre outros apps
+                        // 2. Botão Testar Bolha Flutuante sobre outros apps — SOMENTE debug
+                        // (injeta oferta ficticia na bolha real; fora da build do assinante).
+                        if (RadarAppConstants.isSimulationEnabled) {
                         OutlinedButton(
                             onClick = {
                                 if (!OverlayWindowManager.canDrawOverlays(context)) {
@@ -1599,6 +1601,7 @@ fun FilterSettingsScreen(
                         ) {
                             Text("⚡ Testar Bolha Tática sobre outros Apps (HUD)", color = NeonGreen, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         }
+                        } // fim isSimulationEnabled (testar bolha)
 
                         Spacer(modifier = Modifier.height(8.dp))
 

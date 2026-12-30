@@ -46,9 +46,9 @@ class OverlayWindowManager private constructor(private val context: Context) {
 
     data class JarvisOverlayStatus(
         val isOnline: Boolean = true,
-        val headline: String = "JARVIS OPERACIONAL",
+        val headline: String = "RADAR OPERACIONAL",
         val activeApp: String = "Monitorando Apps",
-        val profitPerKm: String = "R$ 4,50/km",
+        val profitPerKm: String = "",
         val blitzAlert: String = "Monitoramento Ativo",
         val latestOffer: String? = null,
         val alertLevel: AlertLevel = AlertLevel.NORMAL
@@ -167,6 +167,9 @@ class OverlayWindowManager private constructor(private val context: Context) {
     fun hasPermission(): Boolean = canDrawOverlays(context)
 
     companion object {
+        /** Teto de sanidade do R$/km exibido na bolha (acima disso e artefato de leitura). */
+        const val MAX_SANE_GROSS_PER_KM: Double = 40.0
+
         @SuppressLint("StaticFieldLeak")
         @Volatile
         private var INSTANCE: OverlayWindowManager? = null
@@ -215,6 +218,7 @@ class OverlayWindowManager private constructor(private val context: Context) {
         if (!OverlayFocusGate.overlayAllowedNow()) return
 
         mainHandler.post {
+            if (!OverlayFocusGate.overlayAllowedNow()) return@post
             val root = overlayRootView
             if (isShowing && root != null && root.isAttachedToWindow) {
                 root.visibility = View.VISIBLE
@@ -246,8 +250,14 @@ class OverlayWindowManager private constructor(private val context: Context) {
         if (!bubbleDismissedByUser) return
         bubbleDismissedByUser = false
         if (!JarvisAccessibilityService.isServiceRunning) return
+        // Sem atalho: reexibir a bolha exige o portao de foco aberto (app de entrega em foco).
+        if (!OverlayFocusGate.overlayAllowedNow()) return
         show()
-        mainHandler.post { overlayRootView?.visibility = View.VISIBLE }
+        mainHandler.post {
+            if (OverlayFocusGate.overlayAllowedNow()) {
+                overlayRootView?.visibility = View.VISIBLE
+            }
+        }
     }
 
     // ---------------- Alvo X (arrastar para dispensar) ----------------
@@ -516,6 +526,7 @@ class OverlayWindowManager private constructor(private val context: Context) {
         if (!OverlayFocusGate.overlayAllowedNow()) return
         this.currentOffer = offer
         mainHandler.post {
+            if (!OverlayFocusGate.overlayAllowedNow()) return@post
             mainHandler.removeCallbacks(autoCollapseRunnable)
             currentSnapAnimator?.cancel()
             currentSnapAnimator = null
@@ -783,11 +794,15 @@ class OverlayWindowManager private constructor(private val context: Context) {
                 setColor(hudPrimaryGreen())
             }
             setPadding(dpToPx(6), 0, dpToPx(6), 0)
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            maxWidth = dpToPx(48)
             text = "RADAR"
             setTextColor(hudOnPrimaryGreen())
             textSize = 9.5f
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
+            fontFeatureSettings = "tnum"
         }
         this.tvBubbleBadge = tvBadge
         container.addView(tvBadge)
@@ -1012,21 +1027,31 @@ class OverlayWindowManager private constructor(private val context: Context) {
             }
         }
 
+        // HUD DE RELANCE (excecao do dono 30/12, design B4): UM veredito dominante.
+        // O R$/km e a maior informacao do card: fonte grande, algarismos tabulares
+        // (tnum) para os numeros nao pularem de largura a cada oferta.
         val tvProfitMain = TextView(context).apply {
             text = "R$ 7,20/km 🟢 BOA"
             setTextColor(Color.parseColor("#00D97E"))
-            textSize = 17f
+            textSize = 30f
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
+            fontFeatureSettings = "tnum"
+            setSingleLine(true)
         }
         this.tvOfferProfitMain = tvProfitMain
         profitBanner.addView(tvProfitMain)
 
+        // Segundo nivel do veredito: SO o desvio em metros (quando ha mesclagem).
+        // Nada de liquido/gasolina/margem aqui: um veredito por exibicao (B4).
         val tvProfitSub = TextView(context).apply {
-            text = "Excelente rentabilidade • Acima do piso"
+            text = ""
+            visibility = View.GONE
             setTextColor(Color.parseColor("#B0BEC5"))
-            textSize = 10f
+            textSize = 11f
+            typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
+            fontFeatureSettings = "tnum"
         }
         this.tvOfferProfitSub = tvProfitSub
         profitBanner.addView(tvProfitSub)
@@ -1321,7 +1346,7 @@ class OverlayWindowManager private constructor(private val context: Context) {
             textSize = 9f
         }
         val valProfit = TextView(context).apply {
-            text = "R$ 4,50/km"
+            text = realFloorLabel()
             setTextColor(Color.parseColor("#00E676"))
             textSize = 13f
             typeface = Typeface.DEFAULT_BOLD
@@ -1835,6 +1860,15 @@ class OverlayWindowManager private constructor(private val context: Context) {
         }
     }
 
+    /** Piso minimo real do usuario (mesma fonte do "minimo R$/km" da tela de Mesclagens). */
+    private fun realFloorLabel(): String =
+        String.format(Locale("pt", "BR"), "R$ %.2f/km",
+            SmartMergeIntelligenceManager.prefsState.value.mergeOnlyMinRatePerKm)
+
+    /** Faixa de sanidade do R$/km exibido: fora dela, nao ha veredito numerico (item 2). */
+    private fun isSaneGrossPerKm(v: Double): Boolean =
+        v.isFinite() && v > 0.0 && v <= MAX_SANE_GROSS_PER_KM
+
     private fun applyStatusToViews() {
         val alertColor = when (currentStatus.alertLevel) {
             JarvisOverlayStatus.AlertLevel.NORMAL -> Color.parseColor("#00E676")
@@ -1851,7 +1885,7 @@ class OverlayWindowManager private constructor(private val context: Context) {
             text = if (currentOffer != null) {
                 if (currentOffer!!.isGoodDeal) "BOA" else "RUIM"
             } else {
-                "JARVIS"
+                "RADAR"
             }
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
@@ -1865,7 +1899,9 @@ class OverlayWindowManager private constructor(private val context: Context) {
             text = "● ${currentStatus.activeApp}"
             setTextColor(alertColor)
         }
-        tvHudProfit?.text = currentStatus.profitPerKm
+        // PISO MINIMO mostra o piso real configurado pelo usuario (SmartMerge),
+        // nunca o texto livre de status (comandos de voz gravavam palavras aqui).
+        tvHudProfit?.text = realFloorLabel()
         tvHudBlitz?.apply {
             text = currentStatus.blitzAlert
             val isDanger = currentStatus.blitzAlert.contains("Blitz", ignoreCase = true) ||
@@ -1912,15 +1948,24 @@ class OverlayWindowManager private constructor(private val context: Context) {
         val profitBgColor = Color.parseColor(metrics.thresholdLevel.bgHex)
 
         tvOfferProfitMain?.apply {
-            text = metrics.thresholdLabel
+            text = if (isSaneGrossPerKm(metrics.grossPricePerKm)) {
+                metrics.thresholdLabel
+            } else {
+                // Sem veredito por km fora da faixa de sanidade: mostra os fatos da oferta.
+                "R$ %.2f • %.1f km".format(offer.value, offer.distanceKm)
+            }
             setTextColor(profitColor)
         }
+        // Segundo nivel: somente o desvio em metros da mesclagem (B4). Sem
+        // desvio, o segundo nivel some — o veredito principal fica sozinho.
         tvOfferProfitSub?.apply {
-            text = "Líq: %s • Gasolina: %s • Margem: %s".format(
-                metrics.formattedNetPerKm,
-                metrics.formattedFuelCost,
-                metrics.formattedMargin
-            )
+            if (offer.haversineDeviationMeters > 0) {
+                text = "desvio de +%d m".format(offer.haversineDeviationMeters)
+                visibility = View.VISIBLE
+            } else {
+                text = ""
+                visibility = View.GONE
+            }
             setTextColor(Color.parseColor("#CFD8DC"))
         }
 
@@ -1944,20 +1989,25 @@ class OverlayWindowManager private constructor(private val context: Context) {
         // 4. Indicador Compacto de Mesclagem Compatível (sem jargão técnico)
         if (offer.hasDualRoute && !isSplitScreenMode) {
             dualRouteBox?.visibility = View.VISIBLE
-            val devTag = if (offer.haversineDeviationMeters > 0) " • desvio de ${offer.haversineDeviationMeters} m" else ""
-            tvDualRouteText?.text = "MESCLAGEM: +R$ %.2f c/ %s%s".format(offer.dualRouteExtraGain, offer.dualRouteAppName, devTag)
+            // O desvio em metros vive so no segundo nivel do veredito (tvProfitSub);
+            // aqui fica apenas o fato da mesclagem, sem numero concorrente.
+            tvDualRouteText?.text = "MESCLAGEM: +R$ %.2f c/ %s".format(offer.dualRouteExtraGain, offer.dualRouteAppName)
         } else {
             dualRouteBox?.visibility = View.GONE
         }
 
         haversineBox?.visibility = View.GONE
 
-        // Atualiza a bolha quando minimizada com contraste garantido
+        // Atualiza a bolha quando minimizada com contraste garantido.
+        // Fora da faixa de sanidade (ex.: distancia lida de 0,1 km gerando R$ 250/km),
+        // o selo mostra o veredito BOA/RUIM em vez do numero absurdo.
         tvBubbleBadge?.apply {
-            text = when (metrics.thresholdLevel) {
-                ProfitThresholdLevel.HIGH_PROFIT -> "R$ %.1f/k".format(metrics.grossPricePerKm)
-                ProfitThresholdLevel.MEDIUM_PROFIT -> "R$ %.1f/k".format(metrics.grossPricePerKm)
-                ProfitThresholdLevel.LOW_PROFIT -> "R$ %.1f/k".format(metrics.grossPricePerKm)
+            text = if (isSaneGrossPerKm(metrics.grossPricePerKm)) {
+                "R$ %.1f/k".format(metrics.grossPricePerKm)
+            } else if (offer.isGoodDeal) {
+                "BOA"
+            } else {
+                "RUIM"
             }
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
